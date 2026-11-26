@@ -1,0 +1,32 @@
+:host {
+  display: inline-flex;
+}
+
+.stars {
+  display: inline-flex;
+  gap: 2px;
+  color: var(--border);
+}
+
+svg.on,
+.star-btn.on {
+  color: var(--cc-yellow-deep);
+}
+
+.star-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--border);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: transform var(--dur-fast) var(--ease-out);
+
+  &:hover {
+    transform: scale(1.1);
+  }
+}

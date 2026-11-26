@@ -1,0 +1,47 @@
+<div class="bar container">
+  <a
+    routerLink="/dashboard"
+    aria-label="Skill Ladder home">
+    <app-logo />
+  </a>
+
+  <nav
+    class="nav"
+    aria-label="Main">
+    @for (item of nav; track item.link) {
+      <a
+        [routerLink]="item.link"
+        routerLinkActive="is-active"
+        ariaCurrentWhenActive="page"
+        >{{ item.label }}</a
+      >
+    }
+  </nav>
+
+  <div class="actions">
+    <span
+      class="xp-chip tabular"
+      title="Lifetime XP"
+      >{{ session.totalXp().toLocaleString('en-US') }} XP</span
+    >
+    <button
+      type="button"
+      class="btn-icon"
+      [attr.aria-label]="theme.mode() === 'light' ? 'Switch to dark theme' : 'Switch to light theme'"
+      (click)="theme.toggle()">
+      <app-icon [name]="theme.mode() === 'light' ? 'moon' : 'sun'" />
+    </button>
+    <app-notification-menu />
+    <a
+      routerLink="/profile"
+      routerLinkActive="is-active"
+      class="me"
+      aria-label="Your profile">
+      <app-avatar
+        [initials]="session.user().initials"
+        [me]="true"
+        [ringed]="true"
+        [size]="36" />
+    </a>
+  </div>
+</div>

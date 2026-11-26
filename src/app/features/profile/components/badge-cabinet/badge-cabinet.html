@@ -1,0 +1,28 @@
+<div class="row head">
+  <span class="section-title">Badge cabinet</span>
+  <span class="count-chip">{{ earned() }} of {{ total() }}</span>
+</div>
+@for (g of groups(); track g.title) {
+  <div class="card stack group">
+    <div class="row group-head">
+      <span class="label-caps">{{ g.title }}</span>
+      <span class="caption ml-auto">{{ earnedIn(g) }} of {{ g.total }}</span>
+    </div>
+    <div class="badges">
+      @for (badge of g.items; track badge.label) {
+        <div
+          class="stack badge"
+          [class.is-earned]="badge.earned"
+          [title]="badge.earned ? badge.label : badge.label + ' (locked)'">
+          <span
+            class="mark"
+            [style.--bg]="badge.bg"
+            [style.--fg]="badge.fg"
+            >{{ badge.mark }}</span
+          >
+          <span class="label">{{ badge.label }}</span>
+        </div>
+      }
+    </div>
+  </div>
+}

@@ -1,0 +1,30 @@
+<section class="intro fade-in">
+  <app-step-indicator [step]="1" />
+  <h1 class="hero-title">Welcome to Skill Ladder, {{ session.user().firstName }}</h1>
+  <p class="lead">
+    Every path starts as an FDE. Choose the ladder you want to climb, then work up it one rung at a
+    time.
+  </p>
+</section>
+
+<div class="pillars">
+  @for (p of pillars; track p.title) {
+    <div class="card pillar">
+      <span class="pillar-icon"
+        ><app-icon
+          [name]="p.icon"
+          [size]="22"
+      /></span>
+      <strong>{{ p.title }}</strong>
+      <span class="muted">{{ p.text }}</span>
+    </div>
+  }
+</div>
+
+<div class="row actions">
+  <a
+    class="btn-page"
+    routerLink="/onboarding/path"
+    >Get started</a
+  >
+</div>

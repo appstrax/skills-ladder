@@ -1,0 +1,127 @@
+<div class="page stack">
+  <section class="panel hero">
+    <div
+      class="panel-halo"
+      aria-hidden="true"></div>
+    <div class="avatar-wrap">
+      <app-avatar
+        [initials]="session.user().initials"
+        [me]="true"
+        [ringed]="true"
+        [size]="120" />
+      <span class="level-badge">{{ session.user().level }}</span>
+    </div>
+
+    <div class="stack identity">
+      <div class="row wrap tags">
+        <span class="pill pill--ink">Specialist rank</span>
+        <span class="pill pill--outline">{{ session.path().name }}</span>
+      </div>
+      <h1 class="profile-name">{{ session.fullName() }}</h1>
+      <p class="muted">
+        Climbing since {{ session.user().climbingSince }} · {{ session.user().location }}
+      </p>
+      <div class="stack next-rank">
+        <div class="row next-rank-label">
+          <span>Next rank: Expert</span>
+          <span class="muted ml-auto">{{ coursesToNextRank() }} more courses in your path</span>
+        </div>
+        <app-progress-bar
+          tone="ink"
+          [height]="10"
+          [value]="rankProgress()" />
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat-tile">
+        <span class="stat-value">{{ coursesDone() }}</span
+        ><span class="stat-label">Courses completed</span>
+      </div>
+      <div class="stat-tile">
+        <span class="stat-value">{{ modulesDone() }} / {{ modulesTotal() }}</span
+        ><span class="stat-label">Modules completed</span>
+      </div>
+      <div class="stat-tile">
+        <span class="stat-value tabular">{{ xpLabel() }}</span
+        ><span class="stat-label">Lifetime XP</span>
+      </div>
+      <div class="stat-tile streak">
+        <span class="stat-value">{{ session.user().streakDays }}</span
+        ><span class="stat-label">Day streak</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="split">
+    <div class="split-main stack where">
+      <app-section-head
+        title="Where you are"
+        [link]="['/my-path', session.pathId()]"
+        linkLabel="Open my path" />
+      <div class="card stack where-card">
+        <div class="row wrap stages">
+          <div class="stage inverse">
+            <span class="stage-label">Career stage</span>
+            <span class="stage-title">{{ session.currentStage() }}</span>
+            <span class="stage-sub">Reached in September</span>
+          </div>
+          <div class="stage stage--next">
+            <span class="stage-label">Next stage</span>
+            <span class="stage-title">{{ session.nextStage() }}</span>
+            <span class="stage-sub">Finish rung 4 and get manager sign-off</span>
+          </div>
+        </div>
+        <div class="row rung-line">
+          <span>{{ session.path().name }} · rung {{ rung() }} of {{ session.path().rungs.length }}</span>
+          <span class="muted ml-auto">{{ session.pathPercent() }}% of the path</span>
+        </div>
+        <app-rung-progress [path]="session.path()" />
+        <div class="row wrap where-actions">
+          <a
+            class="btn-chip"
+            routerLink="/courses"
+            >Browse my courses</a
+          >
+          <a
+            class="btn-chip"
+            routerLink="/onboarding/path"
+            [queryParams]="{ change: 1 }"
+            >Change path</a
+          >
+        </div>
+      </div>
+    </div>
+
+    <aside class="split-aside stack aside">
+      <div class="card stack level-card">
+        <div class="row">
+          <span class="card-title">Level {{ session.user().level }}</span>
+          <span class="caption ml-auto"
+            >{{ format(session.user().levelXp) }} / {{ format(session.user().levelXpTarget) }} XP to
+            Level {{ session.user().level + 1 }}</span
+          >
+        </div>
+        <app-progress-bar
+          [height]="10"
+          [value]="levelPct()" />
+        <div class="divider"></div>
+        <div class="row">
+          <span class="card-title">This week</span>
+          <span class="caption ml-auto">Best streak: {{ session.user().bestStreak }} days</span>
+        </div>
+        <app-streak-week [days]="week" />
+      </div>
+
+      <app-badge-cabinet [groups]="badges" />
+
+      <div class="tip stack">
+        <span class="card-title">Depth beats breadth</span>
+        <p>
+          Courses outside your path still earn XP and badges, but your rank grows fastest when you
+          finish courses on your own ladder.
+        </p>
+      </div>
+    </aside>
+  </section>
+</div>

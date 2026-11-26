@@ -1,0 +1,28 @@
+:host {
+  --size: 40px;
+  width: var(--size);
+  height: var(--size);
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  font-size: calc(var(--size) * 0.33);
+  font-weight: var(--fw-bold);
+  letter-spacing: -0.02em;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+:host(.is-ringed) {
+  box-shadow:
+    0 0 0 calc(var(--size) * 0.05) var(--card),
+    0 0 0 calc(var(--size) * 0.1) var(--brand);
+}
+
+:host(.avatar-me) { --bg: var(--avatar-me-bg); --fg: var(--avatar-me-fg); }
+:host(.avatar-muted) { --bg: var(--muted); --fg: var(--muted-foreground); }
+:host(.avatar-1) { --bg: var(--avatar-1-bg); --fg: var(--avatar-1-fg); }
+:host(.avatar-2) { --bg: var(--avatar-2-bg); --fg: var(--avatar-2-fg); }
+:host(.avatar-3) { --bg: var(--avatar-3-bg); --fg: var(--avatar-3-fg); }
+:host(.avatar-4) { --bg: var(--avatar-4-bg); --fg: var(--avatar-4-fg); }
+:host(.avatar-5) { --bg: var(--avatar-5-bg); --fg: var(--avatar-5-fg); }

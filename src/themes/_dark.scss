@@ -1,0 +1,50 @@
+// ==========================================================================
+// Dark theme — applied with <html data-theme="dark"> (see ThemeService)
+// ==========================================================================
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --cc-yellow-deep: #dbb300;
+  --cc-blue: #6988f7;
+  --brand-muted: oklch(0.35 0.08 90);
+  --brand-halo: oklch(0.88 0.15 90 / 0.12);
+
+  --background: oklch(0.253 0.026 256);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.275 0.029 259);
+  --muted: oklch(0.31 0.025 256);
+  --muted-foreground: oklch(0.7 0 0);
+  --placeholder: oklch(0.5 0 0);
+  --primary: oklch(0.88 0.15 90);
+  --primary-foreground: oklch(0.08 0 0);
+  --inverse: oklch(0.17 0.02 256);
+  --destructive: oklch(0.704 0.191 22.216);
+  --success: oklch(0.75 0.18 155);
+  --success-muted: #14532d;
+  --success-ink: #bbf7d0;
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 15%);
+  --scrim: rgba(0, 0, 0, 0.55);
+
+  --avatar-me-bg: #0a0a0a;
+  --avatar-1-bg: #312e81; --avatar-1-fg: #e0e7ff;
+  --avatar-2-bg: #14532d; --avatar-2-fg: #dcfce7;
+  --avatar-3-bg: #7c2d12; --avatar-3-fg: #fdeee4;
+  --avatar-4-bg: #581c87; --avatar-4-fg: #f3e8ff;
+  --avatar-5-bg: #0c4a6e; --avatar-5-fg: #e0f2fe;
+
+  --streak-muted: #431d07;
+  --streak-ink: #fdba74;
+
+  --shadow-sm: 0 3px 8px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.55);
+
+  --tier-1-band: #12321f; --tier-1-ink: #86efac; --tier-1-chip: rgba(255, 255, 255, 0.1); --tier-1-chip-ink: #bbf7d0;
+  --tier-2-band: #26330f; --tier-2-ink: #bef264; --tier-2-chip: rgba(255, 255, 255, 0.1); --tier-2-chip-ink: #d9f99d;
+  --tier-3-band: #3b2410; --tier-3-ink: #fdba74; --tier-3-chip: rgba(255, 255, 255, 0.1); --tier-3-chip-ink: #fed7aa;
+  --tier-4-band: #44190c; --tier-4-ink: #fca5a5; --tier-4-chip: rgba(255, 255, 255, 0.1); --tier-4-chip-ink: #fecaca;
+  --tier-5-band: #7f1d1d; --tier-5-label: #f87171;
+
+  --rank-master-bg: #efd653; --rank-master-fg: #0a0a0a;
+}

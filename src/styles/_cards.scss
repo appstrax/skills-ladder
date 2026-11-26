@@ -1,0 +1,75 @@
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+  padding: 20px;
+}
+
+.card--flush {
+  padding: 0;
+  overflow: hidden;
+}
+
+// Large hero surface with soft yellow halo.
+.panel {
+  position: relative;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  padding: 40px;
+}
+
+.panel-halo {
+  position: absolute;
+  width: 460px;
+  height: 460px;
+  border-radius: var(--radius-full);
+  background: radial-gradient(circle, var(--brand-halo), transparent 65%);
+  pointer-events: none;
+}
+
+// Black surface (daily challenge, rank rules, career stage).
+.inverse {
+  background: var(--inverse);
+  color: var(--inverse-foreground);
+
+  h1, h2, h3, strong {
+    color: var(--inverse-foreground);
+  }
+}
+
+.stat-tile {
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  background: var(--muted);
+
+  .stat-value {
+    display: block;
+    font-size: 28px;
+    font-weight: var(--fw-heavy);
+    letter-spacing: var(--tracking-tighter);
+  }
+
+  .stat-label {
+    font-size: var(--text-xs);
+    font-weight: var(--fw-semibold);
+    color: var(--muted-foreground);
+  }
+}
+
+.divider {
+  height: 1px;
+  background: var(--border);
+}
+
+.empty-state {
+  padding: 40px 20px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  text-align: center;
+  font-size: var(--text-base);
+  color: var(--muted-foreground);
+}

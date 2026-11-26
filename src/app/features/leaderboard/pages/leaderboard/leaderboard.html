@@ -1,0 +1,86 @@
+<div class="split page">
+  <div class="split-main stack main">
+    <app-page-header
+      eyebrow="All time"
+      title="Lifetime leaderboard"
+      lead="Ranks are earned by how far you have climbed one path. Master one ladder before you sample the rest." />
+
+    <app-filter-chips
+      aria-label="Filter by path"
+      [options]="pathOptions"
+      [value]="selected()"
+      (valueChange)="onPath($event)" />
+
+    @for (g of groups(); track g.rank.id) {
+      <section class="stack group fade-in">
+        <div class="row group-head">
+          <span
+            class="rank-mark"
+            [class]="'rank-' + g.rank.id"
+            >{{ g.rank.short }}</span
+          >
+          <div class="stack">
+            <span class="group-name">{{ g.rank.name }}</span>
+            <span class="caption">{{ g.rank.rule }}</span>
+          </div>
+          <span class="count-chip ml-auto">{{ g.rows.length }} shown</span>
+        </div>
+        <div
+          class="card card--flush table"
+          [class]="'rank-' + g.rank.id">
+          @for (r of g.rows; track r.name) {
+            <div
+              class="row wrap entry"
+              [class.is-me]="r.isMe">
+              <span
+                class="pos"
+                [class.is-top]="r.top"
+                >{{ r.pos }}</span
+              >
+              <app-avatar
+                [initials]="r.initials"
+                [seed]="r.name"
+                [me]="!!r.isMe" />
+              <div class="stack who">
+                <span class="name">{{ r.name }}</span>
+                <span class="caption">{{ r.pathName }}</span>
+              </div>
+              <div class="stack courses">
+                <div class="row courses-label">
+                  <strong>{{ r.coursesDone }} courses</strong>
+                  <span class="muted ml-auto">{{ r.pct }}%</span>
+                </div>
+                <app-progress-bar
+                  tone="custom"
+                  [value]="r.pct" />
+              </div>
+              <span class="caption modules">{{ r.modules }} modules</span>
+              <span class="score tabular">{{ r.scoreLabel }}</span>
+            </div>
+          }
+        </div>
+      </section>
+    } @empty {
+      <div class="empty-state">Nobody on this path has ranked yet.</div>
+    }
+  </div>
+
+  <aside class="split-aside stack aside">
+    <app-rank-rules />
+    <div class="card stack ladder">
+      <span class="card-title">Rank ladder</span>
+      @for (r of ranks; track r.id) {
+        <div class="row ladder-row">
+          <span
+            class="rank-mark"
+            style="--size: 28px"
+            [class]="'rank-' + r.id"
+            >{{ r.short }}</span
+          >
+          <span class="ladder-name">{{ r.name }}</span>
+          <span class="caption">{{ r.rule }}</span>
+        </div>
+      }
+    </div>
+  </aside>
+</div>

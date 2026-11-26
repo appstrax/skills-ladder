@@ -1,0 +1,10 @@
+:host {
+  display: block;
+  min-height: 100vh;
+}
+
+.app-main {
+  padding-top: var(--sp-8);
+  padding-bottom: var(--sp-16);
+  display: block;
+}

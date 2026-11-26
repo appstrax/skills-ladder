@@ -1,0 +1,64 @@
+<a
+  class="course-card lift"
+  [routerLink]="['/courses', course().id]">
+  <div
+    class="band"
+    [style.height.px]="bandHeight()">
+    <span class="tier-chip">{{ tier().name }} · {{ course().weight }}/10</span>
+    @if (course().status === 'done' && variant() === 'catalogue') {
+      <span
+        class="done-mark"
+        role="img"
+        aria-label="Completed">
+        <app-icon
+          name="check"
+          [size]="16"
+          [strokeWidth]="3" />
+      </span>
+    }
+    @if (course().status === 'locked') {
+      <span
+        class="done-mark is-locked"
+        role="img"
+        aria-label="Locked">
+        <app-icon
+          name="lock"
+          [size]="14" />
+      </span>
+    }
+    <span
+      class="big-num"
+      [style.font-size.px]="numSize()"
+      aria-hidden="true"
+      >{{ weightPad() }}</span
+    >
+  </div>
+
+  <div class="body">
+    <span class="module">{{ course().module }}</span>
+    <h3 class="title">{{ course().title }}</h3>
+    <app-weight-pips [weight]="course().weight" />
+
+    @if (variant() === 'progress') {
+      <div class="foot stack">
+        <div class="foot-row">
+          <span>{{ course().progress > 0 ? course().progress + '% complete' : 'Not started' }}</span>
+          <strong>+{{ course().xp }} XP</strong>
+        </div>
+        <app-progress-bar
+          tone="tier"
+          [value]="course().progress" />
+      </div>
+    } @else {
+      <div class="foot foot-row">
+        <span class="row meta"
+          ><app-icon
+            name="clock"
+            [size]="14" />{{ course().hours }}</span
+        >
+        <span>{{ course().lessons }} lessons</span>
+        <strong class="ml-auto">+{{ course().xp }} XP</strong>
+      </div>
+    }
+  </div>
+</a>

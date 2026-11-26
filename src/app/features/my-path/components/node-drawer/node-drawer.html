@@ -1,0 +1,106 @@
+<button
+  type="button"
+  class="scrim"
+  aria-label="Close details"
+  (click)="closed.emit()"></button>
+
+<aside
+  class="drawer"
+  role="dialog"
+  aria-modal="true"
+  [attr.aria-label]="detail().title">
+  <div
+    class="head"
+    [class.is-stage]="detail().kind === 'stage'"
+    [class]="detail().tierLevel ? 'tier-' + detail().tierLevel : ''">
+    <div class="stack head-text">
+      <span class="caption kicker">{{ detail().kicker }}</span>
+      <h2 class="title">{{ detail().title }}</h2>
+      <span
+        class="pill"
+        [class.pill--brand-solid]="detail().state === 'done'"
+        [class.pill--brand]="detail().state === 'progress'"
+        [class.pill--muted]="detail().state === 'open' || detail().state === 'locked'"
+        >{{ labels[detail().state] }}</span
+      >
+    </div>
+    <button
+      type="button"
+      class="btn-icon"
+      aria-label="Close panel"
+      (click)="closed.emit()">
+      <app-icon
+        name="close"
+        [size]="16"
+        [strokeWidth]="2.4" />
+    </button>
+  </div>
+
+  <div class="facts">
+    @for (f of detail().facts; track f.label) {
+      <div class="stack fact">
+        <strong>{{ f.value }}</strong>
+        <span class="caption">{{ f.label }}</span>
+      </div>
+    }
+  </div>
+
+  <div class="stack section">
+    <span class="label-caps">{{ detail().listTitle }}</span>
+    @for (x of detail().list; track $index) {
+      <div class="row item">
+        @if (x.tierLevel) {
+          <span
+            class="weight-chip"
+            [class]="'tier-' + x.tierLevel"
+            >{{ x.chip }}</span
+          >
+        } @else {
+          <app-node-dot
+            [state]="x.chipState ?? 'open'"
+            [size]="26"
+            >{{ x.chip }}</app-node-dot
+          >
+        }
+        <span class="item-title">{{ x.title }}</span>
+        <span
+          class="item-end"
+          [class.is-done]="x.endDone"
+          >{{ x.end }}</span
+        >
+      </div>
+    }
+  </div>
+
+  @if (detail().people.length) {
+    <div class="stack section">
+      <span class="label-caps">{{ detail().peopleTitle }}</span>
+      <div class="row wrap people">
+        @for (p of detail().people; track $index) {
+          <app-avatar
+            [initials]="p"
+            [muted]="true"
+            [size]="34" />
+        }
+      </div>
+    </div>
+  }
+
+  <div class="foot">
+    @if (detail().action.link) {
+      <a
+        class="btn-page w-full"
+        [routerLink]="detail().action.link"
+        [fragment]="detail().action.fragment"
+        >{{ detail().action.label }}</a
+      >
+    } @else {
+      <button
+        type="button"
+        class="btn-page w-full"
+        (click)="action.emit(detail().action)">
+        {{ detail().action.label }}
+      </button>
+    }
+  </div>
+</aside>

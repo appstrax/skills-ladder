@@ -1,0 +1,41 @@
+:host {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  padding: 40px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+}
+
+.panel-halo {
+  right: -120px;
+  top: -140px;
+}
+
+.hero-text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  strong {
+    color: var(--foreground);
+  }
+}
+
+.lead {
+  max-width: 46ch;
+}
+
+.actions {
+  gap: 12px;
+  margin-top: 8px;
+}
+
+@media (max-width: 640px) {
+  :host {
+    padding: 28px;
+  }
+}

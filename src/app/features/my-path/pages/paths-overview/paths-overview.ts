@@ -1,0 +1,38 @@
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import { CareerPathsService } from '../../../../core/services/career-paths.service';
+import { SessionStore } from '../../../../core/state/session.store';
+import { pathPercent, rungState } from '../../../../core/utils/path-progress.util';
+import { Icon } from '../../../../shared/components/icon/icon';
+import { PageHeader } from '../../../../shared/components/page-header/page-header';
+import { ProgressBar } from '../../../../shared/components/progress-bar/progress-bar';
+import { NodeDot } from '../../components/node-dot/node-dot';
+
+/** Every path branches from FDE Foundation; pick one to open its tree. */
+@Component({
+  selector: 'app-paths-overview',
+  imports: [RouterLink, Icon, PageHeader, ProgressBar, NodeDot],
+  templateUrl: './paths-overview.html',
+  styleUrl: './paths-overview.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class PathsOverview {
+  private readonly paths = inject(CareerPathsService);
+  protected readonly session = inject(SessionStore);
+
+  readonly columns = computed(() =>
+    this.paths.paths.map((p) => {
+      const mine = p.id === this.session.pathId();
+      return {
+        path: p,
+        mine,
+        pct: pathPercent(p, mine),
+        rungs: p.rungs.map((r, ri) => {
+          const state = mine ? rungState(true, ri) : 'open';
+          return { name: r.name, num: ri + 1, state, here: mine && state === 'progress' };
+        }),
+      };
+    })
+  );
+}

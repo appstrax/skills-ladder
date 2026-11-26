@@ -1,0 +1,163 @@
+.page {
+  gap: var(--sp-8);
+}
+
+.hero {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8);
+  align-items: center;
+  padding: 36px 40px;
+
+  .panel-halo {
+    left: -100px;
+    top: -160px;
+    width: 420px;
+    height: 420px;
+  }
+}
+
+.avatar-wrap {
+  position: relative;
+  flex: none;
+
+  app-avatar {
+    font-size: 40px;
+  }
+}
+
+.level-badge {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 8px;
+  border-radius: var(--radius-full);
+  border: 3px solid var(--card);
+  background: var(--brand);
+  color: var(--brand-foreground);
+  font-size: var(--text-md);
+  font-weight: var(--fw-heavy);
+  display: grid;
+  place-items: center;
+}
+
+.identity {
+  position: relative;
+  flex: 1 1 320px;
+  min-width: 0;
+  gap: 10px;
+}
+
+.tags {
+  gap: 8px;
+}
+
+.profile-name {
+  font-size: 36px;
+  line-height: 1.1;
+  letter-spacing: var(--tracking-tighter);
+}
+
+.next-rank {
+  gap: 6px;
+  max-width: 480px;
+  margin-top: 6px;
+}
+
+.next-rank-label,
+.rung-line {
+  font-size: var(--text-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.stats {
+  position: relative;
+  flex: 1 1 340px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.streak {
+  background: var(--streak-muted);
+
+  .stat-value,
+  .stat-label {
+    color: var(--streak-ink);
+  }
+}
+
+.where {
+  gap: 12px;
+}
+
+.where-card {
+  gap: 20px;
+  padding: 24px;
+}
+
+.stages {
+  gap: 16px;
+}
+
+.stage {
+  flex: 1 1 200px;
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stage--next {
+  background: var(--brand-muted);
+
+  .stage-label {
+    color: var(--cc-yellow-deep);
+  }
+}
+
+.stage-label {
+  font-size: var(--text-xs);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--cc-yellow);
+}
+
+.stage-title {
+  font-size: var(--text-xl);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.stage-sub {
+  font-size: var(--text-sm);
+  opacity: 0.75;
+}
+
+.where-actions {
+  gap: 8px;
+}
+
+.aside {
+  gap: var(--sp-6);
+}
+
+.level-card {
+  gap: 14px;
+}
+
+.tip {
+  gap: 8px;
+  padding: 20px;
+  border-radius: var(--radius-xl);
+  background: var(--brand-muted);
+
+  p {
+    font-size: var(--text-sm);
+    line-height: 1.55;
+  }
+}

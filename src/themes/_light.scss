@@ -1,0 +1,75 @@
+// ==========================================================================
+// Light theme (default) — Code Capsules palette + Skill Ladder extensions
+// ==========================================================================
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  // brand
+  --cc-yellow: #efd653;
+  --cc-yellow-deep: #a18300;
+  --cc-black: #0a0a0a;
+  --cc-ink: #141b25;
+  --cc-blue: #2b57f4;
+  --brand: oklch(0.88 0.15 90);
+  --brand-foreground: oklch(0.13 0 0);
+  --brand-muted: oklch(0.92 0.08 90);
+  --brand-glow: oklch(0.88 0.15 90 / 0.35);
+  --brand-halo: oklch(0.88 0.15 90 / 0.26);
+
+  // surfaces
+  --background: oklch(0.98 0 0);
+  --foreground: oklch(0.13 0 0);
+  --card: oklch(1 0 0);
+  --muted: oklch(0.965 0 0);
+  --muted-foreground: oklch(0.45 0 0);
+  --placeholder: oklch(0.7 0 0);
+  --primary: oklch(0.13 0 0);
+  --primary-foreground: oklch(1 0 0);
+  --inverse: #0a0a0a;
+  --inverse-foreground: #ffffff;
+  --inverse-muted: rgba(255, 255, 255, 0.68);
+  --inverse-chip: rgba(255, 255, 255, 0.1);
+  --destructive: oklch(0.577 0.245 27.325);
+  --success: oklch(0.52 0.14 155);
+  --success-muted: #dcfce7;
+  --success-ink: #166534;
+  --border: oklch(0.91 0 0);
+  --input: oklch(0.91 0 0);
+  --ring: oklch(0.88 0.15 90);
+  --scrim: rgba(10, 10, 10, 0.32);
+
+  // avatars
+  --avatar-me-bg: #1f2836;
+  --avatar-me-fg: #efd653;
+  --avatar-1-bg: #e0e7ff; --avatar-1-fg: #3730a3;
+  --avatar-2-bg: #dcfce7; --avatar-2-fg: #166534;
+  --avatar-3-bg: #fdeee4; --avatar-3-fg: #9a3412;
+  --avatar-4-bg: #f3e8ff; --avatar-4-fg: #6b21a8;
+  --avatar-5-bg: #e0f2fe; --avatar-5-fg: #075985;
+
+  // streak
+  --streak: #f08c1a;
+  --streak-muted: #fdeee4;
+  --streak-ink: #9a3412;
+
+  // shadows
+  --shadow-sm: 0 3px 8px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04);
+
+  // difficulty tiers (1 Foundation … 5 Expert)
+  --tier-1-band: #e7f6ec; --tier-1-ink: #166534; --tier-1-accent: #22a35a; --tier-1-chip: #ffffff; --tier-1-chip-ink: #166534;
+  --tier-2-band: #eef6da; --tier-2-ink: #3f6212; --tier-2-accent: #7cb518; --tier-2-chip: #ffffff; --tier-2-chip-ink: #3f6212;
+  --tier-3-band: #fcebd5; --tier-3-ink: #9a3412; --tier-3-accent: #f08c1a; --tier-3-chip: #ffffff; --tier-3-chip-ink: #9a3412;
+  --tier-4-band: #f9c6b1; --tier-4-ink: #7c2d12; --tier-4-accent: #e2541f; --tier-4-chip: #ffffff; --tier-4-chip-ink: #9f2d0b;
+  --tier-5-band: #b91c1c; --tier-5-ink: #ffffff; --tier-5-accent: #dc2626; --tier-5-chip: rgba(255, 255, 255, 0.16); --tier-5-chip-ink: #ffffff;
+  --tier-5-label: #b91c1c;
+
+  // leaderboard ranks
+  --rank-master-bg: #141b25; --rank-master-fg: #efd653;
+  --rank-expert-bg: #b91c1c; --rank-expert-fg: #ffffff;
+  --rank-specialist-bg: #f08c1a; --rank-specialist-fg: #111111;
+  --rank-practitioner-bg: #7cb518; --rank-practitioner-fg: #111111;
+  --rank-apprentice-bg: #22a35a; --rank-apprentice-fg: #ffffff;
+}

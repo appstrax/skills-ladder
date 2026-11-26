@@ -1,0 +1,151 @@
+@if (course(); as c) {
+  <div
+    class="page stack"
+    [class]="tierCls()">
+    <button
+      type="button"
+      class="btn-chip back"
+      (click)="back()">
+      <app-icon
+        name="arrow-left"
+        [size]="14" />Back
+    </button>
+
+    <section class="hero">
+      <div class="band">
+        <span class="tier-chip">{{ tier().name }} · {{ c.weight }}/10</span>
+        <span
+          class="big-num"
+          aria-hidden="true"
+          >{{ weightPad() }}</span
+        >
+      </div>
+      <div class="hero-body stack">
+        <span class="caption crumbs">
+          {{ c.pathName }} · Rung {{ c.rungIndex + 1 }} {{ c.rungName }} ·
+          @if (moduleLink(); as m) {
+            <a
+              [routerLink]="m.path"
+              [queryParams]="m.query"
+              >{{ c.module }}</a
+            >
+          }
+        </span>
+        <h1 class="page-title">{{ c.title }}</h1>
+        <app-weight-pips
+          class="pips"
+          [weight]="c.weight" />
+        <div class="row wrap facts">
+          <span class="pill pill--muted"
+            ><app-icon
+              name="clock"
+              [size]="14" />{{ c.hours }}</span
+          >
+          <span class="pill pill--muted">{{ c.lessons }} lessons</span>
+          <span class="pill pill--brand">+{{ c.xp }} XP</span>
+          <span
+            class="pill"
+            [class.pill--success]="c.status === 'done'"
+            [class.pill--brand-solid]="c.status === 'progress'"
+            [class.pill--outline]="c.status === 'open' || c.status === 'locked'"
+            >{{ statusLabel() }}</span
+          >
+        </div>
+        @if (c.status === 'progress') {
+          <div class="stack progress">
+            <div class="row caption">
+              <span>{{ c.progress }}% complete</span>
+            </div>
+            <app-progress-bar
+              tone="tier"
+              [height]="10"
+              [value]="c.progress" />
+          </div>
+        }
+        <div class="row wrap actions">
+          <button
+            type="button"
+            class="btn-page"
+            (click)="primary()">
+            @if (c.status === 'locked') {
+              <app-icon
+                name="lock"
+                [size]="16" />
+            } @else if (c.status !== 'done') {
+              <app-icon
+                name="play"
+                [size]="14" />
+            }
+            {{ cta() }}
+          </button>
+          @if (moduleLink(); as m) {
+            <a
+              class="btn-page-secondary"
+              [routerLink]="m.path"
+              [queryParams]="m.query"
+              >See it on the path</a
+            >
+          }
+        </div>
+      </div>
+    </section>
+
+    <section class="split">
+      <div class="split-main card stack outline">
+        <span class="label-caps">Lessons</span>
+        <p class="muted placeholder-note">
+          Placeholder outline. Lesson titles will come from the course provider.
+        </p>
+        <ol class="lessons">
+          @for (l of outline(); track l.n) {
+            <li
+              [class.is-done]="l.done"
+              [class.is-current]="l.current">
+              <span class="lesson-dot">
+                @if (l.done) {
+                  <app-icon
+                    name="check"
+                    [size]="12"
+                    [strokeWidth]="3" />
+                } @else {
+                  {{ l.n }}
+                }
+              </span>
+              <span>Lesson {{ l.n }}</span>
+              @if (l.current) {
+                <span class="pill pill--brand ml-auto">Up next</span>
+              }
+            </li>
+          }
+        </ol>
+      </div>
+      <aside class="split-aside card stack siblings">
+        <span class="label-caps">In this module</span>
+        @for (s of siblings(); track s.id) {
+          <a
+            class="row sibling"
+            [class.is-current]="s.id === c.id"
+            [routerLink]="['/courses', s.id]"
+            [replaceUrl]="true">
+            <span
+              class="sibling-chip"
+              [class]="tierClassOf(s.weight)"
+              >{{ s.weight }}</span
+            >
+            <span class="sibling-title">{{ s.title }}</span>
+            <span class="caption">{{ s.status === 'done' ? 'Done' : '+' + s.xp + ' XP' }}</span>
+          </a>
+        }
+      </aside>
+    </section>
+  </div>
+} @else {
+  <div class="empty-state">
+    We couldn't find that course.
+    <a
+      class="btn-chip"
+      routerLink="/courses"
+      >Back to courses</a
+    >
+  </div>
+}

@@ -1,0 +1,65 @@
+// Small rounded labels.
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: var(--fw-bold);
+  white-space: nowrap;
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.pill--outline {
+  background: transparent;
+  border: 1px solid var(--border);
+  font-weight: var(--fw-semibold);
+}
+
+.pill--card {
+  background: var(--card);
+}
+
+.pill--brand {
+  background: var(--brand-muted);
+  color: var(--cc-yellow-deep);
+}
+
+.pill--brand-solid {
+  background: var(--brand);
+  color: var(--brand-foreground);
+}
+
+.pill--ink {
+  background: var(--inverse);
+  color: var(--cc-yellow);
+}
+
+.pill--success {
+  background: var(--success-muted);
+  color: var(--success-ink);
+}
+
+.pill--muted {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+.pill--on-inverse {
+  background: var(--inverse-chip);
+  color: var(--inverse-foreground);
+  font-weight: var(--fw-semibold);
+}
+
+.count-chip {
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--text-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--muted-foreground);
+}

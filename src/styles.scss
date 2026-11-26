@@ -1,0 +1,14 @@
+// Global entry point.
+// Themes (colour + tokens) live in src/themes, shared styles live in src/styles.
+// Component-specific styles stay next to their component.
+@use 'themes';
+@use 'styles/base';
+@use 'styles/typography';
+@use 'styles/motion';
+@use 'styles/layout';
+@use 'styles/buttons';
+@use 'styles/cards';
+@use 'styles/pills';
+@use 'styles/forms';
+@use 'styles/tiers';
+@use 'styles/utilities';

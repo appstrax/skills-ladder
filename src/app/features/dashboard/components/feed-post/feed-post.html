@@ -1,0 +1,106 @@
+<div class="row head">
+  <app-avatar
+    [initials]="initials()"
+    [seed]="post().by"
+    [me]="isMe()" />
+  <div class="stack who">
+    <span
+      ><strong>{{ byLabel() }}</strong> <span class="muted">{{ action() }}</span></span
+    >
+    <span class="caption">{{ when() }}</span>
+  </div>
+  @if (pathName()) {
+    <span
+      class="pill pill--outline path"
+      [class.is-mine]="onMyPath()"
+      >{{ pathName() }}</span
+    >
+  }
+</div>
+
+@switch (post().kind) {
+  @case ('review') {
+    @if (course(); as c) {
+      <div class="review">
+        <div class="row wrap review-top">
+          <div class="stack review-course">
+            <span class="review-title">{{ c.title }}</span>
+            <span class="caption">{{ c.provider }}</span>
+          </div>
+          <div class="row wrap review-chips">
+            <span class="pill pill--card">Paid {{ price() }}</span>
+            <span class="pill pill--brand">{{ c.weight * 100 }} XP</span>
+            <span class="pill pill--card muted">{{ perXp() }}</span>
+          </div>
+        </div>
+        <div class="row wrap ratings">
+          <span class="row rating"
+            >Content
+            <app-star-rating
+              label="Content"
+              [value]="post().quality ?? 0"
+          /></span>
+          <span class="row rating"
+            >Value for money
+            <app-star-rating
+              label="Value for money"
+              [value]="post().value ?? 0"
+          /></span>
+        </div>
+      </div>
+    }
+  }
+  @case ('discussion') {
+    <span class="discussion-title">{{ post().title }}</span>
+  }
+  @case ('milestone') {
+    <div class="row milestone">
+      <span class="milestone-icon"
+        ><app-icon
+          name="trophy"
+          [size]="22"
+      /></span>
+      <div class="stack">
+        <span class="card-title">{{ post().title }}</span>
+        <span class="caption">{{ post().sub }}</span>
+      </div>
+    </div>
+  }
+}
+
+@if (post().text) {
+  <p class="text">{{ post().text }}</p>
+}
+
+@for (c of post().comments; track $index) {
+  <div class="comment"><strong>{{ c.by }}</strong><span>{{ c.text }}</span></div>
+}
+
+<div class="row wrap actions">
+  <button
+    type="button"
+    class="btn-chip"
+    [class.is-active]="liked()"
+    [attr.aria-pressed]="liked()"
+    (click)="like.emit()">
+    <app-icon
+      name="heart"
+      [size]="15" />{{ liked() ? 'Liked' : 'Like' }} · {{ likeCount() }}
+  </button>
+  <label class="comment-field">
+    <span class="sr-only">Add a comment</span>
+    <input
+      class="input input--pill"
+      placeholder="Add a comment (+5 XP)"
+      [value]="draft()"
+      (input)="draft.set($any($event.target).value)"
+      (keydown.enter)="sendComment()" />
+  </label>
+  <button
+    type="button"
+    class="btn-chip"
+    [disabled]="!draft().trim()"
+    (click)="sendComment()">
+    Comment
+  </button>
+</div>

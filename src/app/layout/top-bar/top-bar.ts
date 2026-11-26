@@ -1,0 +1,33 @@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { RouterLink, RouterLinkActive } from '@angular/router';
+
+import { SessionStore } from '../../core/state/session.store';
+import { ThemeService } from '../../core/theme/theme.service';
+import { Avatar } from '../../shared/components/avatar/avatar';
+import { Icon } from '../../shared/components/icon/icon';
+import { Logo } from '../../shared/components/logo/logo';
+import { NotificationMenu } from '../notification-menu/notification-menu';
+
+interface NavItem {
+  label: string;
+  link: string;
+}
+
+@Component({
+  selector: 'app-top-bar',
+  imports: [RouterLink, RouterLinkActive, Logo, Icon, Avatar, NotificationMenu],
+  templateUrl: './top-bar.html',
+  styleUrl: './top-bar.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class TopBar {
+  protected readonly session = inject(SessionStore);
+  protected readonly theme = inject(ThemeService);
+
+  readonly nav: NavItem[] = [
+    { label: 'Dashboard', link: '/dashboard' },
+    { label: 'Courses', link: '/courses' },
+    { label: 'My path', link: '/my-path' },
+    { label: 'Leaderboard', link: '/leaderboard' },
+  ];
+}

@@ -1,0 +1,108 @@
+.page {
+  gap: var(--sp-8);
+  padding-top: var(--sp-2);
+}
+
+.main {
+  gap: var(--sp-6);
+}
+
+.group {
+  gap: 10px;
+}
+
+.group-head {
+  gap: 12px;
+}
+
+.group-name {
+  font-size: 16px;
+  font-weight: var(--fw-bold);
+}
+
+.table app-progress-bar {
+  --fill: var(--r-bg);
+}
+
+.entry {
+  gap: 16px;
+  padding: 14px 20px;
+
+  & + & {
+    border-top: 1px solid var(--border);
+  }
+
+  &.is-me {
+    background: var(--brand-muted);
+  }
+}
+
+.pos {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: var(--radius-full);
+  display: grid;
+  place-items: center;
+  font-size: var(--text-sm);
+  font-weight: var(--fw-heavy);
+  color: var(--muted-foreground);
+
+  &.is-top {
+    background: var(--brand);
+    color: var(--brand-foreground);
+  }
+}
+
+.who {
+  flex: 1 1 180px;
+  min-width: 0;
+  gap: 2px;
+}
+
+.name {
+  font-size: var(--text-base);
+  font-weight: var(--fw-bold);
+}
+
+.courses {
+  width: 180px;
+  gap: 6px;
+}
+
+.courses-label {
+  font-size: var(--text-xs);
+}
+
+.modules {
+  width: 90px;
+  text-align: right;
+}
+
+.score {
+  width: 80px;
+  text-align: right;
+  font-size: var(--text-md);
+  font-weight: var(--fw-heavy);
+}
+
+.aside {
+  gap: 20px;
+  position: sticky;
+  top: calc(var(--navbar-height) + 24px);
+}
+
+.ladder {
+  gap: 10px;
+}
+
+.ladder-row {
+  gap: 12px;
+  min-height: 36px;
+}
+
+.ladder-name {
+  flex: 1;
+  font-size: var(--text-base);
+  font-weight: var(--fw-semibold);
+}

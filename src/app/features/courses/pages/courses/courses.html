@@ -1,0 +1,71 @@
+<div class="page stack">
+  <app-page-header
+    [eyebrow]="pathName()"
+    title="Pick your next climb"
+    lead="Every course has a weight from 1 to 10. Heavier courses take longer, earn more XP and count for more on the leaderboard.">
+    <label class="search">
+      <app-icon
+        name="search"
+        [size]="16" />
+      <span class="sr-only">Search courses</span>
+      <input
+        type="search"
+        placeholder="Search courses"
+        [value]="q() ?? ''"
+        (input)="onSearch($any($event.target).value)" />
+    </label>
+  </app-page-header>
+
+  <app-difficulty-scale />
+
+  <div class="row wrap toolbar">
+    <app-filter-chips
+      aria-label="Filter by difficulty"
+      [options]="tierOptions"
+      [value]="tierValue()"
+      (valueChange)="onTier($event)" />
+    <label class="row path-select">
+      <span class="caption">Path</span>
+      <select
+        class="select"
+        (change)="onPath($any($event.target).value)">
+        @for (p of paths.paths; track p.id) {
+          <option
+            [value]="p.id"
+            [selected]="p.id === pathId()">
+            {{ p.name }}{{ p.id === pathId() && isMine() ? ' (yours)' : '' }}
+          </option>
+        }
+      </select>
+    </label>
+  </div>
+
+  <div class="row result-line">
+    <span class="caption"
+      >{{ courses().length }} courses
+      @if (isMine()) {
+        · {{ doneCount() }} completed
+      }
+    </span>
+  </div>
+
+  @if (courses().length) {
+    <div class="grid-cards catalogue">
+      @for (c of courses(); track c.id) {
+        <app-course-card
+          [course]="c"
+          variant="catalogue" />
+      }
+    </div>
+  } @else {
+    <div class="empty-state">
+      No courses match those filters.
+      <button
+        type="button"
+        class="btn-chip clear"
+        (click)="clear()">
+        Clear filters
+      </button>
+    </div>
+  }
+</div>

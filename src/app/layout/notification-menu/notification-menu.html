@@ -1,0 +1,52 @@
+<button
+  type="button"
+  class="btn-icon"
+  aria-label="Notifications"
+  aria-haspopup="menu"
+  [attr.aria-expanded]="open()"
+  (click)="toggle()">
+  <app-icon name="bell" />
+  @if (session.unreadCount()) {
+    <span class="badge">{{ session.unreadCount() }}</span>
+  }
+</button>
+
+@if (open()) {
+  <div
+    class="menu fade-in"
+    role="menu">
+    <div class="menu-head">
+      <span class="card-title">Reminders</span>
+      @if (session.unreadCount()) {
+        <button
+          type="button"
+          class="head-link"
+          (click)="session.markNotificationsRead()">
+          Mark all read
+        </button>
+      }
+    </div>
+    @for (n of session.notifications(); track n.id) {
+      <button
+        type="button"
+        role="menuitem"
+        class="item"
+        (click)="go(n)">
+        <span
+          class="item-icon"
+          [class.is-brand]="n.icon === 'clock'">
+          <app-icon [name]="n.icon" />
+        </span>
+        <span class="stack">
+          <span class="item-title">{{ n.title }}</span>
+          <span class="caption">{{ n.detail }}</span>
+        </span>
+        @if (n.unread) {
+          <span
+            class="unread"
+            aria-label="Unread"></span>
+        }
+      </button>
+    }
+  </div>
+}

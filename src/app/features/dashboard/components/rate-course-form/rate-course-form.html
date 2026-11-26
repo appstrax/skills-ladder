@@ -1,0 +1,64 @@
+<div class="row head">
+  <span class="card-title">Rate a course</span>
+  <span class="pill pill--brand">+25 XP</span>
+</div>
+
+<label class="field">
+  <span class="field-label">Course</span>
+  <select
+    class="select"
+    [value]="courseId()"
+    (change)="courseId.set($any($event.target).value)">
+    <option value="">Choose a course</option>
+    @for (o of options(); track o.id) {
+      <option
+        [value]="o.id"
+        [selected]="o.id === courseId()">
+        {{ o.label }}
+      </option>
+    }
+  </select>
+</label>
+
+<div class="row wrap ratings">
+  <div class="field">
+    <span class="field-label">Content</span>
+    <app-star-rating
+      label="Content rating"
+      [editable]="true"
+      [size]="22"
+      [(value)]="quality" />
+  </div>
+  <div class="field">
+    <span class="field-label">Value for money</span>
+    <app-star-rating
+      label="Value for money rating"
+      [editable]="true"
+      [size]="22"
+      [(value)]="value" />
+  </div>
+</div>
+
+<label class="field">
+  <span class="field-label">Your review</span>
+  <textarea
+    class="textarea"
+    rows="3"
+    placeholder="What did you pay, what did you get, and would you do it again?"
+    [value]="text()"
+    (input)="text.set($any($event.target).value)"></textarea>
+</label>
+
+<div class="row wrap foot">
+  <button
+    type="button"
+    class="btn-form"
+    (click)="submit()">
+    Post review
+  </button>
+  <span
+    class="hint"
+    [class.is-error]="error()"
+    >{{ error() || 'Pick a course and both ratings to post.' }}</span
+  >
+</div>

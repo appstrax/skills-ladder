@@ -1,0 +1,26 @@
+<button
+  type="button"
+  class="option lift"
+  [class.is-selected]="selected()"
+  [attr.aria-pressed]="selected()"
+  (click)="picked.emit(path().id)">
+  <span class="option-icon">
+    <app-icon
+      [name]="path().icon"
+      [size]="26" />
+  </span>
+  <span class="option-name">{{ path().name }}</span>
+  <span class="option-blurb">{{ path().blurb }}</span>
+  <span class="option-meta">
+    <span>{{ moduleCount() }} modules</span>
+    <span>{{ courseCount() }} courses</span>
+  </span>
+  @if (selected()) {
+    <span class="option-check">
+      <app-icon
+        name="check"
+        [size]="14"
+        [strokeWidth]="3" />
+    </span>
+  }
+</button>

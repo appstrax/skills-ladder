@@ -1,0 +1,27 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.head {
+  gap: 10px;
+}
+
+.ratings {
+  gap: 32px;
+}
+
+.foot {
+  gap: 12px;
+}
+
+.hint {
+  font-size: var(--text-sm);
+  color: var(--muted-foreground);
+
+  &.is-error {
+    color: var(--destructive);
+    font-weight: var(--fw-semibold);
+  }
+}

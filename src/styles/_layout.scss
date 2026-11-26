@@ -1,0 +1,44 @@
+.container {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding-left: var(--page-gutter);
+  padding-right: var(--page-gutter);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+}
+
+.wrap {
+  flex-wrap: wrap;
+}
+
+// Two-column page body: wide main column + side rail that wraps below on narrow screens.
+.split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-6);
+  align-items: flex-start;
+
+  > .split-main {
+    flex: 999 1 560px;
+    min-width: 0;
+  }
+
+  > .split-aside {
+    flex: 1 1 320px;
+    min-width: 0;
+  }
+}
+
+.grid-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--card-min, 240px), 1fr));
+  gap: var(--sp-4);
+}

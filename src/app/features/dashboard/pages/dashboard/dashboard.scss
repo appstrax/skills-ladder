@@ -1,0 +1,78 @@
+.page {
+  gap: var(--sp-8);
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-6);
+}
+
+.top-hero {
+  flex: 999 1 560px;
+  min-width: 0;
+}
+
+.top-challenge {
+  flex: 1 1 340px;
+  min-width: 0;
+}
+
+.main {
+  gap: var(--sp-8);
+}
+
+.block {
+  gap: 12px;
+}
+
+#feed {
+  gap: 14px;
+  scroll-margin-top: calc(var(--navbar-height) + 16px);
+}
+
+.feed-lead {
+  font-size: var(--text-base);
+}
+
+.toolbar {
+  gap: 12px;
+}
+
+.aside {
+  gap: var(--sp-6);
+}
+
+.reminders {
+  gap: 12px;
+}
+
+.reminder {
+  gap: 12px;
+  color: var(--foreground);
+  border-radius: var(--radius-md);
+
+  &:hover .reminder-title {
+    text-decoration: underline;
+  }
+}
+
+.reminder-title {
+  font-size: var(--text-base);
+  font-weight: var(--fw-semibold);
+}
+
+.reminder-icon {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--muted);
+
+  &.is-brand {
+    background: var(--brand-muted);
+    color: var(--cc-yellow-deep);
+  }
+}

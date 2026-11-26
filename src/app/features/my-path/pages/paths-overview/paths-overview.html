@@ -1,0 +1,79 @@
+<div class="page stack">
+  <app-page-header
+    eyebrow="My path"
+    title="Every path starts as an FDE"
+    lead="Pick a branch to see its full tree, with every module and the career stages along the way.">
+    <a
+      class="btn-page"
+      [routerLink]="['/my-path', session.pathId()]"
+      >Open my tree</a
+    >
+  </app-page-header>
+
+  <section
+    class="tree-panel"
+    aria-label="All career paths">
+    <div class="tree">
+      <div class="root inverse">
+        <span class="root-mark"
+          ><app-icon
+            name="ladder"
+            [strokeWidth]="2.4"
+        /></span>
+        <div class="stack">
+          <strong>FDE Foundation</strong>
+          <span class="root-sub">Completed · where everyone starts</span>
+        </div>
+      </div>
+      <span class="stem is-lit"></span>
+
+      <div class="columns">
+        @for (col of columns(); track col.path.id; let first = $first; let last = $last) {
+          <div class="column">
+            <span
+              class="rail"
+              [class.is-first]="first"
+              [class.is-last]="last"></span>
+            <span
+              class="stem stem--short"
+              [class.is-lit]="col.mine"></span>
+            <a
+              class="path-card lift"
+              [class.is-mine]="col.mine"
+              [routerLink]="['/my-path', col.path.id]"
+              [attr.aria-label]="'Open ' + col.path.name">
+              <span class="path-icon">{{ col.path.short }}</span>
+              <strong class="path-name">{{ col.path.name }}</strong>
+              <app-progress-bar
+                class="w-full"
+                tone="ink"
+                [value]="col.pct" />
+              <span
+                class="path-sub"
+                [class.is-mine]="col.mine"
+                >{{ col.mine ? 'Your path · ' + col.pct + '%' : 'Explore this path' }}</span
+              >
+            </a>
+            @for (r of col.rungs; track r.num) {
+              <span
+                class="stem stem--tiny"
+                [class.is-lit]="col.mine && r.state === 'done'"></span>
+              <a
+                class="rung"
+                [class.is-here]="r.here"
+                [routerLink]="['/my-path', col.path.id]">
+                <app-node-dot [state]="r.state">{{ r.num }}</app-node-dot>
+                <span class="rung-name">{{ r.name }}</span>
+              </a>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="row wrap legend">
+        <span class="row"><span class="legend-dot is-done"></span>Completed</span>
+        <span class="row"><span class="legend-dot is-here"></span>You are here</span>
+      </div>
+    </div>
+  </section>
+</div>

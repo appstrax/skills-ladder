@@ -1,0 +1,170 @@
+@if (path(); as p) {
+  <div class="page stack">
+    <section class="row wrap header">
+      <a
+        class="btn-page-secondary"
+        routerLink="/my-path">
+        <app-icon
+          name="arrow-left"
+          [size]="16" />All paths
+      </a>
+      <div class="stack title-block">
+        <span class="eyebrow">{{ isMine() ? 'Your path' : 'Exploring' }}</span>
+        <h1 class="page-title">{{ p.name }}</h1>
+        <span class="muted stage-line">
+          @if (isMine()) {
+            You are a {{ p.stages[0] }}
+          } @else {
+            Starts after FDE Foundation ·
+            <button
+              type="button"
+              class="link-btn"
+              (click)="makeMine()">
+              Make this my path
+            </button>
+          }
+        </span>
+      </div>
+      <div class="stack progress">
+        <div class="row progress-label">
+          <span class="muted">Path progress</span><strong class="ml-auto">{{ pct() }}%</strong>
+        </div>
+        <app-progress-bar
+          [height]="10"
+          [value]="pct()" />
+      </div>
+    </section>
+
+    <section
+      class="tree-panel"
+      [attr.aria-label]="p.name + ' tree'">
+      <div class="tree">
+        @for (r of rows(); track r.key; let first = $first) {
+          @switch (r.type) {
+            @case ('rung') {
+              <div class="rung-row">
+                <span
+                  class="trunk"
+                  [style.height.px]="first ? 0 : 20"
+                  [class.is-lit]="r.state === 'done' || r.state === 'progress'"></span>
+                <div
+                  class="rung-box"
+                  [class]="'is-' + r.state">
+                  <app-node-dot
+                    [state]="r.state"
+                    [size]="44"
+                    >{{ r.index + 1 }}</app-node-dot
+                  >
+                  <div class="stack">
+                    <strong class="rung-name">{{ r.name }}</strong>
+                    <span class="caption">Rung {{ r.index + 1 }} · {{ labels[r.state] }}</span>
+                  </div>
+                </div>
+                <span
+                  class="trunk trunk--out"
+                  [class.is-lit]="r.state === 'done'"></span>
+              </div>
+            }
+            @case ('module') {
+              <div class="module-row">
+                <div class="side side--left">
+                  @if (r.side === 'left') {
+                    <ng-container
+                      *ngTemplateOutlet="moduleCard; context: { $implicit: r }" />
+                    <span
+                      class="branch"
+                      [class.is-lit]="r.state === 'done'"></span>
+                  }
+                </div>
+                <div class="center">
+                  <span
+                    class="trunk trunk--full"
+                    [class.is-lit]="r.rungState === 'done'"></span>
+                </div>
+                <div class="side">
+                  @if (r.side === 'right') {
+                    <span
+                      class="branch"
+                      [class.is-lit]="r.state === 'done'"></span>
+                    <ng-container
+                      *ngTemplateOutlet="moduleCard; context: { $implicit: r }" />
+                  }
+                </div>
+              </div>
+            }
+            @case ('stage') {
+              <div class="stage-row">
+                <span
+                  class="trunk trunk--out"
+                  [class.is-lit]="r.state === 'done'"></span>
+                <button
+                  type="button"
+                  class="stage-card lift"
+                  [class]="'is-' + r.state"
+                  (click)="openStage(r.rungIndex)">
+                  <app-node-dot
+                    [state]="r.state"
+                    [size]="26"
+                    [diamond]="true" />
+                  <span class="stack">
+                    <span class="stage-kicker">Career stage · {{ labels[r.state] }}</span>
+                    <span class="stage-title">{{ r.title }}</span>
+                  </span>
+                  <span class="stage-xp">+{{ r.xp }}</span>
+                </button>
+              </div>
+            }
+          }
+        }
+      </div>
+    </section>
+
+    <section class="stack others">
+      <span class="label-caps">Explore other paths</span>
+      <div class="row wrap">
+        @for (o of otherPaths(); track o.id) {
+          <a
+            class="btn-chip"
+            [routerLink]="['/my-path', o.id]"
+            >{{ o.name }}</a
+          >
+        }
+      </div>
+    </section>
+  </div>
+
+  <ng-template
+    #moduleCard
+    let-r>
+    <button
+      type="button"
+      class="module-card lift"
+      [class]="'tier-' + r.tierLevel + ' is-' + r.state"
+      (click)="openModule(r.rungIndex, r.moduleIndex)">
+      <app-node-dot
+        [state]="r.state"
+        [size]="14" />
+      <span class="stack module-text">
+        <span class="module-title">{{ r.title }}</span>
+        <span class="caption">{{ r.meta }}</span>
+      </span>
+      <span class="module-xp tabular">+{{ r.xp }}</span>
+    </button>
+  </ng-template>
+
+  @if (detail(); as d) {
+    <app-node-drawer
+      [detail]="d"
+      (closed)="close()"
+      (action)="onAction($event)" />
+  }
+} @else {
+  <div class="empty-state">
+    That path doesn't exist.
+    <a
+      class="btn-chip"
+      routerLink="/my-path"
+      >See all paths</a
+    >
+  </div>
+}

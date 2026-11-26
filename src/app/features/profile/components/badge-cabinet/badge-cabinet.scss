@@ -1,0 +1,58 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.head {
+  gap: 8px;
+}
+
+.group {
+  gap: 14px;
+  padding: 18px;
+}
+
+.badges {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  text-align: center;
+}
+
+.badge {
+  align-items: center;
+  gap: 6px;
+}
+
+.mark {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-full);
+  display: grid;
+  place-items: center;
+  font-size: var(--text-md);
+  font-weight: var(--fw-heavy);
+  border: 2px dashed var(--border);
+  color: var(--muted-foreground);
+
+  .is-earned & {
+    border: 0;
+    background: var(--bg);
+    color: var(--fg);
+    box-shadow:
+      0 0 0 3px var(--card),
+      0 0 0 4px var(--bg);
+  }
+}
+
+.label {
+  font-size: var(--text-2xs);
+  font-weight: var(--fw-semibold);
+  line-height: 1.3;
+  color: var(--muted-foreground);
+
+  .is-earned & {
+    color: var(--foreground);
+  }
+}

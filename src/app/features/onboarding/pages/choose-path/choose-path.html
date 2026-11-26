@@ -1,0 +1,35 @@
+<section class="intro fade-in">
+  @if (!isChange()) {
+    <app-step-indicator [step]="2" />
+  } @else {
+    <span class="eyebrow">Change path</span>
+  }
+  <h1 class="hero-title">Which ladder do you want to climb?</h1>
+  <p class="lead">
+    Pick one path to focus on. You can still take any course, but your rank grows fastest on the
+    path you choose.
+  </p>
+</section>
+
+<div class="options">
+  @for (p of paths; track p.id) {
+    <app-path-option-card
+      [path]="p"
+      [selected]="p.id === selected()"
+      (picked)="selected.set($event)" />
+  }
+</div>
+
+<div class="row actions">
+  <a
+    class="btn-page-secondary"
+    [routerLink]="isChange() ? '/profile' : '/onboarding/welcome'"
+    >Back</a
+  >
+  <button
+    type="button"
+    class="btn-page"
+    (click)="continue()">
+    {{ isChange() ? 'Switch to ' : 'Continue with ' }}{{ selectedName() }}
+  </button>
+</div>
