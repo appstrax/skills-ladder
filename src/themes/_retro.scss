@@ -1,0 +1,120 @@
+// ==========================================================================
+// Retro theme — applied with <html data-theme="retro"> (see ThemeService)
+// 8-bit arcade night: coin gold, ladder cyan, girder magenta on deep violet.
+// Hard pixel shadows, zero radius, pixel type. Effects live in styles/_retro.
+// ==========================================================================
+[data-theme='retro'] {
+  color-scheme: dark;
+
+  // arcade palette
+  --px-night: #140c2b;
+  --px-panel: #21164a;
+  --px-plum: #2f2163;
+  --px-line: #6b58c9;
+  --px-coin: #ffcc33;
+  --px-ladder: #3ee8ff;
+  --px-girder: #ff3e78;
+  --px-ink: #05020c;
+  --px-white: #f4f0ff;
+
+  // brand
+  --cc-yellow: var(--px-coin);
+  --cc-yellow-deep: var(--px-coin);
+  --cc-black: var(--px-ink);
+  --cc-ink: var(--px-ink);
+  --cc-blue: var(--px-ladder);
+  --brand: var(--px-coin);
+  --brand-foreground: var(--px-ink);
+  --brand-muted: #3d2d17;
+  --brand-glow: rgba(255, 204, 51, 0.45);
+  --brand-halo: rgba(62, 232, 255, 0.14);
+
+  // surfaces
+  --background: var(--px-night);
+  --foreground: var(--px-white);
+  --card: var(--px-panel);
+  --muted: var(--px-plum);
+  --muted-foreground: #b3a8e0;
+  --placeholder: #7d70b5;
+  --primary: var(--px-ladder);
+  --primary-foreground: var(--px-ink);
+  --inverse: var(--px-ink);
+  --inverse-foreground: var(--px-white);
+  --inverse-muted: #b3a8e0;
+  --inverse-chip: rgba(244, 240, 255, 0.12);
+  --destructive: var(--px-girder);
+  --success: #5bea7a;
+  --success-muted: #123d24;
+  --success-ink: #8dffa8;
+  --border: var(--px-line);
+  --input: var(--px-line);
+  --ring: var(--px-ladder);
+  --scrim: rgba(5, 2, 12, 0.7);
+
+  // avatars — sprite palettes
+  --avatar-me-bg: var(--px-coin);
+  --avatar-me-fg: var(--px-ink);
+  --avatar-1-bg: #3a2fa8; --avatar-1-fg: #d7d2ff;
+  --avatar-2-bg: #116b3a; --avatar-2-fg: #c9ffd9;
+  --avatar-3-bg: #a33a12; --avatar-3-fg: #ffe1cc;
+  --avatar-4-bg: #8a1f8a; --avatar-4-fg: #ffd6ff;
+  --avatar-5-bg: #0f5f86; --avatar-5-fg: #ccf2ff;
+
+  // streak
+  --streak: #ff8a1f;
+  --streak-muted: #45200a;
+  --streak-ink: #ffb066;
+
+  // hard pixel drop shadows
+  --shadow-sm: 3px 3px 0 0 var(--px-ink);
+  --shadow-md: 6px 6px 0 0 var(--px-ink);
+  --shadow-lg: 9px 9px 0 0 var(--px-ink);
+
+  // difficulty tiers — world 1-1 to final castle
+  --tier-1-band: #0f3a24; --tier-1-ink: #8dffa8; --tier-1-accent: #5bea7a; --tier-1-chip: var(--px-ink); --tier-1-chip-ink: #8dffa8;
+  --tier-2-band: #2c3a0c; --tier-2-ink: #d4ff5c; --tier-2-accent: #b6e82c; --tier-2-chip: var(--px-ink); --tier-2-chip-ink: #d4ff5c;
+  --tier-3-band: #45260a; --tier-3-ink: #ffb066; --tier-3-accent: #ff8a1f; --tier-3-chip: var(--px-ink); --tier-3-chip-ink: #ffb066;
+  --tier-4-band: #4d1222; --tier-4-ink: #ff8fae; --tier-4-accent: var(--px-girder); --tier-4-chip: var(--px-ink); --tier-4-chip-ink: #ff8fae;
+  --tier-5-band: #b0123f; --tier-5-ink: #ffffff; --tier-5-accent: var(--px-girder); --tier-5-chip: var(--px-ink); --tier-5-chip-ink: #ffffff;
+  --tier-5-label: var(--px-girder);
+
+  // leaderboard ranks
+  --rank-master-bg: var(--px-coin); --rank-master-fg: var(--px-ink);
+  --rank-expert-bg: var(--px-girder); --rank-expert-fg: #ffffff;
+  --rank-specialist-bg: #ff8a1f; --rank-specialist-fg: var(--px-ink);
+  --rank-practitioner-bg: #b6e82c; --rank-practitioner-fg: var(--px-ink);
+  --rank-apprentice-bg: #5bea7a; --rank-apprentice-fg: var(--px-ink);
+
+  // pixel geometry
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-full: 0;
+  --px-border: 3px;
+
+  // pixel type — Press Start 2P for display, Pixelify Sans for reading
+  --font-sans: 'Pixelify Sans', ui-monospace, monospace;
+  --font-display: 'Press Start 2P', ui-monospace, monospace;
+  --text-2xs: 12px;
+  --text-xs: 13px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-md: 17px;
+  --text-lg: 19px;
+  --text-xl: 20px;
+  --text-2xl: 22px;
+  --text-3xl: 30px;
+  --tracking-tighter: 0;
+  --tracking-tight: 0;
+  --tracking-label: 0.04em;
+
+  // motion snaps in frames rather than easing
+  --ease-out: steps(4, end);
+  --ease-in-out: steps(4, end);
+
+  // glitch split colours
+  --glitch-a: #ff2a6d;
+  --glitch-b: #05d9e8;
+}

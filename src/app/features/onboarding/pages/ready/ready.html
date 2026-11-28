@@ -1,6 +1,18 @@
 <section class="intro fade-in">
-  <app-step-indicator [step]="3" />
-  <h1 class="hero-title">You're climbing {{ session.path().name }}</h1>
+  <app-step-indicator [step]="5" />
+  @if (session.character(); as c) {
+    <app-character-sprite
+      class="ready-sprite"
+      [character]="c"
+      [size]="96" />
+  }
+  <h1 class="hero-title">
+    @if (session.character(); as c) {
+      {{ c.name }} is climbing {{ session.path().name }}
+    } @else {
+      You're climbing {{ session.path().name }}
+    }
+  </h1>
   <p class="lead">{{ session.path().blurb }}</p>
 </section>
 
@@ -36,8 +48,8 @@
 <div class="row actions">
   <a
     class="btn-page-secondary"
-    routerLink="/onboarding/path"
-    >Choose again</a
+    routerLink="/onboarding/character"
+    >Back</a
   >
   <button
     type="button"

@@ -1,0 +1,428 @@
+// ==========================================================================
+// Retro theme surfaces and effects — only active under <html data-theme="retro">.
+// Tokens live in themes/_retro. This layer adds what tokens can't: chunky
+// frames, CRT scanlines, pixel type on display text and the glitch moments.
+// ==========================================================================
+[data-theme='retro'] {
+  // ---- pixel geometry ------------------------------------------------------
+  // Hard-coded radii in components lose too; nothing is round in 8-bit.
+  *,
+  *::before,
+  *::after {
+    border-radius: 0 !important;
+  }
+
+  scrollbar-color: var(--px-line) var(--px-ink);
+
+  body {
+    -webkit-font-smoothing: none;
+    -moz-osx-font-smoothing: unset;
+    background-color: var(--background);
+    // star-dot grid
+    background-image:
+      radial-gradient(rgba(244, 240, 255, 0.07) 1px, transparent 1.5px),
+      radial-gradient(rgba(62, 232, 255, 0.08) 1px, transparent 1.5px);
+    background-size: 24px 24px, 72px 72px;
+    background-position: 0 0, 12px 36px;
+    caret-color: var(--px-coin);
+  }
+
+  // CRT scanlines
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0 2px,
+      rgba(5, 2, 12, 0.22) 2px 3px
+    );
+  }
+
+  ::selection {
+    background: var(--px-ladder);
+    color: var(--px-ink);
+  }
+
+  :focus-visible {
+    outline: 3px dashed var(--ring);
+    outline-offset: 3px;
+  }
+
+  // ---- type ----------------------------------------------------------------
+  h1,
+  h2,
+  .display-title,
+  .page-title,
+  .section-title {
+    font-family: var(--font-display);
+    font-weight: 400;
+    line-height: 1.45;
+  }
+
+  .section-title {
+    font-size: 14px;
+  }
+
+  h3,
+  h4,
+  .card-title {
+    font-weight: var(--fw-bold);
+  }
+
+  .stat-tile .stat-value {
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 400;
+    line-height: 1.6;
+    color: var(--px-coin);
+  }
+
+  // Page titles hold still, then corrupt for a few frames.
+  .display-title,
+  .page-title {
+    position: relative;
+    text-shadow: 3px 3px 0 var(--px-ink);
+    animation: px-glitch 7s steps(1, end) infinite;
+  }
+
+  .display-title {
+    animation-delay: 1.2s;
+  }
+
+  // ---- surfaces ------------------------------------------------------------
+  .card,
+  .panel,
+  .empty-state {
+    border-width: var(--px-border);
+  }
+
+  .card {
+    border-color: var(--px-line);
+    box-shadow: var(--shadow-md);
+  }
+
+  .panel {
+    border-color: var(--px-line);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .panel-halo {
+    background: radial-gradient(circle, var(--brand-halo), transparent 60%);
+  }
+
+  .empty-state {
+    border-style: dashed;
+  }
+
+  .inverse {
+    border: var(--px-border) solid var(--px-coin);
+  }
+
+  .stat-tile {
+    border: 2px solid var(--px-ink);
+    box-shadow: inset 0 -4px 0 rgba(5, 2, 12, 0.45);
+  }
+
+  .divider {
+    height: 0;
+    border-top: 3px dotted var(--px-line);
+    background: none;
+  }
+
+  // Hovering a card knocks its signal out of phase.
+  .lift:hover {
+    transform: translate(-2px, -2px);
+    box-shadow:
+      4px 0 0 0 var(--glitch-a),
+      -4px 0 0 0 var(--glitch-b),
+      var(--shadow-lg);
+    animation: px-jitter 0.24s steps(1, end) 1;
+  }
+
+  // ---- buttons -------------------------------------------------------------
+  .btn-page,
+  .btn-page-secondary,
+  .btn-form,
+  .btn-chip {
+    font-family: var(--font-display);
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.4;
+    border: var(--px-border) solid var(--px-ink);
+    box-shadow: var(--shadow-sm);
+    transition: none;
+
+    &:hover {
+      filter: none;
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 4px 0 0 var(--px-ink);
+    }
+
+    &:active {
+      transform: translate(3px, 3px);
+      box-shadow: none;
+    }
+  }
+
+  .btn-page {
+    box-shadow:
+      inset -3px -3px 0 0 #c98f00,
+      inset 3px 3px 0 0 #fff0a8,
+      var(--shadow-sm);
+
+    &:hover {
+      box-shadow:
+        inset -3px -3px 0 0 #c98f00,
+        inset 3px 3px 0 0 #fff0a8,
+        4px 4px 0 0 var(--px-ink);
+    }
+
+    &:active {
+      box-shadow:
+        inset 3px 3px 0 0 #c98f00,
+        inset -3px -3px 0 0 #fff0a8;
+    }
+  }
+
+  .btn-chip {
+    font-size: 10px;
+    background: var(--px-panel);
+
+    &.is-active {
+      border-color: var(--px-ink);
+    }
+  }
+
+  .btn-icon {
+    border: var(--px-border) solid var(--px-line);
+    box-shadow: var(--shadow-sm);
+
+    &:active {
+      transform: translate(3px, 3px);
+      box-shadow: none;
+    }
+  }
+
+  .head-link {
+    font-family: var(--font-display);
+    font-size: 10px;
+    font-weight: 400;
+  }
+
+  // ---- pills ---------------------------------------------------------------
+  .pill {
+    box-shadow: inset 0 -2px 0 rgba(5, 2, 12, 0.4);
+  }
+
+  .pill--outline,
+  .count-chip {
+    border-width: 2px;
+  }
+
+  // ---- forms ---------------------------------------------------------------
+  .input,
+  .select,
+  .textarea,
+  .search {
+    border-width: var(--px-border);
+    background: var(--px-ink);
+    caret-shape: block;
+
+    &:focus,
+    &:focus-within {
+      box-shadow: 4px 4px 0 0 var(--ring);
+    }
+  }
+
+  // ---- shared components ---------------------------------------------------
+  // Health-bar segments.
+  app-progress-bar {
+    height: max(var(--h, 6px), 12px);
+    border: 2px solid var(--px-ink);
+    background: var(--px-ink);
+    padding: 1px;
+
+    span {
+      background: repeating-linear-gradient(90deg, var(--fill) 0 8px, transparent 8px 10px);
+    }
+  }
+
+  app-avatar.is-ringed {
+    box-shadow:
+      0 0 0 2px var(--px-ink),
+      0 0 0 4px var(--brand);
+  }
+
+  app-logo {
+    .logo-mark {
+      border: 2px solid var(--px-ink);
+      box-shadow: 3px 3px 0 0 var(--px-ink);
+      animation: px-flicker 5s steps(1, end) infinite;
+    }
+
+    .logo-word {
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 400;
+    }
+
+    &:hover .logo-mark {
+      animation: px-flicker 0.4s steps(1, end) infinite;
+    }
+  }
+
+  app-top-bar {
+    background: var(--px-panel);
+    border-bottom: var(--px-border) solid var(--px-ink);
+    box-shadow: 0 3px 0 0 var(--px-line);
+
+    .nav {
+      font-family: var(--font-display);
+      font-size: 10px;
+      font-weight: 400;
+
+      a.is-active[aria-current] {
+        font-weight: 400;
+        color: var(--px-coin);
+
+        // menu selection cursor (inline: .nav scrolls, so it clips overflow)
+        &::before {
+          content: '';
+          display: inline-block;
+          width: 0;
+          height: 0;
+          margin-right: 6px;
+          border-top: 5px solid transparent;
+          border-bottom: 5px solid transparent;
+          border-left: 6px solid var(--px-coin);
+          animation: px-blink 1s steps(1, end) infinite;
+        }
+
+        &::after {
+          height: 4px;
+          background: repeating-linear-gradient(90deg, var(--px-coin) 0 6px, transparent 6px 9px);
+        }
+      }
+    }
+
+    .xp-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border: 2px solid var(--px-coin);
+      background: var(--px-ink);
+      color: var(--px-coin);
+      font-family: var(--font-display);
+      font-size: 10px;
+      font-weight: 400;
+      white-space: nowrap;
+
+      @media (max-width: 860px) {
+        display: none;
+      }
+
+      // pixel coin
+      &::before {
+        content: '';
+        width: 8px;
+        height: 10px;
+        background: var(--px-coin);
+        box-shadow:
+          inset -2px 0 0 #c98f00,
+          inset 2px 2px 0 #fff0a8;
+      }
+    }
+  }
+}
+
+@keyframes px-glitch {
+  0%,
+  90%,
+  97%,
+  100% {
+    transform: none;
+    clip-path: none;
+    text-shadow: 3px 3px 0 var(--px-ink);
+  }
+  91% {
+    transform: translateX(-4px) skewX(-10deg);
+    clip-path: inset(8% 0 50% 0);
+    text-shadow: 4px 0 0 var(--glitch-a), -4px 0 0 var(--glitch-b);
+  }
+  92% {
+    transform: translateX(5px);
+    clip-path: inset(55% 0 4% 0);
+    text-shadow: -3px 0 0 var(--glitch-a), 3px 0 0 var(--glitch-b);
+  }
+  93% {
+    transform: translateX(-2px);
+    clip-path: inset(28% 0 34% 0);
+    text-shadow: 7px 0 0 var(--glitch-a), -7px 0 0 var(--glitch-b);
+  }
+  94% {
+    transform: none;
+    clip-path: none;
+    text-shadow: 3px 3px 0 var(--px-ink);
+  }
+  95% {
+    transform: translateX(3px) skewX(6deg);
+    clip-path: inset(0 0 70% 0);
+    text-shadow: 2px 0 0 var(--glitch-a), -2px 0 0 var(--glitch-b);
+  }
+  96% {
+    transform: none;
+    clip-path: none;
+    text-shadow: 2px 0 0 var(--glitch-a), -2px 0 0 var(--glitch-b);
+  }
+}
+
+@keyframes px-jitter {
+  0% { transform: translate(-4px, -2px); }
+  25% { transform: translate(1px, -3px); }
+  50% { transform: translate(-3px, -1px) skewX(-2deg); }
+  75% { transform: translate(-1px, -2px); }
+  100% { transform: translate(-2px, -2px); }
+}
+
+@keyframes px-flicker {
+  0%,
+  88%,
+  100% {
+    transform: none;
+    filter: none;
+  }
+  89% {
+    transform: translateX(-3px);
+    filter: hue-rotate(160deg) saturate(2);
+  }
+  90% {
+    transform: translateX(2px);
+    filter: invert(1);
+  }
+  92% {
+    transform: none;
+    filter: hue-rotate(-90deg);
+  }
+  93% {
+    filter: none;
+  }
+}
+
+@keyframes px-blink {
+  0% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+// The base motion rule only shortens durations, which would make infinite
+// glitch loops strobe. Turn every retro effect off outright instead.
+@media (prefers-reduced-motion: reduce) {
+  [data-theme='retro'] *,
+  [data-theme='retro'] *::before,
+  [data-theme='retro'] *::after {
+    animation: none !important;
+  }
+}

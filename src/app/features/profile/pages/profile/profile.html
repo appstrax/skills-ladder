@@ -4,11 +4,18 @@
       class="panel-halo"
       aria-hidden="true"></div>
     <div class="avatar-wrap">
-      <app-avatar
-        [initials]="session.user().initials"
-        [me]="true"
-        [ringed]="true"
-        [size]="120" />
+      @if (session.character(); as c) {
+        <app-character-sprite
+          class="hero-sprite"
+          [character]="c"
+          [size]="112" />
+      } @else {
+        <app-avatar
+          [initials]="session.user().initials"
+          [me]="true"
+          [ringed]="true"
+          [size]="120" />
+      }
       <span class="level-badge">{{ session.user().level }}</span>
     </div>
 
@@ -16,6 +23,9 @@
       <div class="row wrap tags">
         <span class="pill pill--ink">Specialist rank</span>
         <span class="pill pill--outline">{{ session.path().name }}</span>
+        @if (session.character(); as c) {
+          <span class="pill pill--brand">{{ c.name }} · {{ c.code }}</span>
+        }
       </div>
       <h1 class="profile-name">{{ session.fullName() }}</h1>
       <p class="muted">
@@ -88,6 +98,12 @@
             routerLink="/onboarding/path"
             [queryParams]="{ change: 1 }"
             >Change path</a
+          >
+          <a
+            class="btn-chip"
+            routerLink="/onboarding/character"
+            [queryParams]="{ change: 1 }"
+            >Change character</a
           >
         </div>
       </div>

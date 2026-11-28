@@ -3,11 +3,12 @@ import { Router, RouterLink } from '@angular/router';
 
 import { SessionStore } from '../../../../core/state/session.store';
 import { ToastService } from '../../../../shared/components/toast/toast.service';
+import { CharacterSprite } from '../../../../shared/components/character-sprite/character-sprite';
 import { StepIndicator } from '../../components/step-indicator/step-indicator';
 
 @Component({
   selector: 'app-ready',
-  imports: [RouterLink, StepIndicator],
+  imports: [RouterLink, CharacterSprite, StepIndicator],
   templateUrl: './ready.html',
   styleUrl: './ready.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

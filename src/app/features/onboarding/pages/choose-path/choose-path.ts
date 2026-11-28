@@ -35,7 +35,7 @@ export class ChoosePath {
       this.toast.show(`You're now climbing ${this.selectedName()}`);
       this.router.navigateByUrl('/my-path/' + this.selected());
     } else {
-      this.router.navigateByUrl('/onboarding/ready');
+      this.router.navigateByUrl('/onboarding/character');
     }
   }
 }

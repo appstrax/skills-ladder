@@ -1,6 +1,6 @@
 <section class="intro fade-in">
   @if (!isChange()) {
-    <app-step-indicator [step]="2" />
+    <app-step-indicator [step]="3" />
   } @else {
     <span class="eyebrow">Change path</span>
   }
@@ -23,7 +23,7 @@
 <div class="row actions">
   <a
     class="btn-page-secondary"
-    [routerLink]="isChange() ? '/profile' : '/onboarding/welcome'"
+    [routerLink]="isChange() ? '/profile' : '/onboarding/test'"
     >Back</a
   >
   <button

@@ -27,9 +27,9 @@
     <button
       type="button"
       class="btn-icon"
-      [attr.aria-label]="theme.mode() === 'light' ? 'Switch to dark theme' : 'Switch to light theme'"
+      [attr.aria-label]="'Switch to ' + theme.next() + ' theme'"
       (click)="theme.toggle()">
-      <app-icon [name]="theme.mode() === 'light' ? 'moon' : 'sun'" />
+      <app-icon [name]="themeIcons[theme.next()]" />
     </button>
     <app-notification-menu />
     <a
@@ -37,11 +37,26 @@
       routerLinkActive="is-active"
       class="me"
       aria-label="Your profile">
-      <app-avatar
-        [initials]="session.user().initials"
-        [me]="true"
-        [ringed]="true"
-        [size]="36" />
+      @if (session.character(); as c) {
+        <app-character-sprite
+          class="me-sprite"
+          [character]="c"
+          [size]="32" />
+      } @else {
+        <app-avatar
+          [initials]="session.user().initials"
+          [me]="true"
+          [ringed]="true"
+          [size]="36" />
+      }
     </a>
+    <button
+      type="button"
+      class="btn-icon"
+      aria-label="Log out"
+      title="Log out"
+      (click)="logOut()">
+      <app-icon name="logout" />
+    </button>
   </div>
 </div>

@@ -9,10 +9,12 @@ import {
 } from '@ngrx/signals';
 
 import { DEFAULT_PATH_ID } from '../data/career-paths.data';
+import { CHARACTERS } from '../data/characters.data';
 import { MOCK_NOTIFICATIONS, MOCK_USER } from '../data/session.data';
 import { AppNotification, SessionUser } from '../models';
 import { CareerPathsService } from '../services/career-paths.service';
 import { pathPercent, rungState } from '../utils/path-progress.util';
+import { PersonalityResult } from '../utils/personality.util';
 
 const STORAGE_KEY = 'skills-ladder.session';
 
@@ -21,6 +23,10 @@ interface SessionState {
   /** Path chosen during onboarding. */
   pathId: string;
   onboarded: boolean;
+  /** Result of the onboarding personality test; null when skipped. */
+  personality: PersonalityResult | null;
+  /** Character picked during onboarding; null until chosen. */
+  characterId: string | null;
   /** XP earned this session (reviews, comments …) on top of lifetime XP. */
   bonusXp: number;
   notifications: AppNotification[];
@@ -29,6 +35,8 @@ interface SessionState {
 interface PersistedSession {
   pathId: string;
   onboarded: boolean;
+  personality: PersonalityResult | null;
+  characterId: string | null;
   bonusXp: number;
 }
 
@@ -46,6 +54,8 @@ const initialState: SessionState = {
   user: MOCK_USER,
   pathId: persisted.pathId ?? DEFAULT_PATH_ID,
   onboarded: persisted.onboarded ?? false,
+  personality: persisted.personality ?? null,
+  characterId: persisted.characterId ?? null,
   bonusXp: persisted.bonusXp ?? 0,
   notifications: MOCK_NOTIFICATIONS,
 };
@@ -61,6 +71,7 @@ export const SessionStore = signalStore(
     );
     return {
       path,
+      character: computed(() => CHARACTERS.find((c) => c.id === store.characterId()) ?? null),
       fullName: computed(() => `${store.user().firstName} ${store.user().lastName}`),
       totalXp: computed(() => store.user().lifetimeXp + store.bonusXp()),
       pathPercent: computed(() => pathPercent(path(), true)),
@@ -74,8 +85,24 @@ export const SessionStore = signalStore(
     choosePath(pathId: string): void {
       patchState(store, { pathId });
     },
+    savePersonality(personality: PersonalityResult | null): void {
+      patchState(store, { personality });
+    },
+    chooseCharacter(characterId: string): void {
+      patchState(store, { characterId });
+    },
     completeOnboarding(): void {
       patchState(store, { onboarded: true });
+    },
+    /** Placeholder sign-out: forgets onboarding choices so the first-run flow starts over. */
+    logOut(): void {
+      patchState(store, {
+        pathId: DEFAULT_PATH_ID,
+        onboarded: false,
+        personality: null,
+        characterId: null,
+        bonusXp: 0,
+      });
     },
     restartOnboarding(): void {
       patchState(store, { onboarded: false });
@@ -95,6 +122,8 @@ export const SessionStore = signalStore(
         const snapshot: PersistedSession = {
           pathId: store.pathId(),
           onboarded: store.onboarded(),
+          personality: store.personality(),
+          characterId: store.characterId(),
           bonusXp: store.bonusXp(),
         };
         try {

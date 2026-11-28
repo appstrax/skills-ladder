@@ -40,6 +40,6 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 })
 export class StepIndicator {
   readonly step = input.required<number>();
-  readonly total = input(3);
+  readonly total = input(5);
   readonly steps = computed(() => Array.from({ length: this.total() }, (_, i) => i + 1));
 }
