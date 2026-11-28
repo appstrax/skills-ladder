@@ -16,7 +16,7 @@ import { StepIndicator } from '../../components/step-indicator/step-indicator';
 })
 export class ChoosePath {
   private readonly router = inject(Router);
-  private readonly session = inject(SessionStore);
+  protected readonly session = inject(SessionStore);
   private readonly toast = inject(ToastService);
   protected readonly paths = inject(CareerPathsService).paths;
 
@@ -35,7 +35,7 @@ export class ChoosePath {
       this.toast.show(`You're now climbing ${this.selectedName()}`);
       this.router.navigateByUrl('/my-path/' + this.selected());
     } else {
-      this.router.navigateByUrl('/onboarding/ready');
+      this.router.navigateByUrl('/onboarding/character');
     }
   }
 }

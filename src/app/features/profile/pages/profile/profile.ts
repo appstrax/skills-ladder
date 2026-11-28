@@ -5,16 +5,28 @@ import { CareerPathsService } from '../../../../core/services/career-paths.servi
 import { SessionStore } from '../../../../core/state/session.store';
 import { formatNumber } from '../../../../core/utils/format.util';
 import { Avatar } from '../../../../shared/components/avatar/avatar';
+import { CharacterSprite } from '../../../../shared/components/character-sprite/character-sprite';
 import { ProgressBar } from '../../../../shared/components/progress-bar/progress-bar';
 import { SectionHead } from '../../../../shared/components/section-head/section-head';
 import { BadgeCabinet } from '../../components/badge-cabinet/badge-cabinet';
 import { RungProgress } from '../../components/rung-progress/rung-progress';
 import { StreakWeek } from '../../components/streak-week/streak-week';
+import { OnboardingChecklist } from '../../../company-onboarding/components/onboarding-checklist/onboarding-checklist';
 import { BADGE_GROUPS, WEEK_ACTIVITY } from '../../data/badges.data';
 
 @Component({
   selector: 'app-profile',
-  imports: [RouterLink, Avatar, ProgressBar, SectionHead, BadgeCabinet, RungProgress, StreakWeek],
+  imports: [
+    RouterLink,
+    Avatar,
+    CharacterSprite,
+    ProgressBar,
+    SectionHead,
+    BadgeCabinet,
+    RungProgress,
+    StreakWeek,
+    OnboardingChecklist,
+  ],
   templateUrl: './profile.html',
   styleUrl: './profile.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

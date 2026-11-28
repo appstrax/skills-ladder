@@ -1,0 +1,60 @@
+<section class="intro fade-in">
+  <app-step-indicator [step]="2" />
+  <h1 class="hero-title">How do you play?</h1>
+  <p class="lead">
+    Five quick questions. We'll suggest characters that fit how you work, then you pick the one
+    you want to be.
+  </p>
+</section>
+
+<div class="quiz card">
+  <div class="quiz-head">
+    <span class="caption tabular">Question {{ index() + 1 }} of {{ questions.length }}</span>
+    <span
+      class="pips"
+      aria-hidden="true">
+      @for (q of questions; track $index) {
+        <span
+          [class.done]="$index < index()"
+          [class.current]="$index === index()"></span>
+      }
+    </span>
+  </div>
+
+  @let q = question();
+  <h2
+    class="prompt"
+    aria-live="polite">
+    {{ q.prompt }}
+  </h2>
+
+  <div
+    class="answers"
+    [class.answers--grid]="q.options.length > 2">
+    @for (o of q.options; track o.label; let oi = $index) {
+      <button
+        type="button"
+        class="answer lift"
+        [class.is-selected]="answers()[index()] === oi"
+        (click)="answer(oi)">
+        <span class="answer-key">{{ 'ABCD'[oi] }}</span>
+        <span>{{ o.label }}</span>
+      </button>
+    }
+  </div>
+</div>
+
+<div class="row actions">
+  <button
+    type="button"
+    class="btn-page-secondary"
+    (click)="back()">
+    Back
+  </button>
+  <button
+    type="button"
+    class="btn-chip"
+    (click)="skip()">
+    Skip the test
+  </button>
+</div>

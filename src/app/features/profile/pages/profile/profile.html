@@ -4,33 +4,49 @@
       class="panel-halo"
       aria-hidden="true"></div>
     <div class="avatar-wrap">
-      <app-avatar
-        [initials]="session.user().initials"
-        [me]="true"
-        [ringed]="true"
-        [size]="120" />
+      @if (session.character(); as c) {
+        <app-character-sprite
+          class="hero-sprite"
+          [character]="c"
+          [size]="112" />
+      } @else {
+        <app-avatar
+          [initials]="session.user().initials"
+          [me]="true"
+          [ringed]="true"
+          [size]="120" />
+      }
       <span class="level-badge">{{ session.user().level }}</span>
     </div>
 
     <div class="stack identity">
       <div class="row wrap tags">
         <span class="pill pill--ink">Specialist rank</span>
-        <span class="pill pill--outline">{{ session.path().name }}</span>
+        @if (session.pathChosen()) {
+          <span class="pill pill--outline">{{ session.path().name }}</span>
+        } @else {
+          <span class="pill pill--outline">Career path locked</span>
+        }
+        @if (session.character(); as c) {
+          <span class="pill pill--brand">{{ c.name }} · {{ c.code }}</span>
+        }
       </div>
       <h1 class="profile-name">{{ session.fullName() }}</h1>
       <p class="muted">
         Climbing since {{ session.user().climbingSince }} · {{ session.user().location }}
       </p>
-      <div class="stack next-rank">
-        <div class="row next-rank-label">
-          <span>Next rank: Expert</span>
-          <span class="muted ml-auto">{{ coursesToNextRank() }} more courses in your path</span>
+      @if (session.pathChosen()) {
+        <div class="stack next-rank">
+          <div class="row next-rank-label">
+            <span>Next rank: Expert</span>
+            <span class="muted ml-auto">{{ coursesToNextRank() }} more courses in your path</span>
+          </div>
+          <app-progress-bar
+            tone="ink"
+            [height]="10"
+            [value]="rankProgress()" />
         </div>
-        <app-progress-bar
-          tone="ink"
-          [height]="10"
-          [value]="rankProgress()" />
-      </div>
+      }
     </div>
 
     <div class="stats">
@@ -55,42 +71,53 @@
 
   <section class="split">
     <div class="split-main stack where">
-      <app-section-head
-        title="Where you are"
-        [link]="['/my-path', session.pathId()]"
-        linkLabel="Open my path" />
-      <div class="card stack where-card">
-        <div class="row wrap stages">
-          <div class="stage inverse">
-            <span class="stage-label">Career stage</span>
-            <span class="stage-title">{{ session.currentStage() }}</span>
-            <span class="stage-sub">Reached in September</span>
+      @if (session.pathChosen()) {
+        <app-section-head
+          title="Where you are"
+          [link]="['/my-path', session.pathId()]"
+          linkLabel="Open my path" />
+        <div class="card stack where-card">
+          <div class="row wrap stages">
+            <div class="stage inverse">
+              <span class="stage-label">Career stage</span>
+              <span class="stage-title">{{ session.currentStage() }}</span>
+              <span class="stage-sub">Reached in September</span>
+            </div>
+            <div class="stage stage--next">
+              <span class="stage-label">Next stage</span>
+              <span class="stage-title">{{ session.nextStage() }}</span>
+              <span class="stage-sub">Finish rung 4 and get manager sign-off</span>
+            </div>
           </div>
-          <div class="stage stage--next">
-            <span class="stage-label">Next stage</span>
-            <span class="stage-title">{{ session.nextStage() }}</span>
-            <span class="stage-sub">Finish rung 4 and get manager sign-off</span>
+          <div class="row rung-line">
+            <span>{{ session.path().name }} · rung {{ rung() }} of {{ session.path().rungs.length }}</span>
+            <span class="muted ml-auto">{{ session.pathPercent() }}% of the path</span>
+          </div>
+          <app-rung-progress [path]="session.path()" />
+          <div class="row wrap where-actions">
+            <a
+              class="btn-chip"
+              routerLink="/courses"
+              >Browse my courses</a
+            >
+            <a
+              class="btn-chip"
+              routerLink="/onboarding/path"
+              [queryParams]="{ change: 1 }"
+              >Change path</a
+            >
+            <a
+              class="btn-chip"
+              routerLink="/onboarding/character"
+              [queryParams]="{ change: 1 }"
+              >Change character</a
+            >
           </div>
         </div>
-        <div class="row rung-line">
-          <span>{{ session.path().name }} · rung {{ rung() }} of {{ session.path().rungs.length }}</span>
-          <span class="muted ml-auto">{{ session.pathPercent() }}% of the path</span>
-        </div>
-        <app-rung-progress [path]="session.path()" />
-        <div class="row wrap where-actions">
-          <a
-            class="btn-chip"
-            routerLink="/courses"
-            >Browse my courses</a
-          >
-          <a
-            class="btn-chip"
-            routerLink="/onboarding/path"
-            [queryParams]="{ change: 1 }"
-            >Change path</a
-          >
-        </div>
-      </div>
+      } @else {
+        <app-section-head title="Where you are" />
+        <app-onboarding-checklist heading="Company onboarding" />
+      }
     </div>
 
     <aside class="split-aside stack aside">

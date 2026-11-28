@@ -1,27 +1,35 @@
 <div class="page stack">
   <section class="top">
-    <app-hero-card
-      class="top-hero"
-      [firstName]="session.user().firstName"
-      [pathName]="session.path().name"
-      [course]="heroCourse()" />
+    @if (session.pathChosen()) {
+      <app-hero-card
+        class="top-hero"
+        [firstName]="session.user().firstName"
+        [pathName]="session.path().name"
+        [course]="heroCourse()" />
+    } @else {
+      <app-onboarding-checklist
+        class="top-hero"
+        heading="Start here: company onboarding" />
+    }
     <app-daily-challenge class="top-challenge" />
   </section>
 
   <section class="split">
     <div class="split-main stack main">
-      <div class="stack block">
-        <app-section-head
-          title="Continue learning"
-          [count]="inProgressCount() + ' in progress'"
-          link="/courses"
-          linkLabel="All courses" />
-        <div class="grid-cards">
-          @for (c of continueCourses(); track c.id) {
-            <app-course-card [course]="c" />
-          }
+      @if (session.pathChosen()) {
+        <div class="stack block">
+          <app-section-head
+            title="Continue learning"
+            [count]="inProgressCount() + ' in progress'"
+            link="/courses"
+            linkLabel="All courses" />
+          <div class="grid-cards">
+            @for (c of continueCourses(); track c.id) {
+              <app-course-card [course]="c" />
+            }
+          </div>
         </div>
-      </div>
+      }
 
       <div
         id="feed"

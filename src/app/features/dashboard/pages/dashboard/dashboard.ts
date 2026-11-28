@@ -15,6 +15,7 @@ import { FeedPostCard } from '../../components/feed-post/feed-post';
 import { HeroCard } from '../../components/hero-card/hero-card';
 import { RateCourseForm } from '../../components/rate-course-form/rate-course-form';
 import { WeeklyChallengeCard } from '../../components/weekly-challenge-card/weekly-challenge-card';
+import { OnboardingChecklist } from '../../../company-onboarding/components/onboarding-checklist/onboarding-checklist';
 import { FeedFilter, FeedKindFilter, ReviewDraft } from '../../models/feed.model';
 import { FeedStore } from '../../state/feed.store';
 
@@ -33,6 +34,7 @@ import { FeedStore } from '../../state/feed.store';
     FeedPostCard,
     BestValueCard,
     WeeklyChallengeCard,
+    OnboardingChecklist,
   ],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',

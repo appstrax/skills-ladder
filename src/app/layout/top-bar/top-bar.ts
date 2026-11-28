@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 
 import { SessionStore } from '../../core/state/session.store';
-import { ThemeService } from '../../core/theme/theme.service';
+import { ThemeMode, ThemeService } from '../../core/theme/theme.service';
 import { Avatar } from '../../shared/components/avatar/avatar';
+import { CharacterSprite } from '../../shared/components/character-sprite/character-sprite';
 import { Icon } from '../../shared/components/icon/icon';
+import { IconName } from '../../shared/components/icon/icon.registry';
 import { Logo } from '../../shared/components/logo/logo';
 import { NotificationMenu } from '../notification-menu/notification-menu';
 
@@ -15,7 +17,7 @@ interface NavItem {
 
 @Component({
   selector: 'app-top-bar',
-  imports: [RouterLink, RouterLinkActive, Logo, Icon, Avatar, NotificationMenu],
+  imports: [RouterLink, RouterLinkActive, Logo, Icon, Avatar, CharacterSprite, NotificationMenu],
   templateUrl: './top-bar.html',
   styleUrl: './top-bar.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -23,6 +25,10 @@ interface NavItem {
 export class TopBar {
   protected readonly session = inject(SessionStore);
   protected readonly theme = inject(ThemeService);
+  private readonly router = inject(Router);
+
+  /** Icon for the theme the toggle switches to. */
+  readonly themeIcons: Record<ThemeMode, IconName> = { light: 'sun', dark: 'moon', retro: 'gamepad' };
 
   readonly nav: NavItem[] = [
     { label: 'Dashboard', link: '/dashboard' },
@@ -30,4 +36,9 @@ export class TopBar {
     { label: 'My path', link: '/my-path' },
     { label: 'Leaderboard', link: '/leaderboard' },
   ];
+
+  logOut(): void {
+    this.session.logOut();
+    this.router.navigateByUrl('/onboarding/welcome');
+  }
 }

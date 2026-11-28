@@ -161,3 +161,88 @@
   font-size: var(--text-sm);
   font-weight: var(--fw-semibold);
 }
+
+// ---- overview ----------------------------------------------------------------
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  gap: var(--sp-6);
+  align-items: start;
+}
+
+.about {
+  gap: var(--sp-3);
+
+  p {
+    max-width: 68ch;
+    line-height: 1.6;
+  }
+}
+
+.outcomes {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.7;
+}
+
+.details,
+.enrol-summary {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+
+  > div {
+    display: flex;
+    gap: var(--sp-4);
+    padding: var(--sp-3) 0;
+    border-bottom: 1px solid var(--border);
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  dt {
+    flex: none;
+    width: 110px;
+    font-size: var(--text-sm);
+    color: var(--muted-foreground);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: var(--fw-semibold);
+  }
+}
+
+// ---- enrolment request ---------------------------------------------------------
+.enrol {
+  gap: var(--sp-4);
+  max-width: 760px;
+  border-color: var(--brand);
+  scroll-margin-top: calc(var(--navbar-height) + 16px);
+}
+
+.enrol-head {
+  gap: var(--sp-3);
+}
+
+.enrol-actions {
+  gap: var(--sp-3);
+}
+
+.enrol-cancel {
+  align-self: flex-start;
+}
+
+.form-error {
+  font-size: var(--text-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--destructive);
+}
+
+@media (max-width: 860px) {
+  .overview {
+    grid-template-columns: 1fr;
+  }
+}

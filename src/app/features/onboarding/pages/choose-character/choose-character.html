@@ -1,0 +1,74 @@
+<section class="intro fade-in">
+  @if (!isChange()) {
+    <app-step-indicator [step]="3" />
+  } @else {
+    <span class="eyebrow">Change character</span>
+  }
+  <h1 class="hero-title">Choose your character</h1>
+  @if (bestMatch(); as best) {
+    <p class="lead">
+      Your answers point to <strong>{{ best.code }}</strong>, so
+      <strong>{{ best.name }}</strong> is your best match. Every character can climb every path. Pick
+      the one that feels like you.
+    </p>
+  } @else {
+    <p class="lead">
+      Every character can climb every path. The tags show which paths suit their strengths.
+    </p>
+  }
+</section>
+
+<div class="roster">
+  @for (o of options(); track o.character.id) {
+    @let c = o.character;
+    <button
+      type="button"
+      class="char lift"
+      [class.is-selected]="c.id === selected()"
+      [attr.aria-pressed]="c.id === selected()"
+      (click)="selected.set(c.id)">
+      @if (o.match === 'best') {
+        <span class="pill pill--brand-solid char-flag">Best match</span>
+      } @else if (o.match === 'close') {
+        <span class="pill pill--ink char-flag">Close match</span>
+      }
+      <span class="char-portrait">
+        <app-character-sprite
+          [character]="c"
+          [size]="80" />
+      </span>
+      <span class="char-name">{{ c.name }}</span>
+      <span class="char-code tabular">{{ c.code }}</span>
+      <span class="char-tagline">{{ c.tagline }}</span>
+      <ul class="char-strengths">
+        @for (s of c.strengths; track s) {
+          <li>{{ s }}</li>
+        }
+      </ul>
+      <span class="char-suits">
+        @for (p of o.suits; track p.id) {
+          <span
+            class="pill"
+            [class.pill--success]="session.pathChosen() && p.id === session.pathId()"
+            [class.pill--outline]="!session.pathChosen() || p.id !== session.pathId()"
+            >{{ p.name }}</span
+          >
+        }
+      </span>
+    </button>
+  }
+</div>
+
+<div class="row actions">
+  <a
+    class="btn-page-secondary"
+    [routerLink]="isChange() ? '/profile' : '/onboarding/test'"
+    >Back</a
+  >
+  <button
+    type="button"
+    class="btn-page"
+    (click)="continue()">
+    Play as {{ selectedCharacter().name }}
+  </button>
+</div>

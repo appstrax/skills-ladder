@@ -1,11 +1,13 @@
 import { DOCUMENT } from '@angular/common';
-import { effect, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal } from '@angular/core';
 
-export type ThemeMode = 'light' | 'dark';
+export type ThemeMode = 'light' | 'dark' | 'retro';
+
+const THEME_ORDER: ThemeMode[] = ['light', 'dark', 'retro'];
 
 const STORAGE_KEY = 'skills-ladder.theme';
 
-/** Switches between the light and dark themes in src/themes by setting <html data-theme>. */
+/** Cycles through the light, dark and retro themes in src/themes by setting <html data-theme>. */
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
   private readonly document = inject(DOCUMENT);
@@ -24,14 +26,19 @@ export class ThemeService {
     });
   }
 
+  /** The theme the next toggle() will switch to. */
+  readonly next = computed(
+    () => THEME_ORDER[(THEME_ORDER.indexOf(this.mode()) + 1) % THEME_ORDER.length]
+  );
+
   toggle(): void {
-    this.mode.update((m) => (m === 'light' ? 'dark' : 'light'));
+    this.mode.set(this.next());
   }
 
   private initialMode(): ThemeMode {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved === 'light' || saved === 'dark') return saved;
+      if (THEME_ORDER.includes(saved as ThemeMode)) return saved as ThemeMode;
     } catch {
       // ignore
     }

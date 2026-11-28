@@ -1,0 +1,94 @@
+.page {
+  gap: var(--sp-6);
+  max-width: 760px;
+}
+
+.back {
+  align-self: flex-start;
+  margin-left: calc(var(--sp-1) * -1);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-5);
+}
+
+.head-icon {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-xl);
+  background: var(--brand);
+  color: var(--brand-foreground);
+}
+
+.head-text {
+  gap: var(--sp-2);
+}
+
+.lessons-card {
+  gap: var(--sp-4);
+}
+
+.lessons {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.lesson {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  padding: var(--sp-3);
+  text-align: left;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: var(--text-base);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: var(--brand);
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &.is-done {
+    border-color: var(--success);
+  }
+}
+
+.lesson-box {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  font-size: var(--text-xs);
+  font-weight: var(--fw-bold);
+  color: var(--muted-foreground);
+
+  .is-done & {
+    border-color: var(--success);
+    background: var(--success-muted);
+    color: var(--success-ink);
+  }
+}
+
+.foot {
+  gap: var(--sp-3);
+}
