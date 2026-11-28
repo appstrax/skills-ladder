@@ -33,7 +33,7 @@ export class PersonalityTest {
       return;
     }
     this.session.savePersonality(scorePersonality(this.questions, answers));
-    this.router.navigateByUrl('/onboarding/path');
+    this.router.navigateByUrl('/onboarding/character');
   }
 
   back(): void {
@@ -46,6 +46,6 @@ export class PersonalityTest {
 
   skip(): void {
     this.session.savePersonality(null);
-    this.router.navigateByUrl('/onboarding/path');
+    this.router.navigateByUrl('/onboarding/character');
   }
 }

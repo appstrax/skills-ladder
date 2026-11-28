@@ -1,0 +1,91 @@
+<div class="page stack">
+  <a
+    class="head-link back"
+    routerLink="/company-onboarding"
+    ><app-icon
+      name="arrow-left"
+      [size]="14" />Company onboarding</a
+  >
+
+  @if (course(); as c) {
+    <header class="head">
+      <span class="head-icon"
+        ><app-icon
+          [name]="c.icon"
+          [size]="28"
+      /></span>
+      <div class="stack head-text">
+        <span class="eyebrow">Company onboarding · {{ c.minutes }} min</span>
+        <h1 class="page-title">{{ c.title }}</h1>
+        <p class="lead">{{ c.summary }}</p>
+      </div>
+    </header>
+
+    <section class="card stack lessons-card">
+      <div class="row">
+        <span class="card-title">Lessons</span>
+        <span class="caption ml-auto tabular"
+          >{{ lessonsDone() }} of {{ c.lessons.length }} done</span
+        >
+      </div>
+      <app-progress-bar
+        [height]="10"
+        [value]="(lessonsDone() / c.lessons.length) * 100" />
+
+      <ol class="lessons">
+        @for (l of c.lessons; track l; let i = $index) {
+          <li>
+            <button
+              type="button"
+              class="lesson"
+              [class.is-done]="isTicked(i)"
+              [attr.aria-pressed]="isTicked(i)"
+              [disabled]="done()"
+              (click)="toggle(i)">
+              <span class="lesson-box">
+                @if (isTicked(i)) {
+                  <app-icon
+                    name="check"
+                    [size]="14"
+                    [strokeWidth]="3" />
+                } @else {
+                  {{ i + 1 }}
+                }
+              </span>
+              <span>{{ l }}</span>
+            </button>
+          </li>
+        }
+      </ol>
+
+      @if (done()) {
+        <div class="row wrap foot">
+          <span class="pill pill--success">Completed</span>
+          <a
+            class="btn-page-secondary"
+            routerLink="/company-onboarding"
+            >Back to onboarding</a
+          >
+        </div>
+      } @else {
+        <div class="row wrap foot">
+          <button
+            type="button"
+            class="btn-page"
+            [disabled]="!allTicked()"
+            (click)="complete()">
+            Complete course
+          </button>
+          @if (!allTicked()) {
+            <span class="caption">Tick off every lesson to complete the course.</span>
+          }
+        </div>
+      }
+    </section>
+  } @else {
+    <div class="empty-state">
+      That course isn't part of company onboarding.
+      <a routerLink="/company-onboarding">See the onboarding courses</a>
+    </div>
+  }
+</div>

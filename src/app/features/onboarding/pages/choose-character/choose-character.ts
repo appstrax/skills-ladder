@@ -49,7 +49,7 @@ export class ChooseCharacter {
     return CHARACTERS.map((character) => ({
       character,
       match: (character.id === best ? 'best' : character.id === close ? 'close' : null) as Match,
-      suitsMyPath: character.suits.includes(myPath),
+      suitsMyPath: this.session.pathChosen() && character.suits.includes(myPath),
       suits: character.suits.map((id) => ({ id, name: this.paths.byId(id)?.name ?? id })),
     })).sort((a, b) => rank(a) - rank(b));
   });

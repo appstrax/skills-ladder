@@ -1,5 +1,5 @@
 <section class="intro fade-in">
-  <app-step-indicator [step]="5" />
+  <app-step-indicator [step]="4" />
   @if (session.character(); as c) {
     <app-character-sprite
       class="ready-sprite"
@@ -8,42 +8,21 @@
   }
   <h1 class="hero-title">
     @if (session.character(); as c) {
-      {{ c.name }} is climbing {{ session.path().name }}
+      {{ c.name }} is ready
     } @else {
-      You're climbing {{ session.path().name }}
+      You're ready
     }
   </h1>
-  <p class="lead">{{ session.path().blurb }}</p>
+  <p class="lead">
+    Start with company onboarding. Finish these courses to unlock the career paths, then choose the
+    ladder you want to climb.
+  </p>
 </section>
 
-<div class="ladder card">
-  <div class="ladder-head">
-    <span class="label-caps">Your ladder</span>
-    <span class="caption">Career stages unlock after rungs 2, 4 and 6</span>
-  </div>
-  <ol class="rungs">
-    @for (r of session.path().rungs; track r.name; let i = $index) {
-      <li>
-        <span class="rung-num">{{ i + 1 }}</span>
-        <span class="stack">
-          <strong>{{ r.name }}</strong>
-          <span class="caption">{{ r.tagline }}</span>
-        </span>
-        @if (i === 1 || i === 3 || i === 5) {
-          <span class="pill pill--brand ml-auto">{{ session.path().stages[(i - 1) / 2] }}</span>
-        }
-      </li>
-    }
-  </ol>
-  <div class="roles">
-    <span class="label-caps">Roles this path leads to</span>
-    <div class="row wrap">
-      @for (role of session.path().roles; track role) {
-        <span class="pill pill--outline">{{ role }}</span>
-      }
-    </div>
-  </div>
-</div>
+<app-onboarding-checklist
+  class="checklist"
+  heading="Your first quest"
+  [linked]="false" />
 
 <div class="row actions">
   <a
@@ -55,6 +34,6 @@
     type="button"
     class="btn-page"
     (click)="start()">
-    Start climbing
+    Start onboarding
   </button>
 </div>

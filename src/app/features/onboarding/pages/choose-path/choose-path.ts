@@ -16,7 +16,7 @@ import { StepIndicator } from '../../components/step-indicator/step-indicator';
 })
 export class ChoosePath {
   private readonly router = inject(Router);
-  private readonly session = inject(SessionStore);
+  protected readonly session = inject(SessionStore);
   private readonly toast = inject(ToastService);
   protected readonly paths = inject(CareerPathsService).paths;
 

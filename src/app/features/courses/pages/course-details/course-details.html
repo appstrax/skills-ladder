@@ -43,13 +43,17 @@
           >
           <span class="pill pill--muted">{{ c.lessons }} lessons</span>
           <span class="pill pill--brand">+{{ c.xp }} XP</span>
-          <span
-            class="pill"
-            [class.pill--success]="c.status === 'done'"
-            [class.pill--brand-solid]="c.status === 'progress'"
-            [class.pill--outline]="c.status === 'open' || c.status === 'locked'"
-            >{{ statusLabel() }}</span
-          >
+          @if (request()) {
+            <span class="pill pill--brand-solid">Awaiting approval</span>
+          } @else {
+            <span
+              class="pill"
+              [class.pill--success]="c.status === 'done'"
+              [class.pill--brand-solid]="c.status === 'progress'"
+              [class.pill--outline]="c.status === 'open' || c.status === 'locked'"
+              >{{ statusLabel() }}</span
+            >
+          }
         </div>
         @if (c.status === 'progress') {
           <div class="stack progress">
@@ -63,21 +67,30 @@
           </div>
         }
         <div class="row wrap actions">
-          <button
-            type="button"
-            class="btn-page"
-            (click)="primary()">
-            @if (c.status === 'locked') {
-              <app-icon
-                name="lock"
-                [size]="16" />
-            } @else if (c.status !== 'done') {
-              <app-icon
-                name="play"
-                [size]="14" />
-            }
-            {{ cta() }}
-          </button>
+          @if (request()) {
+            <button
+              type="button"
+              class="btn-page"
+              disabled>
+              Request sent
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="btn-page"
+              (click)="primary()">
+              @if (c.status === 'locked') {
+                <app-icon
+                  name="lock"
+                  [size]="16" />
+              } @else if (c.status === 'progress') {
+                <app-icon
+                  name="play"
+                  [size]="14" />
+              }
+              {{ cta() }}
+            </button>
+          }
           @if (moduleLink(); as m) {
             <a
               class="btn-page-secondary"
@@ -89,6 +102,151 @@
         </div>
       </div>
     </section>
+
+    @if (overview(); as o) {
+      <section class="overview">
+        <div class="card stack about">
+          <span class="label-caps">About this course</span>
+          <p>{{ o.about }}</p>
+          <span class="card-title">What you'll learn</span>
+          <ul class="outcomes">
+            @for (item of o.outcomes; track item) {
+              <li>{{ item }}</li>
+            }
+          </ul>
+          <p class="muted placeholder-note">
+            Placeholder overview. The description will come from the course catalogue.
+          </p>
+        </div>
+        <dl class="card details">
+          <div>
+            <dt>Provider</dt>
+            <dd>{{ o.provider }}</dd>
+          </div>
+          <div>
+            <dt>Format</dt>
+            <dd>{{ o.format }}</dd>
+          </div>
+          <div>
+            <dt>Duration</dt>
+            <dd>{{ c.hours }} · {{ c.lessons }} lessons</dd>
+          </div>
+          <div>
+            <dt>Cost</dt>
+            <dd>{{ priceLabel() }}</dd>
+          </div>
+          <div>
+            <dt>Certificate</dt>
+            <dd>{{ o.certificate ? 'Yes, on completion' : 'No' }}</dd>
+          </div>
+          <div>
+            <dt>Reward</dt>
+            <dd>+{{ c.xp }} XP</dd>
+          </div>
+        </dl>
+      </section>
+    }
+
+    @if (request(); as r) {
+      <section
+        id="enrol"
+        class="card stack enrol enrol--sent">
+        <div class="row wrap enrol-head">
+          <span class="card-title">Enrolment requested</span>
+          <span class="pill pill--brand-solid">Awaiting approval</span>
+        </div>
+        <p class="muted">
+          Sent to your manager on {{ r.requestedOn }}. You'll get a notification when it's approved.
+        </p>
+        <dl class="enrol-summary">
+          <div>
+            <dt>Preferred start</dt>
+            <dd>{{ r.start }}</dd>
+          </div>
+          <div>
+            <dt>Cost</dt>
+            <dd>{{ priceLabel() }}</dd>
+          </div>
+          <div>
+            <dt>Your reason</dt>
+            <dd>{{ r.reason }}</dd>
+          </div>
+        </dl>
+        <button
+          type="button"
+          class="btn-chip enrol-cancel"
+          (click)="cancelRequest()">
+          Cancel request
+        </button>
+      </section>
+    } @else if (formOpen()) {
+      <section
+        id="enrol"
+        class="card stack enrol">
+        <div class="row wrap enrol-head">
+          <span class="card-title">Request enrolment</span>
+          <span class="caption">Your manager approves requests, and the company covers the cost.</span>
+        </div>
+        <dl class="enrol-summary">
+          <div>
+            <dt>Course</dt>
+            <dd>{{ c.title }}</dd>
+          </div>
+          <div>
+            <dt>Cost</dt>
+            <dd>{{ priceLabel() }}</dd>
+          </div>
+          <div>
+            <dt>Approver</dt>
+            <dd>Your manager</dd>
+          </div>
+        </dl>
+        <label class="field">
+          <span class="field-label">Why do you want to take this course?</span>
+          <textarea
+            class="textarea"
+            rows="3"
+            placeholder="How it helps your path, or the client work it supports"
+            [value]="reason()"
+            (input)="reason.set($any($event.target).value)"></textarea>
+        </label>
+        <label class="field">
+          <span class="field-label">Preferred start</span>
+          <select
+            class="select"
+            (change)="start.set($any($event.target).value)">
+            @for (s of startOptions; track s) {
+              <option
+                [value]="s"
+                [selected]="s === start()">
+                {{ s }}
+              </option>
+            }
+          </select>
+        </label>
+        @if (formError(); as e) {
+          <p
+            class="form-error"
+            role="alert">
+            {{ e }}
+          </p>
+        }
+        <div class="row wrap enrol-actions">
+          <button
+            type="button"
+            class="btn-page"
+            (click)="sendRequest()">
+            Send request
+          </button>
+          <button
+            type="button"
+            class="btn-page-secondary"
+            (click)="formOpen.set(false)">
+            Cancel
+          </button>
+        </div>
+      </section>
+    }
 
     <section class="split">
       <div class="split-main card stack outline">

@@ -13,7 +13,12 @@
         [routerLink]="item.link"
         routerLinkActive="is-active"
         ariaCurrentWhenActive="page"
-        >{{ item.label }}</a
+        >@if (item.link === '/my-path' && !session.careerUnlocked()) {
+          <app-icon
+            class="nav-lock"
+            name="lock"
+            [size]="13" />
+        }{{ item.label }}</a
       >
     }
   </nav>

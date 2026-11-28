@@ -1,0 +1,75 @@
+@if (heading(); as h) {
+  <div class="head">
+    <span class="card-title">{{ h }}</span>
+    <span class="caption ml-auto tabular"
+      >{{ session.companyDoneCount() }} of {{ courses.length }} done</span
+    >
+  </div>
+}
+
+<app-progress-bar
+  [height]="10"
+  [value]="(session.companyDoneCount() / courses.length) * 100" />
+
+<ul class="list">
+  @for (c of courses; track c.id) {
+    @let done = isDone(c.id);
+    <li>
+      @if (linked()) {
+        <a
+          class="item item--link"
+          [class.is-done]="done"
+          [routerLink]="['/company-onboarding', c.id]">
+          <ng-container *ngTemplateOutlet="row" />
+        </a>
+      } @else {
+        <span
+          class="item"
+          [class.is-done]="done">
+          <ng-container *ngTemplateOutlet="row" />
+        </span>
+      }
+      <ng-template #row>
+        <span class="item-icon">
+          <app-icon
+            [name]="done ? 'check' : c.icon"
+            [size]="18"
+            [strokeWidth]="done ? 3 : 2" />
+        </span>
+        <span class="stack item-text">
+          <strong>{{ c.title }}</strong>
+          <span class="caption">{{ c.summary }}</span>
+        </span>
+        <span class="item-meta">
+          @if (done) {
+            <span class="pill pill--success">Done</span>
+          } @else {
+            <span class="caption nowrap">{{ c.minutes }} min</span>
+          }
+        </span>
+      </ng-template>
+    </li>
+  }
+</ul>
+
+<div class="foot">
+  @if (session.careerUnlocked()) {
+    @if (!session.pathChosen()) {
+      <span class="foot-note">Onboarding done. Career paths are unlocked.</span>
+      <a
+        class="btn-page"
+        routerLink="/onboarding/path"
+        [queryParams]="{ change: 1 }"
+        >Choose your career path</a
+      >
+    } @else {
+      <span class="foot-note">Onboarding complete.</span>
+    }
+  } @else {
+    <span class="foot-note"
+      ><app-icon
+        name="lock"
+        [size]="14" />Career paths unlock when all {{ courses.length }} are done.</span
+    >
+  }
+</div>

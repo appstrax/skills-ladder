@@ -11,11 +11,22 @@ import { SectionHead } from '../../../../shared/components/section-head/section-
 import { BadgeCabinet } from '../../components/badge-cabinet/badge-cabinet';
 import { RungProgress } from '../../components/rung-progress/rung-progress';
 import { StreakWeek } from '../../components/streak-week/streak-week';
+import { OnboardingChecklist } from '../../../company-onboarding/components/onboarding-checklist/onboarding-checklist';
 import { BADGE_GROUPS, WEEK_ACTIVITY } from '../../data/badges.data';
 
 @Component({
   selector: 'app-profile',
-  imports: [RouterLink, Avatar, CharacterSprite, ProgressBar, SectionHead, BadgeCabinet, RungProgress, StreakWeek],
+  imports: [
+    RouterLink,
+    Avatar,
+    CharacterSprite,
+    ProgressBar,
+    SectionHead,
+    BadgeCabinet,
+    RungProgress,
+    StreakWeek,
+    OnboardingChecklist,
+  ],
   templateUrl: './profile.html',
   styleUrl: './profile.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

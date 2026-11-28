@@ -2,7 +2,7 @@
   @if (!isChange()) {
     <app-step-indicator [step]="3" />
   } @else {
-    <span class="eyebrow">Change path</span>
+    <span class="eyebrow">{{ session.pathChosen() ? 'Change path' : 'Career paths unlocked' }}</span>
   }
   <h1 class="hero-title">Which ladder do you want to climb?</h1>
   <p class="lead">
@@ -23,7 +23,7 @@
 <div class="row actions">
   <a
     class="btn-page-secondary"
-    [routerLink]="isChange() ? '/profile' : '/onboarding/test'"
+    [routerLink]="isChange() ? (session.pathChosen() ? '/profile' : '/company-onboarding') : '/onboarding/test'"
     >Back</a
   >
   <button

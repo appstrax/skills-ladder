@@ -1,6 +1,6 @@
 <section class="intro fade-in">
   @if (!isChange()) {
-    <app-step-indicator [step]="4" />
+    <app-step-indicator [step]="3" />
   } @else {
     <span class="eyebrow">Change character</span>
   }
@@ -13,8 +13,7 @@
     </p>
   } @else {
     <p class="lead">
-      Every character can climb every path. Those marked {{ session.path().name }} have
-      strengths that suit it.
+      Every character can climb every path. The tags show which paths suit their strengths.
     </p>
   }
 </section>
@@ -50,8 +49,8 @@
         @for (p of o.suits; track p.id) {
           <span
             class="pill"
-            [class.pill--success]="p.id === session.pathId()"
-            [class.pill--outline]="p.id !== session.pathId()"
+            [class.pill--success]="session.pathChosen() && p.id === session.pathId()"
+            [class.pill--outline]="!session.pathChosen() || p.id !== session.pathId()"
             >{{ p.name }}</span
           >
         }
@@ -63,7 +62,7 @@
 <div class="row actions">
   <a
     class="btn-page-secondary"
-    [routerLink]="isChange() ? '/profile' : '/onboarding/path'"
+    [routerLink]="isChange() ? '/profile' : '/onboarding/test'"
     >Back</a
   >
   <button
