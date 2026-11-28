@@ -18,6 +18,12 @@ import { PersonalityResult } from '../utils/personality.util';
 
 const STORAGE_KEY = 'skills-ladder.session';
 
+/** Local calendar date as YYYY-MM-DD, used to tell whether today's challenge is done. */
+function today(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 interface SessionState {
   user: SessionUser;
   /** Path chosen during onboarding. */
@@ -27,6 +33,8 @@ interface SessionState {
   personality: PersonalityResult | null;
   /** Character picked during onboarding; null until chosen. */
   characterId: string | null;
+  /** Date (YYYY-MM-DD) the daily challenge was last completed. */
+  dailyDoneOn: string | null;
   /** XP earned this session (reviews, comments …) on top of lifetime XP. */
   bonusXp: number;
   notifications: AppNotification[];
@@ -37,6 +45,7 @@ interface PersistedSession {
   onboarded: boolean;
   personality: PersonalityResult | null;
   characterId: string | null;
+  dailyDoneOn: string | null;
   bonusXp: number;
 }
 
@@ -56,6 +65,7 @@ const initialState: SessionState = {
   onboarded: persisted.onboarded ?? false,
   personality: persisted.personality ?? null,
   characterId: persisted.characterId ?? null,
+  dailyDoneOn: persisted.dailyDoneOn ?? null,
   bonusXp: persisted.bonusXp ?? 0,
   notifications: MOCK_NOTIFICATIONS,
 };
@@ -72,6 +82,7 @@ export const SessionStore = signalStore(
     return {
       path,
       character: computed(() => CHARACTERS.find((c) => c.id === store.characterId()) ?? null),
+      dailyDone: computed(() => store.dailyDoneOn() === today()),
       fullName: computed(() => `${store.user().firstName} ${store.user().lastName}`),
       totalXp: computed(() => store.user().lifetimeXp + store.bonusXp()),
       pathPercent: computed(() => pathPercent(path(), true)),
@@ -101,8 +112,15 @@ export const SessionStore = signalStore(
         onboarded: false,
         personality: null,
         characterId: null,
+        dailyDoneOn: null,
         bonusXp: 0,
       });
+    },
+    /** Records today's daily challenge; XP is only awarded the first time each day. */
+    completeDailyChallenge(xp: number): boolean {
+      if (store.dailyDoneOn() === today()) return false;
+      patchState(store, { dailyDoneOn: today(), bonusXp: store.bonusXp() + xp });
+      return true;
     },
     restartOnboarding(): void {
       patchState(store, { onboarded: false });
@@ -124,6 +142,7 @@ export const SessionStore = signalStore(
           onboarded: store.onboarded(),
           personality: store.personality(),
           characterId: store.characterId(),
+          dailyDoneOn: store.dailyDoneOn(),
           bonusXp: store.bonusXp(),
         };
         try {

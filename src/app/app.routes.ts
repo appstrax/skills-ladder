@@ -45,6 +45,11 @@ export const routes: Routes = [
           import('./features/leaderboard/leaderboard.routes').then((m) => m.leaderboardRoutes),
       },
       {
+        path: 'challenge',
+        loadChildren: () =>
+          import('./features/challenge/challenge.routes').then((m) => m.challengeRoutes),
+      },
+      {
         path: 'profile',
         title: 'Profile · Skill Ladder',
         loadChildren: () =>

@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
+import { SessionStore } from '../../../../core/state/session.store';
 import { Icon } from '../../../../shared/components/icon/icon';
-import { ToastService } from '../../../../shared/components/toast/toast.service';
+import { DAILY_CHALLENGE } from '../../../challenge/data/daily-challenge.data';
 
 @Component({
   selector: 'app-daily-challenge',
-  imports: [Icon],
+  imports: [RouterLink, Icon],
   template: `
     <div class="head">
       <span class="label"
@@ -15,28 +17,30 @@ import { ToastService } from '../../../../shared/components/toast/toast.service'
       >
       <span class="resets">Resets in 6h 12m</span>
     </div>
-    <p class="title">Fix a failing build pipeline before it blocks the team</p>
+    <p class="title">{{ challenge.title }}</p>
     <div class="row wrap chips">
-      <span class="pill pill--on-inverse">15 min</span>
-      <span class="pill pill--on-inverse">+50 XP</span>
-      <span class="pill pill--on-inverse">Keeps your streak</span>
+      @if (session.dailyDone()) {
+        <span class="pill pill--success">Completed today</span>
+        <span class="pill pill--on-inverse">Streak kept</span>
+      } @else {
+        <span class="pill pill--on-inverse">{{ challenge.minutes }} min</span>
+        <span class="pill pill--on-inverse">+{{ challenge.xp }} XP</span>
+        <span class="pill pill--on-inverse">Keeps your streak</span>
+      }
     </div>
-    <button
-      type="button"
-      class="btn-page start"
-      (click)="start()">
-      Start challenge
-    </button>
+    <a
+      class="start"
+      [class.btn-page]="!session.dailyDone()"
+      [class.btn-page-secondary]="session.dailyDone()"
+      routerLink="/challenge/daily">
+      {{ session.dailyDone() ? 'Play again' : 'Start challenge' }}
+    </a>
   `,
   styleUrl: './daily-challenge.scss',
   host: { class: 'inverse' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DailyChallenge {
-  private readonly toast = inject(ToastService);
-
-  start(): void {
-    // Placeholder until the challenge player exists.
-    this.toast.show('Challenge player coming soon', 'info');
-  }
+  protected readonly session = inject(SessionStore);
+  readonly challenge = DAILY_CHALLENGE;
 }

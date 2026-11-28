@@ -1,0 +1,200 @@
+<div class="page stack">
+  <a
+    class="head-link back"
+    routerLink="/dashboard"
+    ><app-icon
+      name="arrow-left"
+      [size]="14" />Dashboard</a
+  >
+
+  <header class="hud">
+    <div class="stack hud-title">
+      <span class="eyebrow">Daily challenge</span>
+      <h1 class="page-title">{{ challenge.title }}</h1>
+    </div>
+    <div class="hud-stats">
+      <span
+        class="hearts"
+        [attr.aria-label]="lives() + ' of ' + challenge.lives + ' hearts left'">
+        @for (h of hearts; track h) {
+          <app-icon
+            name="heart"
+            [size]="22"
+            [class.lost]="h >= lives()" />
+        }
+      </span>
+      <span
+        class="clock tabular"
+        [class.low]="secondsLeft() <= 60"
+        aria-label="Time left"
+        ><app-icon
+          name="clock"
+          [size]="16" />{{ clock() }}</span
+      >
+      <span class="pill pill--brand">+{{ challenge.xp }} XP</span>
+    </div>
+  </header>
+
+  <section
+    class="card pipeline"
+    aria-label="Pipeline">
+    <ol class="stages">
+      @for (name of challenge.stages; track name; let i = $index) {
+        @let state = stages()[i];
+        <li
+          class="stage"
+          [attr.data-state]="state">
+          <span class="stage-icon">
+            @switch (state) {
+              @case ('passed') {
+                <app-icon
+                  name="check"
+                  [size]="18"
+                  [strokeWidth]="3" />
+              }
+              @case ('failed') {
+                <app-icon
+                  name="close"
+                  [size]="18"
+                  [strokeWidth]="3" />
+              }
+              @case ('blocked') {
+                <app-icon
+                  name="lock"
+                  [size]="16" />
+              }
+              @case ('running') {
+                <span class="dots"><i></i><i></i><i></i></span>
+              }
+              @default {
+                <span class="stage-num">{{ i + 1 }}</span>
+              }
+            }
+          </span>
+          <span class="stage-name">{{ name }}</span>
+        </li>
+      }
+    </ol>
+    <p
+      class="caption pipeline-status"
+      aria-live="polite">
+      @switch (phase()) {
+        @case ('running') {
+          Running pipeline…
+        }
+        @case ('fault') {
+          {{ fault().stage }} failed. Fault {{ faultIndex() + 1 }} of {{ challenge.faults.length }}.
+        }
+        @case ('won') {
+          All {{ challenge.stages.length }} stages passed.
+        }
+        @case ('lost') {
+          Pipeline still red.
+        }
+      }
+    </p>
+  </section>
+
+  @if (phase() === 'fault') {
+    @let f = fault();
+    <section class="fault">
+      <div
+        class="terminal inverse"
+        aria-label="Failing stage log">
+        <div class="terminal-bar">
+          <span class="terminal-dot"></span>
+          <span>{{ f.stage | lowercase }}.log</span>
+        </div>
+        <pre><code>@for (line of f.log; track $index) {<span [class.err]="isError(line)">{{ line }}</span>}</code></pre>
+      </div>
+
+      <div class="card stack fix-panel">
+        <h2 class="section-title">{{ f.question }}</h2>
+        <div class="fixes">
+          @for (fix of f.fixes; track fix.label; let fi = $index) {
+            <button
+              type="button"
+              class="fix"
+              [class.is-right]="tried().includes(fi) && fix.correct"
+              [class.is-wrong]="tried().includes(fi) && !fix.correct"
+              [disabled]="fixed() || tried().includes(fi)"
+              (click)="pick(fi)">
+              <span class="fix-key">{{ 'ABCD'[fi] }}</span>
+              <span>{{ fix.label }}</span>
+            </button>
+          }
+        </div>
+
+        @if (lastPick(); as p) {
+          <div
+            class="feedback"
+            [class.feedback--right]="p.correct"
+            aria-live="polite">
+            <strong>{{ p.correct ? 'Fixed.' : 'Not quite. You lose a heart.' }}</strong>
+            <span>{{ p.explain }}</span>
+          </div>
+        }
+
+        @if (fixed()) {
+          <button
+            type="button"
+            class="btn-page rerun"
+            (click)="rerun()">
+            Re-run from {{ f.stage }}
+          </button>
+        }
+      </div>
+    </section>
+  }
+
+  @if (phase() === 'won') {
+    <section class="card result result--won">
+      <h2 class="page-title">Pipeline green</h2>
+      <p class="lead">
+        You fixed {{ challenge.faults.length }} faults with {{ lives() }}
+        {{ lives() === 1 ? 'heart' : 'hearts' }} and {{ clock() }} to spare.
+      </p>
+      @if (awarded()) {
+        <span class="pill pill--brand-solid">+{{ challenge.xp }} XP · streak kept</span>
+      } @else {
+        <span class="pill pill--muted">Already completed today. No extra XP.</span>
+      }
+      <div class="row wrap result-actions">
+        <a
+          class="btn-page"
+          routerLink="/dashboard"
+          >Back to dashboard</a
+        >
+        <button
+          type="button"
+          class="btn-page-secondary"
+          (click)="start()">
+          Play again
+        </button>
+      </div>
+    </section>
+  }
+
+  @if (phase() === 'lost') {
+    <section class="card result">
+      <h2 class="page-title">{{ timedOut() ? "Time's up" : 'Out of hearts' }}</h2>
+      <p class="lead">
+        The pipeline is still red, and you got {{ passedCount() }} of
+        {{ challenge.stages.length }} stages passing. Try again: the faults stay the same.
+      </p>
+      <div class="row wrap result-actions">
+        <button
+          type="button"
+          class="btn-page"
+          (click)="start()">
+          Try again
+        </button>
+        <a
+          class="btn-page-secondary"
+          routerLink="/dashboard"
+          >Back to dashboard</a
+        >
+      </div>
+    </section>
+  }
+</div>
