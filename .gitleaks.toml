@@ -1,0 +1,18 @@
+# Secret scanning rules, used by .github/workflows/security.yml.
+# Start from gitleaks' built-in rules (AWS, GitHub, Stripe, private keys, generic API keys, ...).
+[extend]
+useDefault = true
+
+# Add a project-specific rule here, for example a database connection string:
+[[rules]]
+id = "sql-connection-string-with-password"
+description = "Database connection string that contains a password"
+regex = '''(?i)(postgres(ql)?|mysql|mariadb|sqlserver|mssql|mongodb(\+srv)?)://[^:\s/@]+:[^@\s]{3,}@[^\s'"]+'''
+tags = ["database", "credentials"]
+
+[allowlist]
+description = "Files that look like secrets but are not"
+paths = [
+  '''package-lock\.json$''',
+  '''\.env\.example$''',
+]

@@ -12,6 +12,7 @@ hard shadows, CRT scanlines and a coin, ladder and girder colour palette.
 | State | `@ngrx/signals` signal stores |
 | Language | TypeScript 5.9, strict mode |
 | Styling | SCSS with design tokens and three themes: light, dark and retro |
+| Database | SQL (relational). The engine is still to be confirmed, so SQL is kept to standard syntax where possible |
 | Formatting | Prettier and EditorConfig |
 
 ## Getting started
@@ -57,12 +58,37 @@ src/
 │   └── shared/          Reusable UI components used by several features
 ├── styles/              Global SCSS partials (buttons, cards, forms, retro effects)
 └── themes/              Design tokens per theme (light, dark, retro)
+db/                      SQL: migrations, seed data and queries (to be added with the database)
 public/                  Static assets: favicon and logo files
 ```
 
 Each feature follows the same layout, using only the folders it needs:
 `pages/`, `components/`, `services/`, `state/`, `models/`, `utils/`, plus a `<feature>.routes.ts`
 file that is lazy loaded from `app.routes.ts`.
+
+## Database
+
+Skill Ladder is moving from mock data in `src/app/core/data/` to a SQL database. The plan:
+
+- Schema changes are **migrations**: numbered `.sql` files in `db/migrations/` that are applied in
+  order and never edited once merged.
+- Starting data (paths, courses, characters) goes in `db/seeds/`.
+- Connection details come from environment variables. Copy `.env.example` to `.env` and fill it in.
+  `.env` is ignored by git and must never be committed.
+
+See the SQL section of [CONTRIBUTING.md](CONTRIBUTING.md) for the rules.
+
+## Security checks
+
+Every pull request runs `.github/workflows/security.yml`:
+
+- **Secret scan** (gitleaks) checks every commit in the pull request for API keys, tokens,
+  private keys and database connection strings with passwords. Rules are in `.gitleaks.toml`.
+- **Dependency audit** (`npm audit`) fails on high or critical vulnerabilities.
+- **Dependency review** flags newly added packages with known vulnerabilities.
+
+If the secret scan fails, rotate the exposed secret first, then remove it from the commit.
+Deleting it in a later commit is not enough, because it stays in the history.
 
 ## Themes
 

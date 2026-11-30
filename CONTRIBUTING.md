@@ -75,10 +75,27 @@ Check the page in all three themes (light, dark, retro) and at mobile width.
 - A bug fix should come with a test that fails without the fix.
 - Test behaviour a user would notice, not implementation details.
 
+## SQL and database
+
+- **Migrations only.** Change the schema with a new numbered file in `db/migrations/`, for example
+  `0007_add_mentors.sql`. Never edit a migration that has been merged; add a new one.
+- **Parameterised queries always.** Never build SQL by joining strings with user input. This is
+  how SQL injection happens.
+- Use `snake_case` for tables and columns, plural table names (`courses`), and `id`, `created_at`
+  and `updated_at` on every table.
+- Add primary keys, foreign keys and `NOT NULL` where they apply, and index columns used in
+  joins and filters.
+- Keep SQL readable: uppercase keywords, one clause per line, no `SELECT *` in application code.
+- Make migrations safe to review: small, one purpose each, and include how to roll back.
+- Seed data goes in `db/seeds/`. Never put real employee data or passwords in a seed.
+- Connection strings and passwords live in environment variables, never in code or SQL files.
+- Give the app's database user only the permissions it needs.
+
 ## Security and data
 
 - Never commit secrets, tokens or `.env` files. `.gitignore` blocks the common ones, but check
-  your diff before you commit.
+  your diff before you commit. Every pull request is scanned for secrets by CI
+  (`.github/workflows/security.yml`). If it flags something, rotate the secret first, then remove it.
 - Treat user input as untrusted. Validate it, and never bind raw HTML.
 - Do not log personal data to the console.
 
