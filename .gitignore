@@ -42,3 +42,45 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Angular
+/.angular/
+/dist
+*.tsbuildinfo
+
+# Environment and secrets (never commit these)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs
+*.log
+logs/
+pnpm-debug.log*
+
+# Test and coverage output
+/coverage
+/test-results/
+/playwright-report/
+.nyc_output/
+
+# Package manager (this repo uses npm; keep a single lockfile)
+yarn.lock
+pnpm-lock.yaml
+.pnpm-store/
+
+# Local tooling and AI agent state
+.claude/settings.local.json
+.claude/scratch/
+.sync/
+*.tgz
+
+# Scratch files
+*.local
+*.bak
+*.orig
+*.swp
+.tmp/
+scratch/
