@@ -5,7 +5,8 @@ export type ThemeMode = 'light' | 'dark' | 'retro';
 
 const THEME_ORDER: ThemeMode[] = ['light', 'dark', 'retro'];
 
-const STORAGE_KEY = 'skills-ladder.theme';
+// v2: retro became the default, so themes saved under the old key (light/dark) are ignored.
+const STORAGE_KEY = 'skills-ladder.theme.v2';
 
 /** Cycles through the light, dark and retro themes in src/themes by setting <html data-theme>. */
 @Injectable({ providedIn: 'root' })
@@ -42,8 +43,7 @@ export class ThemeService {
     } catch {
       // ignore
     }
-    return this.document.defaultView?.matchMedia?.('(prefers-color-scheme: dark)').matches
-      ? 'dark'
-      : 'light';
+    // Retro is the product's default look; light and dark are opt-in from the top bar.
+    return 'retro';
   }
 }
