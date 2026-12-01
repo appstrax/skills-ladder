@@ -124,6 +124,11 @@ describe('Signup page', () => {
     expect(document.activeElement?.id).toBe('firstName');
   });
 
+  it('puts focus on the PRESS START button when the final stage opens', () => {
+    fillValid();
+    expect(document.activeElement?.id).toBe('start');
+  });
+
   it('keeps what was typed when going back', () => {
     type('firstName', 'Jane');
     type('lastName', 'Doe');
@@ -291,6 +296,16 @@ describe('Signup page', () => {
       expect(text('.locked-badge')).toContain('EMAIL LOCKED');
 
       type('email', 'jane2@appstrax.tech');
+      expect(q('.locked-badge')).toBeNull();
+    });
+
+    it('does not show EMAIL LOCKED for a fresh game after leaving and returning to the email stage', () => {
+      fixture.debugElement.query(By.directive(CatchGame)).componentInstance.locked.emit(true);
+      fixture.detectChanges();
+      clickNext();
+      q<HTMLButtonElement>('#back').click();
+      fixture.detectChanges();
+      expect(q('app-catch-game')).not.toBeNull();
       expect(q('.locked-badge')).toBeNull();
     });
   });

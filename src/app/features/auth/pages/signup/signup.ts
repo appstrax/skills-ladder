@@ -156,8 +156,14 @@ export class Signup {
   /** Changes stage and puts keyboard focus on the new stage's first field. */
   private setStage(stage: Stage): void {
     this.stage.set(stage);
-    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('input')?.focus(), {
-      injector: this.injector,
-    });
+    // The game is recreated whenever the email stage reopens, so a lock never carries over.
+    if (stage !== 1) this.emailLocked.set(false);
+    afterNextRender(
+      () => {
+        const root = this.host.nativeElement;
+        root.querySelector<HTMLElement>('input, #start')?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 }
