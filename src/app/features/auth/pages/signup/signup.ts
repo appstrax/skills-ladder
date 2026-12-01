@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { DEFAULT_EMAIL_DOMAINS, validateSignup } from '@shared/auth-rules';
@@ -34,6 +43,8 @@ export class Signup {
   private readonly auth = inject(AuthService);
   private readonly authStore = inject(AuthStore);
   private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   readonly titles = STAGE_TITLES;
   readonly values = signal<Values>({ firstName: '', lastName: '', email: '', password: '' });
@@ -99,12 +110,12 @@ export class Signup {
   }
 
   back(): void {
-    this.stage.set(Math.max(this.stage() - 1, 0) as Stage);
+    this.setStage(Math.max(this.stage() - 1, 0) as Stage);
   }
 
   goTo(stage: Stage, advancing = false): void {
     if (!advancing && stage > this.reached()) return;
-    this.stage.set(stage);
+    this.setStage(stage);
     if (stage > this.reached()) this.reached.set(stage);
   }
 
@@ -120,7 +131,7 @@ export class Signup {
     this.formError.set('');
     const early = earliestErrorStage(this.clientErrors());
     if (early !== null) {
-      this.stage.set(early);
+      this.setStage(early);
       return;
     }
 
@@ -138,7 +149,15 @@ export class Signup {
     this.serverErrors.set(fields as FieldErrors);
     this.duplicateEmail.set(result.kind === 'duplicate');
     this.formError.set(form ?? '');
-    this.stage.set(earliestErrorStage(fields as FieldErrors) ?? 3);
+    this.setStage(earliestErrorStage(fields as FieldErrors) ?? 3);
     this.status.set('idle');
+  }
+
+  /** Changes stage and puts keyboard focus on the new stage's first field. */
+  private setStage(stage: Stage): void {
+    this.stage.set(stage);
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('input')?.focus(), {
+      injector: this.injector,
+    });
   }
 }

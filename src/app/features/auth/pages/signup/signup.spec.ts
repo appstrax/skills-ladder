@@ -113,6 +113,17 @@ describe('Signup page', () => {
     expect(q('#start')).not.toBeNull();
   });
 
+  it('moves keyboard focus to the first field of the new stage', () => {
+    type('firstName', 'Jane');
+    type('lastName', 'Doe');
+    clickNext();
+    expect(document.activeElement?.id).toBe('email');
+
+    q<HTMLButtonElement>('#back').click();
+    fixture.detectChanges();
+    expect(document.activeElement?.id).toBe('firstName');
+  });
+
   it('keeps what was typed when going back', () => {
     type('firstName', 'Jane');
     type('lastName', 'Doe');
