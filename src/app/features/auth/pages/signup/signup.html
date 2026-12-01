@@ -1,0 +1,224 @@
+@if (status() === 'ready') {
+<section
+  class="card ready"
+  aria-live="polite">
+  <h1 class="ready-title">PLAYER 1 READY</h1>
+  <p class="ready-name">{{ account()?.firstName }} {{ account()?.lastName }}</p>
+  <p class="muted">Loading your first challenge<span class="dots">...</span></p>
+</section>
+} @else {
+<section class="card signup">
+  <header class="head">
+    <h1 class="page-title">
+      @if (stage() === 0) { PLAYER 1, INSERT COIN } @else { STAGE {{ stage() + 1 }}/4 ·
+      {{ titles[stage()] }} }
+    </h1>
+    <p class="muted">Create your Skill Ladder account and start your climb.</p>
+    <nav
+      class="stages"
+      aria-label="Stages">
+      @for (s of reachedStages(); track s) {
+      <button
+        type="button"
+        class="stage-pip"
+        [attr.aria-current]="s === stage() ? 'step' : null"
+        (click)="goTo(s)">
+        {{ s + 1 }} {{ titles[s] }}
+      </button>
+      }
+    </nav>
+  </header>
+
+  <form
+    class="form"
+    novalidate
+    (submit)="submit($event)">
+    @switch (stage()) { @case (0) {
+    @if (gamesEnabled) {
+    <app-initials-picker [initials]="initials()" />
+    }
+    <div class="names">
+      <div class="field">
+        <label
+          class="field-label"
+          for="firstName"
+          >First name</label
+        >
+        <input
+          id="firstName"
+          class="input"
+          type="text"
+          autocomplete="given-name"
+          [value]="values().firstName"
+          [attr.aria-invalid]="error('firstName') ? 'true' : null"
+          [attr.aria-describedby]="error('firstName') ? 'firstName-error' : null"
+          (input)="set('firstName', $any($event.target).value)"
+          (blur)="touch('firstName')" />
+        @if (error('firstName')) {
+        <p
+          id="firstName-error"
+          class="field-error"
+          role="alert">
+          {{ error('firstName') }}
+        </p>
+        }
+      </div>
+
+      <div class="field">
+        <label
+          class="field-label"
+          for="lastName"
+          >Last name</label
+        >
+        <input
+          id="lastName"
+          class="input"
+          type="text"
+          autocomplete="family-name"
+          [value]="values().lastName"
+          [attr.aria-invalid]="error('lastName') ? 'true' : null"
+          [attr.aria-describedby]="error('lastName') ? 'lastName-error' : null"
+          (input)="set('lastName', $any($event.target).value)"
+          (blur)="touch('lastName')" />
+        @if (error('lastName')) {
+        <p
+          id="lastName-error"
+          class="field-error"
+          role="alert">
+          {{ error('lastName') }}
+        </p>
+        }
+      </div>
+    </div>
+    } @case (1) {
+    <div class="field">
+      <label
+        class="field-label"
+        for="email"
+        >Work email</label
+      >
+      <input
+        id="email"
+        class="input"
+        type="email"
+        autocomplete="email"
+        placeholder="you@appstrax.tech"
+        [value]="values().email"
+        [attr.aria-invalid]="error('email') ? 'true' : null"
+        [attr.aria-describedby]="error('email') ? 'email-error' : null"
+        (input)="set('email', $any($event.target).value)"
+        (blur)="touch('email')" />
+      @if (error('email')) {
+      <p
+        id="email-error"
+        class="field-error"
+        role="alert">
+        @if (duplicateEmail()) { That email is already registered.
+        <a routerLink="/signin">Try signing in.</a>
+        } @else { {{ error('email') }} }
+      </p>
+      }
+    </div>
+
+    @if (gamesEnabled && !skipGame() && !error('email') && values().email) {
+    <div class="game">
+      <p class="muted">Catch the letters of your email to lock it in.</p>
+      <app-catch-game
+        [email]="values().email"
+        (locked)="emailLocked.set($event)" />
+      <button
+        id="skip-game"
+        type="button"
+        class="btn-form"
+        (click)="skipGame.set(true)">
+        SKIP GAME
+      </button>
+    </div>
+    } @if (emailLocked()) {
+    <p class="locked-badge">EMAIL LOCKED</p>
+    } } @case (2) {
+    <div class="field">
+      <label
+        class="field-label"
+        for="password"
+        >Password</label
+      >
+      <div class="password-row">
+        <input
+          id="password"
+          class="input"
+          [type]="showPassword() ? 'text' : 'password'"
+          autocomplete="new-password"
+          [value]="values().password"
+          [attr.aria-invalid]="error('password') ? 'true' : null"
+          [attr.aria-describedby]="error('password') ? 'password-error' : 'password-hint'"
+          (input)="set('password', $any($event.target).value)"
+          (blur)="touch('password')" />
+        <button
+          type="button"
+          class="btn-form toggle"
+          [attr.aria-pressed]="showPassword()"
+          (click)="showPassword.set(!showPassword())">
+          {{ showPassword() ? 'HIDE' : 'SHOW' }}
+        </button>
+      </div>
+      <app-power-bar [password]="values().password" />
+      <p
+        id="password-hint"
+        class="hint">
+        12 or more characters. Random words work well.
+      </p>
+      @if (error('password')) {
+      <p
+        id="password-error"
+        class="field-error"
+        role="alert">
+        {{ error('password') }}
+      </p>
+      }
+    </div>
+    } @case (3) {
+    <p class="muted">All set. Press start to create your account.</p>
+    @if (formError()) {
+    <p
+      class="field-error form-error"
+      role="alert">
+      {{ formError() }}
+    </p>
+    } } }
+
+    <div class="actions">
+      @if (stage() > 0) {
+      <button
+        id="back"
+        type="button"
+        class="btn-form"
+        [disabled]="status() !== 'idle'"
+        (click)="back()">
+        BACK
+      </button>
+      } @if (stage() < 3) {
+      <button
+        id="next"
+        type="submit"
+        class="btn-page start">
+        NEXT
+      </button>
+      } @else {
+      <button
+        id="start"
+        type="submit"
+        class="btn-page start"
+        [disabled]="status() !== 'idle'">
+        {{ status() === 'loading' ? 'LOADING...' : 'PRESS START' }}
+      </button>
+      }
+    </div>
+  </form>
+
+  <p class="signin muted">
+    Already a player?
+    <a routerLink="/signin">Sign in</a>
+  </p>
+</section>
+}
