@@ -19,6 +19,8 @@ import { PersonalityResult } from '../utils/personality.util';
 
 const STORAGE_KEY = 'skills-ladder.session';
 
+export type UserRole = 'employee' | 'admin';
+
 /** Local calendar date as YYYY-MM-DD, used to tell whether today's challenge is done. */
 function today(): string {
   const d = new Date();
@@ -27,6 +29,8 @@ function today(): string {
 
 interface SessionState {
   user: SessionUser;
+  /** Placeholder role until auth exists; toggled from the top bar. */
+  role: UserRole;
   /** Career path; only meaningful once `pathChosen` is true. */
   pathId: string;
   /** Career paths stay locked until company onboarding is done and a path is picked. */
@@ -48,6 +52,7 @@ interface SessionState {
 }
 
 interface PersistedSession {
+  role: UserRole;
   pathId: string;
   pathChosen: boolean;
   companyDone: string[];
@@ -71,6 +76,7 @@ const persisted = readPersisted();
 
 const initialState: SessionState = {
   user: MOCK_USER,
+  role: persisted.role ?? 'employee',
   pathId: persisted.pathId ?? DEFAULT_PATH_ID,
   pathChosen: persisted.pathChosen ?? false,
   companyDone: persisted.companyDone ?? [],
@@ -94,6 +100,7 @@ export const SessionStore = signalStore(
     );
     return {
       path,
+      isAdmin: computed(() => store.role() === 'admin'),
       character: computed(() => CHARACTERS.find((c) => c.id === store.characterId()) ?? null),
       companyDoneCount: computed(
         () => COMPANY_COURSES.filter((c) => store.companyDone().includes(c.id)).length
@@ -112,6 +119,9 @@ export const SessionStore = signalStore(
     };
   }),
   withMethods((store) => ({
+    toggleAdmin(): void {
+      patchState(store, { role: store.role() === 'admin' ? 'employee' : 'admin' });
+    },
     choosePath(pathId: string): void {
       patchState(store, { pathId, pathChosen: true });
     },
@@ -127,6 +137,10 @@ export const SessionStore = signalStore(
     completeCompanyCourse(courseId: string): void {
       if (store.companyDone().includes(courseId)) return;
       patchState(store, { companyDone: [...store.companyDone(), courseId] });
+    },
+    /** Testing shortcut: marks every company course done. Remove before launch. */
+    skipCompanyOnboarding(): void {
+      patchState(store, { companyDone: COMPANY_COURSES.map((c) => c.id) });
     },
     savePersonality(personality: PersonalityResult | null): void {
       patchState(store, { personality });
@@ -173,6 +187,7 @@ export const SessionStore = signalStore(
     onInit(store) {
       effect(() => {
         const snapshot: PersistedSession = {
+          role: store.role(),
           pathId: store.pathId(),
           pathChosen: store.pathChosen(),
           companyDone: store.companyDone(),

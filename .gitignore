@@ -93,3 +93,6 @@ scratch/
 *.dump
 *.bak.sql
 /db/data/
+
+# Local agent config (holds personal access tokens)
+.codex/

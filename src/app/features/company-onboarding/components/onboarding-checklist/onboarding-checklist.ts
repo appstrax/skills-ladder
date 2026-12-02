@@ -24,6 +24,8 @@ export class OnboardingChecklist {
   readonly heading = input<string | null>('Company onboarding');
   /** Links each course to its page. Off in the sign-up flow, before the app is reachable. */
   readonly linked = input(true);
+  /** `grid` lays the courses out side by side, e.g. above the path tree. */
+  readonly layout = input<'list' | 'grid'>('list');
 
   isDone(id: string): boolean {
     return this.session.companyDone().includes(id);

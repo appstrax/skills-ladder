@@ -10,13 +10,14 @@ import { ProgressBar } from '../../../../shared/components/progress-bar/progress
 import { ToastService } from '../../../../shared/components/toast/toast.service';
 import { NodeDot } from '../../components/node-dot/node-dot';
 import { NodeDrawer } from '../../components/node-drawer/node-drawer';
+import { TreeLock } from '../../components/tree-lock/tree-lock';
 import { DrawerAction } from '../../models/path-tree.model';
 import { buildTreeRows, moduleDetail, stageDetail } from '../../utils/path-tree.util';
 
 /** One path as a branching tree. Selection lives in the URL so it can be shared/back-navigated. */
 @Component({
   selector: 'app-path-tree',
-  imports: [NgTemplateOutlet, RouterLink, Icon, ProgressBar, NodeDot, NodeDrawer],
+  imports: [NgTemplateOutlet, RouterLink, Icon, ProgressBar, NodeDot, NodeDrawer, TreeLock],
   templateUrl: './path-tree.html',
   styleUrl: './path-tree.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

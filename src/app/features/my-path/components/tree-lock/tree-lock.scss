@@ -1,0 +1,55 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+}
+
+.gate {
+  position: relative;
+}
+
+.gate-content.is-locked {
+  filter: blur(3px) grayscale(0.6);
+  opacity: 0.55;
+  pointer-events: none;
+  user-select: none;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: var(--sp-8) var(--sp-4);
+}
+
+.lock-card {
+  position: sticky;
+  top: calc(var(--navbar-height) + var(--sp-8));
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-6);
+  text-align: center;
+  background: var(--card);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-2xl);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+}
+
+.lock-mark {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-xl);
+  background: var(--brand);
+  color: var(--brand-foreground);
+}
+
+.lock-title {
+  font-size: var(--text-lg);
+}

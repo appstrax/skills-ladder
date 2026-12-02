@@ -8,11 +8,12 @@ import { Icon } from '../../../../shared/components/icon/icon';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { ProgressBar } from '../../../../shared/components/progress-bar/progress-bar';
 import { NodeDot } from '../../components/node-dot/node-dot';
+import { TreeLock } from '../../components/tree-lock/tree-lock';
 
 /** Every path branches from FDE Foundation; pick one to open its tree. */
 @Component({
   selector: 'app-paths-overview',
-  imports: [RouterLink, Icon, PageHeader, ProgressBar, NodeDot],
+  imports: [RouterLink, Icon, PageHeader, ProgressBar, NodeDot, TreeLock],
   templateUrl: './paths-overview.html',
   styleUrl: './paths-overview.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

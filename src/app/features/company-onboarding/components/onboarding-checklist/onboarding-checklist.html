@@ -11,7 +11,9 @@
   [height]="10"
   [value]="(session.companyDoneCount() / courses.length) * 100" />
 
-<ul class="list">
+<ul
+  class="list"
+  [class.list--grid]="layout() === 'grid'">
   @for (c of courses; track c.id) {
     @let done = isDone(c.id);
     <li>
@@ -71,5 +73,12 @@
         name="lock"
         [size]="14" />Career paths unlock when all {{ courses.length }} are done.</span
     >
+    <!-- Testing shortcut; remove before launch. -->
+    <button
+      type="button"
+      class="btn-chip ml-auto"
+      (click)="session.skipCompanyOnboarding()">
+      Skip
+    </button>
   }
 </div>
