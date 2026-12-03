@@ -51,8 +51,8 @@ export class TopBar {
     this.session.toggleAdmin();
   }
 
-  logOut(): void {
-    this.session.logOut();
-    this.router.navigateByUrl('/onboarding/welcome');
+  /** Leaves the page first, so the editor can still keep unsaved changes by cancelling. */
+  async logOut(): Promise<void> {
+    if (await this.router.navigateByUrl('/onboarding/welcome')) this.session.logOut();
   }
 }

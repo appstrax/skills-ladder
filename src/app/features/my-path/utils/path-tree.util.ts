@@ -1,7 +1,9 @@
-import { CareerPath, PathModule, ProgressState } from '../../../core/models';
+import { CareerPath, PathModule } from '../../../core/models';
 import {
+  AHEAD_LABEL,
   courseState,
   currentRungIndex,
+  isAhead,
   milestoneState,
   moduleState,
   moduleXp,
@@ -12,13 +14,6 @@ import {
 } from '../../../core/utils/path-progress.util';
 import { tierFor, xpFor } from '../../../core/utils/tier.util';
 import { DrawerAction, DrawerDetail, TreeContext, TreeRow } from '../models/path-tree.model';
-
-export const AHEAD_LABEL = 'Ahead of your rung';
-
-/** Unfinished work above the learner's rung: open to start, just ahead of where they are. */
-export function isAhead(currentRung: number, ri: number, state: ProgressState): boolean {
-  return currentRung >= 0 && ri > currentRung && state !== 'done';
-}
 
 /** Easiest and hardest tier in a module; null when it has no courses yet. */
 function tierRange(mod: PathModule) {

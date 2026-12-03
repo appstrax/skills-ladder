@@ -14,7 +14,7 @@ import { CareerPath } from '../../../../core/models';
 import { CareerPathsService } from '../../../../core/services/career-paths.service';
 import { SessionStore } from '../../../../core/state/session.store';
 import { pathCourses, sortedMilestones } from '../../../../core/utils/path-progress.util';
-import { xpFor } from '../../../../core/utils/tier.util';
+import { MAX_WEIGHT, MIN_WEIGHT, validWeight, xpFor } from '../../../../core/utils/tier.util';
 import { Icon } from '../../../../shared/components/icon/icon';
 import { ToastService } from '../../../../shared/components/toast/toast.service';
 import { PathTreeView } from '../../../my-path/components/path-tree-view/path-tree-view';
@@ -25,8 +25,6 @@ import {
   CourseAt,
   CourseDraft,
   ladderErrors,
-  MAX_WEIGHT,
-  MIN_WEIGHT,
   moveCourse,
   moveCourseToModule,
   moveModule,
@@ -37,7 +35,6 @@ import {
   setCourseWeight,
   swapCourse,
   updateMilestone,
-  validWeight,
 } from '../../utils/ladder-edit.util';
 
 /** Inline form for adding a course to a module, or swapping one in for another. */

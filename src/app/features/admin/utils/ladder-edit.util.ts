@@ -1,12 +1,10 @@
 import { CareerPath, Milestone, PathCourse } from '../../../core/models';
+import { validWeight } from '../../../core/utils/tier.util';
 
 // Ladder edits for the admin editor. Each returns a new path and leaves the input untouched.
 // Courses keep their id when they move, so learners' progress follows them; a swapped-in
 // course gets a new id, and the course it replaces keeps its records under the old one.
 // Milestones belong to a rung position ("after rung 2"), so they stay put when rungs move.
-
-export const MIN_WEIGHT = 1;
-export const MAX_WEIGHT = 10;
 
 export interface CourseDraft {
   title: string;
@@ -134,10 +132,6 @@ export function removeMilestone(path: CareerPath, id: string): CareerPath {
   return edit(path, (p) => {
     p.milestones = p.milestones.filter((m) => m.id !== id);
   });
-}
-
-export function validWeight(weight: number): boolean {
-  return Number.isInteger(weight) && weight >= MIN_WEIGHT && weight <= MAX_WEIGHT;
 }
 
 /** Problems that block saving, in plain words. */

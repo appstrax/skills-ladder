@@ -6,9 +6,8 @@ import { CareerPathsService } from '../../../../core/services/career-paths.servi
 import { SessionStore } from '../../../../core/state/session.store';
 import { courseOverview } from '../../../../core/utils/course-overview.util';
 import { formatRand } from '../../../../core/utils/format.util';
-import { PROGRESS_LABEL } from '../../../../core/utils/path-progress.util';
+import { AHEAD_LABEL, isAhead, PROGRESS_LABEL } from '../../../../core/utils/path-progress.util';
 import { padWeight, tierClass, tierFor } from '../../../../core/utils/tier.util';
-import { AHEAD_LABEL, isAhead } from '../../../my-path/utils/path-tree.util';
 import { Icon } from '../../../../shared/components/icon/icon';
 import { ProgressBar } from '../../../../shared/components/progress-bar/progress-bar';
 import { ToastService } from '../../../../shared/components/toast/toast.service';

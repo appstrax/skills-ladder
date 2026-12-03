@@ -188,9 +188,12 @@ export const SessionStore = signalStore(
       const seeded = path && seedPath(path, progressOf(store));
       patchState(store, { pathId, pathChosen: true, ...seeded });
     },
-    /** Starts a course on the ladder. Any course can be started, whatever rung it's on. */
+    /**
+     * Starts a course on the ladder. Any course can be started, whatever rung it's on, once
+     * onboarding is done and a path is chosen.
+     */
     startCourse(course: PathCourse): void {
-      if (store.courseRecords()[course.id]) return;
+      if (store.treeLocked() || store.courseRecords()[course.id]) return;
       const record: CourseRecord = {
         title: course.title,
         xp: xpFor(course.weight),
@@ -202,7 +205,7 @@ export const SessionStore = signalStore(
     /** Finishes a course and awards its XP once, in whatever order courses are done. */
     finishCourse(course: PathCourse): boolean {
       const existing = store.courseRecords()[course.id];
-      if (existing && existing.progress >= 100) return false;
+      if (store.treeLocked() || (existing && existing.progress >= 100)) return false;
       const xp = xpFor(course.weight);
       const record: CourseRecord = { title: course.title, xp, progress: 100, finishedOn: today() };
       patchState(store, {

@@ -23,6 +23,13 @@ export const PROGRESS_LABEL: Record<ProgressState, string> = {
   open: 'Not started',
 };
 
+export const AHEAD_LABEL = 'Ahead of your rung';
+
+/** Unfinished work above the learner's rung: open to start, just ahead of where they are. */
+export function isAhead(currentRung: number, ri: number, state: ProgressState): boolean {
+  return currentRung >= 0 && ri > currentRung && state !== 'done';
+}
+
 const COURSE_HOURS = ['1h 30m', '2h', '3h', '3h 30m', '4h', '5h', '6h', '7h', '9h', '14h'];
 const COURSE_LESSONS = [6, 7, 9, 10, 12, 13, 14, 15, 17, 22];
 

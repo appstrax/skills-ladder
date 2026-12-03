@@ -22,6 +22,14 @@ export function padWeight(weight: number): string {
   return weight < 10 ? `0${weight}` : String(weight);
 }
 
+/** Course points (weight) run from 1 to 10. */
+export const MIN_WEIGHT = 1;
+export const MAX_WEIGHT = 10;
+
+export function validWeight(weight: number): boolean {
+  return Number.isInteger(weight) && weight >= MIN_WEIGHT && weight <= MAX_WEIGHT;
+}
+
 export function xpFor(weight: number): number {
   return weight * 100;
 }

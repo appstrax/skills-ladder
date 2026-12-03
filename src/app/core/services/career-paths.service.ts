@@ -3,6 +3,7 @@ import { computed, Injectable, signal } from '@angular/core';
 import { CAREER_PATHS } from '../data/career-paths.data';
 import { CareerPath, Course } from '../models';
 import { CourseRecords, coursesForPath, rungCourses } from '../utils/path-progress.util';
+import { validWeight } from '../utils/tier.util';
 
 const STORAGE_KEY = 'skills-ladder.ladders';
 
@@ -16,6 +17,11 @@ function isLadder(value: unknown, id: string): value is CareerPath {
     !!p &&
     p.id === id &&
     isText(p.name) &&
+    isText(p.short) &&
+    isText(p.icon) &&
+    isText(p.blurb) &&
+    Array.isArray(p.roles) &&
+    p.roles.every(isText) &&
     Array.isArray(p.people) &&
     p.people.every(Array.isArray) &&
     Array.isArray(p.milestones) &&
@@ -32,19 +38,14 @@ function isLadder(value: unknown, id: string): value is CareerPath {
     p.rungs.every(
       (r) =>
         isText(r?.name) &&
+        isText(r.tagline) &&
         Array.isArray(r.modules) &&
         r.modules.every(
           (m) =>
             isText(m?.title) &&
+            isText(m.description) &&
             Array.isArray(m.courses) &&
-            m.courses.every(
-              (c) =>
-                isText(c?.id) &&
-                isText(c.title) &&
-                isWhole(c.weight) &&
-                c.weight >= 1 &&
-                c.weight <= 10
-            )
+            m.courses.every((c) => isText(c?.id) && isText(c.title) && validWeight(c.weight))
         )
     )
   );
