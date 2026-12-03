@@ -1,12 +1,13 @@
-import { CareerPath, Milestone, Rung } from '../models';
+import { CatalogueCourse, CareerPath, CourseCategory, Milestone, StoredLadder } from '../models';
 
-// Placeholder data lifted from the Skill Ladder designs.
-// Replace with an API call in CareerPathsService when the backend exists.
+// Placeholder data lifted from the Skill Ladder designs: the starting catalogue and ladders.
+// Replace with API calls in CourseCatalogueService and CareerPathsService when the backend
+// exists.
 
 type RawGroup = [title: string, description: string, courses: [string, number][]];
 type RawRung = [name: string, tagline: string, groups: RawGroup[]];
 
-interface RawPath extends Omit<CareerPath, 'rungs' | 'milestones'> {
+interface RawPath extends Omit<CareerPath, 'rungs' | 'milestones' | 'categoryIds'> {
   /** Career stage titles reached after rungs 2, 4 and 6. */
   stages: [string, string, string];
   rungs: RawRung[];
@@ -15,18 +16,46 @@ interface RawPath extends Omit<CareerPath, 'rungs' | 'milestones'> {
 const STAGE_AFTER_RUNG = [1, 3, 5];
 const STAGE_REWARD_XP = [250, 500, 1000];
 
-/**
- * Each rung holds its courses directly; the raw data still groups them, so ids keep the
- * original `<path>.<rung>.<group>.<course>` shape and old links and progress still work.
- */
-function rungs(pathId: string, raw: RawRung[]): Rung[] {
-  return raw.map(([name, tagline, groups], ri) => ({
-    name,
-    tagline,
-    courses: groups.flatMap(([, , courses], mi) =>
-      courses.map(([title, weight], ci) => ({ id: `${pathId}.${ri}.${mi}.${ci}`, title, weight }))
-    ),
-  }));
+const PROVIDERS = ['Udemy', 'KodeKloud', 'Pluralsight', 'A Cloud Guru', 'LinkedIn Learning', 'Coursera'];
+const COURSE_HOURS = ['1h 30m', '2h', '3h', '3h 30m', '4h', '5h', '6h', '7h', '9h', '14h'];
+const COURSE_LESSONS = [6, 7, 9, 10, 12, 13, 14, 15, 17, 22];
+
+function hash(text: string): number {
+  let h = 0;
+  for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h;
+}
+
+export function slug(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+/** Placeholder details for a seeded course, until the real catalogue comes from the API. */
+function seedCourse(
+  id: string,
+  title: string,
+  weight: number,
+  categoryId: string,
+  description: string
+): CatalogueCourse {
+  const internal = weight <= 2;
+  return {
+    id,
+    title,
+    categoryId,
+    weight,
+    provider: internal ? 'Appstrax (internal)' : PROVIDERS[hash(title) % PROVIDERS.length],
+    link: '',
+    description,
+    price: internal ? 0 : Math.round((weight * 350) / 50) * 50,
+    hours: COURSE_HOURS[weight - 1],
+    lessons: COURSE_LESSONS[weight - 1],
+    certificate: weight >= 6,
+    archived: false,
+  };
 }
 
 function milestones(pathId: string, stages: string[]): Milestone[] {
@@ -213,10 +242,37 @@ const RAW_PATHS: RawPath[] = [
   },
 ];
 
-export const CAREER_PATHS: CareerPath[] = RAW_PATHS.map(({ stages, rungs: raw, ...path }) => ({
-  ...path,
-  milestones: milestones(path.id, stages),
-  rungs: rungs(path.id, raw),
-}));
+const categories = new Map<string, CourseCategory>();
+const courses: CatalogueCourse[] = [];
+
+/**
+ * The raw data groups each rung's courses. Each group becomes a catalogue category (its title)
+ * and lends its description to its courses. Course ids keep the original
+ * `<path>.<rung>.<group>.<course>` shape, so old links and progress still work.
+ */
+export const SEED_LADDERS: StoredLadder[] = RAW_PATHS.map(({ stages, rungs: raw, ...path }) => {
+  const categoryIds = new Set<string>();
+  const rungs = raw.map(([name, tagline, groups], ri) => ({
+    name,
+    tagline,
+    courseIds: groups.flatMap(([group, description, list], mi) => {
+      const categoryId = slug(group);
+      categories.set(categoryId, { id: categoryId, name: group });
+      categoryIds.add(categoryId);
+      return list.map(([title, weight], ci) => {
+        const id = `${path.id}.${ri}.${mi}.${ci}`;
+        courses.push(seedCourse(id, title, weight, categoryId, description));
+        return id;
+      });
+    }),
+  }));
+  return { ...path, categoryIds: [...categoryIds], milestones: milestones(path.id, stages), rungs };
+});
+
+export const SEED_CATEGORIES: CourseCategory[] = [...categories.values()].sort((a, b) =>
+  a.name.localeCompare(b.name)
+);
+
+export const SEED_COURSES: CatalogueCourse[] = courses;
 
 export const DEFAULT_PATH_ID = 'platform-engineering';

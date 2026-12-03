@@ -3,6 +3,7 @@ import { Location } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
 import { CareerPathsService } from '../../../../core/services/career-paths.service';
+import { CourseCatalogueService } from '../../../../core/services/course-catalogue.service';
 import { SessionStore } from '../../../../core/state/session.store';
 import { courseOverview } from '../../../../core/utils/course-overview.util';
 import { formatRand } from '../../../../core/utils/format.util';
@@ -12,42 +13,60 @@ import { Icon } from '../../../../shared/components/icon/icon';
 import { ProgressBar } from '../../../../shared/components/progress-bar/progress-bar';
 import { ToastService } from '../../../../shared/components/toast/toast.service';
 import { WeightPips } from '../../../../shared/components/weight-pips/weight-pips';
+import { CourseForm } from '../../components/course-form/course-form';
 
-/** Placeholder course page: overview, enrolment request, outline and the other courses on its rung. */
+/**
+ * A catalogue course: overview, enrolment request, outline and the other courses on its rung.
+ * Placed on the learner's own path when it's there. Admins can edit or archive it.
+ */
 @Component({
   selector: 'app-course-details',
-  imports: [RouterLink, Icon, ProgressBar, WeightPips],
+  imports: [RouterLink, Icon, ProgressBar, WeightPips, CourseForm],
   templateUrl: './course-details.html',
   styleUrl: './course-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseDetails {
   private readonly paths = inject(CareerPathsService);
+  private readonly catalogue = inject(CourseCatalogueService);
   protected readonly session = inject(SessionStore);
   private readonly toast = inject(ToastService);
   private readonly location = inject(Location);
 
-  /** Route param `:id` — a course id, which starts with its path id. */
+  /** Route param `:id` — a catalogue course id. */
   readonly id = input.required<string>();
 
-  readonly pathId = computed(() => this.id().split('.')[0]);
-  readonly isMine = computed(() => this.pathId() === this.session.pathId());
-  readonly all = computed(() =>
-    this.paths.coursesFor(this.pathId(), this.session.courseRecords())
+  /** The catalogue entry itself. */
+  readonly entry = computed(() => this.catalogue.byId(this.id()));
+  /** The course with the learner's progress, placed on their own path when it's there. */
+  readonly course = computed(() =>
+    this.paths.course(this.id(), this.session.courseRecords(), this.session.pathId())
   );
-  readonly course = computed(() => this.all().find((c) => c.id === this.id()) ?? null);
+  readonly isMine = computed(() => this.course()?.pathId === this.session.pathId());
   /** Above the learner's current rung: they can start it, they're just skipping ahead. */
   readonly ahead = computed(() => {
     const c = this.course();
-    return !!c && this.isMine() && isAhead(this.session.currentRungIndex(), c.rungIndex, c.status);
+    return (
+      !!c &&
+      c.rungIndex !== null &&
+      this.isMine() &&
+      isAhead(this.session.currentRungIndex(), c.rungIndex, c.status)
+    );
   });
   readonly aheadLabel = AHEAD_LABEL;
 
+  /** The other courses on the same rung, when the course is on a path. */
   readonly siblings = computed(() => {
     const c = this.course();
-    if (!c) return [];
-    return this.all().filter((s) => s.rungIndex === c.rungIndex);
+    if (!c?.pathId || c.rungIndex === null) return [];
+    return this.paths
+      .coursesFor(c.pathId, this.session.courseRecords())
+      .filter((s) => s.rungIndex === c.rungIndex);
   });
+
+  // Admin
+  readonly editing = signal(false);
+  readonly confirmingArchive = signal(false);
 
   readonly tier = computed(() => tierFor(this.course()?.weight ?? 1));
   readonly tierCls = computed(() => tierClass(this.course()?.weight ?? 1));
@@ -56,13 +75,12 @@ export class CourseDetails {
   /** The course on its path tree, with its details open. */
   readonly treeLink = computed(() => {
     const c = this.course();
-    return c ? { path: ['/my-path', c.pathId], query: { course: c.id } } : null;
+    return c?.pathId ? { path: ['/my-path', c.pathId], query: { course: c.id } } : null;
   });
 
   readonly overview = computed(() => {
-    const c = this.course();
-    if (!c) return null;
-    return courseOverview(c, this.paths.byId(c.pathId)?.rungs[c.rungIndex]?.tagline ?? '');
+    const e = this.entry();
+    return e ? courseOverview(e, this.catalogue.categoryName(e.categoryId)) : null;
   });
   readonly priceLabel = computed(() => formatRand(this.overview()?.price ?? 0));
 
@@ -115,7 +133,7 @@ export class CourseDetails {
     if (this.needsEnrolment()) {
       this.openRequest();
     } else if (c.status === 'open') {
-      this.session.startCourse(c);
+      this.session.startCourse(this.entry()!);
       this.toast.show(`Started ${c.title}`);
     } else if (c.status === 'done') {
       this.toast.show('Head to the team feed on your dashboard to review it', 'info');
@@ -128,7 +146,7 @@ export class CourseDetails {
   /** Placeholder for the course player reporting completion. */
   finish(): void {
     const c = this.course();
-    if (c && !this.session.treeLocked() && this.session.finishCourse(c)) {
+    if (c && !this.session.treeLocked() && this.session.finishCourse(this.entry()!)) {
       this.toast.show(`Course finished · +${c.xp} XP`);
     }
   }
@@ -156,8 +174,16 @@ export class CourseDetails {
     const c = this.course();
     if (!c || !this.session.isAdmin()) return;
     this.session.cancelEnrolment(c.id);
-    this.session.startCourse(c);
+    this.session.startCourse(this.entry()!);
     this.toast.show(`Enrolment approved · ${c.title} started`);
+  }
+
+  /** Archived courses leave the catalogue and the path picker, but stay on paths using them. */
+  setArchived(archived: boolean): void {
+    if (!this.session.isAdmin()) return;
+    this.catalogue.setArchived(this.id(), archived);
+    this.confirmingArchive.set(false);
+    this.toast.show(archived ? 'Course archived' : 'Course restored', 'info');
   }
 
   cancelRequest(): void {

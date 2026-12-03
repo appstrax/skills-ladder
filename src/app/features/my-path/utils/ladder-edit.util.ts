@@ -1,16 +1,9 @@
 import { CareerPath, Milestone, PathCourse } from '../../../core/models';
-import { MAX_WEIGHT, MIN_WEIGHT, validWeight } from '../../../core/utils/tier.util';
 
 // Ladder edits for admins. Each returns a new path and leaves the input untouched.
-// Courses are addressed by id and keep it when they move, so learners' progress follows them;
-// a swapped-in course gets a new id, and the course it replaces keeps its records under the
-// old one. Milestones belong to a rung position ("after rung 2"), so they stay put when rungs
-// move.
-
-export interface CourseDraft {
-  title: string;
-  weight: number;
-}
+// Courses come from the catalogue and are addressed by id; a course sits on a path at most
+// once, and learners' progress follows it wherever it moves. Milestones belong to a rung
+// position ("after rung 2"), so they stay put when rungs move.
 
 function edit(path: CareerPath, change: (draft: CareerPath) => void): CareerPath {
   const draft = structuredClone(path);
@@ -25,14 +18,9 @@ function move<T>(list: T[], from: number, to: number): void {
 }
 
 function newId(path: CareerPath, kind: string): string {
-  // Course ids start with the path id so course links can find their path. Not
-  // crypto.randomUUID: that only exists on HTTPS or localhost.
+  // Not crypto.randomUUID: that only exists on HTTPS or localhost.
   const suffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   return `${path.id}.${kind}-${suffix}`;
-}
-
-function course(path: CareerPath, draft: CourseDraft): PathCourse {
-  return { id: newId(path, 'course'), title: draft.title.trim(), weight: draft.weight };
 }
 
 /** Where a course sits: its rung and its index on that rung. */
@@ -64,8 +52,10 @@ export function moveCourse(path: CareerPath, id: string, toRung: number, toIndex
   });
 }
 
-export function addCourse(path: CareerPath, ri: number, draft: CourseDraft): CareerPath {
-  return edit(path, (p) => p.rungs[ri]?.courses.push(course(p, draft)));
+/** Adds a catalogue course to the end of a rung, unless the path already has it. */
+export function addCourse(path: CareerPath, ri: number, course: PathCourse): CareerPath {
+  if (!path.rungs[ri] || findCourse(path, course.id)) return path;
+  return edit(path, (p) => p.rungs[ri].courses.push(course));
 }
 
 export function removeCourse(path: CareerPath, id: string): CareerPath {
@@ -75,18 +65,19 @@ export function removeCourse(path: CareerPath, id: string): CareerPath {
   });
 }
 
-/** Replaces a course with a different one in the same place. */
-export function swapCourse(path: CareerPath, id: string, draft: CourseDraft): CareerPath {
+/** Replaces a course with another catalogue course in the same place. */
+export function swapCourse(path: CareerPath, id: string, course: PathCourse): CareerPath {
+  if (findCourse(path, course.id)) return path;
   return edit(path, (p) => {
     const at = findCourse(p, id);
-    if (at) p.rungs[at.ri].courses[at.ci] = course(p, draft);
+    if (at) p.rungs[at.ri].courses[at.ci] = course;
   });
 }
 
-export function setCourseWeight(path: CareerPath, id: string, weight: number): CareerPath {
+/** The categories the path draws on, which its course picker shows first. */
+export function setCategories(path: CareerPath, categoryIds: string[]): CareerPath {
   return edit(path, (p) => {
-    const at = findCourse(p, id);
-    if (at) at.course.weight = weight;
+    p.categoryIds = categoryIds;
   });
 }
 
@@ -125,12 +116,6 @@ export function ladderErrors(path: CareerPath): string[] {
     if (!r.courses.length) {
       errors.push(`Rung ${ri + 1} (${r.name}) has no courses. Add or drag one onto it.`);
     }
-    r.courses.forEach((c) => {
-      if (!c.title.trim()) errors.push(`A course on rung ${ri + 1} has no title.`);
-      if (!validWeight(c.weight)) {
-        errors.push(`${c.title || 'A course'} needs points from ${MIN_WEIGHT} to ${MAX_WEIGHT}.`);
-      }
-    });
   });
   path.milestones.forEach((m) => {
     if (!m.title.trim()) errors.push('A career stage has no title.');
