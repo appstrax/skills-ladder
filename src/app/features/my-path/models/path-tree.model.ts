@@ -23,6 +23,8 @@ export interface TreeCourseNode {
   ahead: boolean;
   /** The recommended next course. */
   next: boolean;
+  /** Retired from the catalogue: admins see it to remove it, learners only if they finished it. */
+  archived: boolean;
 }
 
 /** A career stage reached after a rung. */

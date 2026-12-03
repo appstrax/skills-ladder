@@ -5,6 +5,7 @@ import { CareerPathsService } from '../../../../core/services/career-paths.servi
 import { SessionStore } from '../../../../core/state/session.store';
 import {
   currentRungIndex,
+  forLearner,
   pathPercent,
   rungState,
 } from '../../../../core/utils/path-progress.util';
@@ -27,7 +28,8 @@ export class PathsOverview {
   protected readonly session = inject(SessionStore);
 
   readonly columns = computed(() =>
-    this.paths.paths().map((p) => {
+    this.paths.paths().map((saved) => {
+      const p = forLearner(saved, this.session.courseRecords());
       const mine = p.id === this.session.pathId();
       const records = this.session.courseRecords();
       const here = mine ? currentRungIndex(p, records) : -1;

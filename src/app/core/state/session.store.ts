@@ -23,6 +23,7 @@ import {
 import { CareerPathsService } from '../services/career-paths.service';
 import {
   currentRungIndex,
+  forLearner,
   milestoneReady,
   pathPercent,
   seedRecords,
@@ -149,7 +150,7 @@ export const SessionStore = signalStore(
   { providedIn: 'root' },
   withState(initialState),
   withComputed((store, paths = inject(CareerPathsService)) => {
-    const path = computed(() => paths.byId(store.pathId())!);
+    const path = computed(() => forLearner(paths.byId(store.pathId())!, store.courseRecords()));
     const milestones = computed(() => sortedMilestones(path()));
     const careerUnlocked = computed(() =>
       COMPANY_COURSES.every((c) => store.companyDone().includes(c.id))
