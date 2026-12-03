@@ -101,9 +101,50 @@
       }
     </div>
 
-    <p class="muted hint">
-      Drag the course on the tree to move it, within this rung or to another.
-    </p>
+    @if (at(); as a) {
+      <div class="stack section">
+        <span class="label-caps">Position</span>
+        <span class="caption">Drag it on the tree, or move it here.</span>
+        <div class="row wrap actions">
+          <button
+            type="button"
+            class="btn-icon"
+            aria-label="Move up"
+            [disabled]="a.ci === 0"
+            (click)="shift(-1)">
+            <app-icon
+              name="arrow-up"
+              [size]="16" />
+          </button>
+          <button
+            type="button"
+            class="btn-icon"
+            aria-label="Move down"
+            [disabled]="a.ci === rungSize() - 1"
+            (click)="shift(1)">
+            <app-icon
+              name="arrow-down"
+              [size]="16" />
+          </button>
+          <select
+            #rungTo
+            class="select move-to"
+            aria-label="Move to another rung"
+            (change)="moveToRung(rungTo)">
+            <option
+              value=""
+              selected>
+              Move to rung…
+            </option>
+            @for (r of path().rungs; track $index; let ri = $index) {
+              @if (ri !== a.ri) {
+                <option [value]="ri">Rung {{ ri + 1 }} · {{ r.name }}</option>
+              }
+            }
+          </select>
+        </div>
+      </div>
+    }
   } @else if (addRung()) {
     <div class="stack section">
       <ng-container *ngTemplateOutlet="courseForm; context: { action: 'Add course' }" />

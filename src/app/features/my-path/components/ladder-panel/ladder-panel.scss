@@ -85,6 +85,16 @@
   gap: 10px;
 }
 
+.move-to {
+  width: auto;
+  flex: 1 1 160px;
+}
+
+.btn-icon:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 .confirm-text {
   margin: 0;
   font-size: var(--text-sm);

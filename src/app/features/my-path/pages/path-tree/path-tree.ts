@@ -7,7 +7,6 @@ import {
   inject,
   input,
   linkedSignal,
-  signal,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
@@ -62,6 +61,8 @@ export class PathTree {
   readonly course = input<string>();
   /** ?stage=<milestone id> */
   readonly stage = input<string>();
+  /** ?module=<rung>-<group>: older links, before each branch was one course. */
+  readonly module = input<string>();
 
   readonly path = computed(() => this.paths.byId(this.pathId()));
   readonly isMine = computed(() => this.pathId() === this.session.pathId());
@@ -78,7 +79,10 @@ export class PathTree {
   readonly detail = computed(() => {
     const p = this.path();
     if (!p || this.editing() || this.session.treeLocked()) return null;
-    if (this.course()) return courseDetail(p, this.context(), this.course()!);
+    // Older ?module= links open the first course of that group.
+    const courseId =
+      this.course() ?? (this.module() ? `${p.id}.${this.module()!.replace('-', '.')}.0` : null);
+    if (courseId) return courseDetail(p, this.context(), courseId);
     const stage = this.stage();
     if (stage) {
       // Older links used the rung index the stage follows.
@@ -94,7 +98,8 @@ export class PathTree {
 
   // Editing (admins only)
 
-  readonly editing = signal(false);
+  /** Edit mode and any open panel end when the page moves to another path. */
+  readonly editing = linkedSignal({ source: this.pathId, computation: () => false });
   /** Unsaved edits; starts again from the saved ladder whenever that changes. */
   readonly draft = linkedSignal<CareerPath | null>(() => this.path());
   readonly shown = computed(() => (this.editing() ? this.draft() : this.path()));
@@ -104,7 +109,10 @@ export class PathTree {
   readonly errors = computed(() =>
     this.editing() && this.draft() ? ladderErrors(this.draft()!) : []
   );
-  readonly panel = signal<PanelTarget | null>(null);
+  readonly panel = linkedSignal<string, PanelTarget | null>({
+    source: this.pathId,
+    computation: () => null,
+  });
   readonly selectedId = computed(() => {
     const t = this.panel();
     return t && t.kind !== 'add' ? t.id : null;
@@ -146,7 +154,7 @@ export class PathTree {
   }
 
   close(): void {
-    this.router.navigate([], { queryParams: { course: null, stage: null } });
+    this.router.navigate([], { queryParams: { course: null, stage: null, module: null } });
   }
 
   onAction(action: DrawerAction): void {

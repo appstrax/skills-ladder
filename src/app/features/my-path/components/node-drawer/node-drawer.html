@@ -50,22 +50,24 @@
     }
   </div>
 
-  <div class="stack section">
-    <span class="label-caps">{{ detail().listTitle }}</span>
-    @for (x of detail().list; track $index) {
-      @if (x.link) {
-        <a
-          class="row item item--link"
-          [routerLink]="x.link">
-          <ng-container *ngTemplateOutlet="item; context: { $implicit: x }" />
-        </a>
-      } @else {
-        <div class="row item">
-          <ng-container *ngTemplateOutlet="item; context: { $implicit: x }" />
-        </div>
+  @if (detail().list.length) {
+    <div class="stack section">
+      <span class="label-caps">{{ detail().listTitle }}</span>
+      @for (x of detail().list; track $index) {
+        @if (x.link) {
+          <a
+            class="row item item--link"
+            [routerLink]="x.link">
+            <ng-container *ngTemplateOutlet="item; context: { $implicit: x }" />
+          </a>
+        } @else {
+          <div class="row item">
+            <ng-container *ngTemplateOutlet="item; context: { $implicit: x }" />
+          </div>
+        }
       }
-    }
-  </div>
+    </div>
+  }
 
   <ng-template
     #item

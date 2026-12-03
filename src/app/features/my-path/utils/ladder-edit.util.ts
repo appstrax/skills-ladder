@@ -1,5 +1,5 @@
 import { CareerPath, Milestone, PathCourse } from '../../../core/models';
-import { validWeight } from '../../../core/utils/tier.util';
+import { MAX_WEIGHT, MIN_WEIGHT, validWeight } from '../../../core/utils/tier.util';
 
 // Ladder edits for admins. Each returns a new path and leaves the input untouched.
 // Courses are addressed by id and keep it when they move, so learners' progress follows them;
@@ -128,7 +128,7 @@ export function ladderErrors(path: CareerPath): string[] {
     r.courses.forEach((c) => {
       if (!c.title.trim()) errors.push(`A course on rung ${ri + 1} has no title.`);
       if (!validWeight(c.weight)) {
-        errors.push(`${c.title || 'A course'} needs points from 1 to 10.`);
+        errors.push(`${c.title || 'A course'} needs points from ${MIN_WEIGHT} to ${MAX_WEIGHT}.`);
       }
     });
   });

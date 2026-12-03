@@ -20,6 +20,7 @@ import { Icon } from '../../../../shared/components/icon/icon';
 import {
   addCourse,
   findCourse,
+  moveCourse,
   removeCourse,
   removeMilestone,
   setCourseWeight,
@@ -45,7 +46,7 @@ export interface CatalogueCourse {
   imports: [NgTemplateOutlet, Icon],
   templateUrl: './ladder-panel.html',
   styleUrl: './ladder-panel.scss',
-  host: { '(document:keydown.escape)': 'closed.emit()' },
+  host: { '(document:keydown.escape)': 'onEscape()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LadderPanel {
@@ -62,9 +63,15 @@ export class LadderPanel {
   readonly xpFor = xpFor;
   readonly tierFor = tierFor;
 
-  readonly course = computed(() => {
+  /** The open course and where it sits. */
+  readonly at = computed(() => {
     const t = this.target();
-    return t.kind === 'course' ? (findCourse(this.path(), t.id)?.course ?? null) : null;
+    return t.kind === 'course' ? findCourse(this.path(), t.id) : null;
+  });
+  readonly course = computed(() => this.at()?.course ?? null);
+  readonly rungSize = computed(() => {
+    const at = this.at();
+    return at ? this.path().rungs[at.ri].courses.length : 0;
   });
   readonly milestone = computed(() => {
     const t = this.target();
@@ -81,6 +88,30 @@ export class LadderPanel {
   readonly title = linkedSignal({ source: this.target, computation: () => '' });
   readonly weight = linkedSignal({ source: this.target, computation: () => 3 });
   readonly error = linkedSignal({ source: this.target, computation: () => '' });
+
+  /** Escape closes the panel, unless it would throw away a course being typed in. */
+  onEscape(): void {
+    if (!this.title()) this.closed.emit();
+  }
+
+  /** Keyboard alternative to dragging: shifts the course within its rung. */
+  shift(by: number): void {
+    const at = this.at();
+    if (at) this.changed.emit(moveCourse(this.path(), at.course.id, at.ri, at.ci + by));
+  }
+
+  /** Keyboard alternative to dragging: moves the course to the end of another rung. */
+  moveToRung(select: HTMLSelectElement): void {
+    const at = this.at();
+    const value = select.value;
+    select.value = '';
+    // '' is the "Move to rung…" placeholder.
+    if (!at || value === '') return;
+    const to = Number(value);
+    this.changed.emit(
+      moveCourse(this.path(), at.course.id, to, this.path().rungs[to].courses.length)
+    );
+  }
 
   /** Picking a catalogue course fills in its points too. */
   setTitle(title: string): void {
