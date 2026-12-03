@@ -1,5 +1,6 @@
 import {
   CareerPath,
+  CatalogueCourse,
   Course,
   CourseRecord,
   Milestone,
@@ -28,9 +29,6 @@ export const AHEAD_LABEL = 'Ahead of your rung';
 export function isAhead(currentRung: number, ri: number, state: ProgressState): boolean {
   return currentRung >= 0 && ri > currentRung && state !== 'done';
 }
-
-const COURSE_HOURS = ['1h 30m', '2h', '3h', '3h 30m', '4h', '5h', '6h', '7h', '9h', '14h'];
-const COURSE_LESSONS = [6, 7, 9, 10, 12, 13, 14, 15, 17, 22];
 
 export function courseProgress(records: CourseRecords, course: PathCourse): number {
   return records[course.id]?.progress ?? 0;
@@ -128,22 +126,38 @@ export function seedRecords(path: CareerPath): Record<string, CourseRecord> {
   return records;
 }
 
-/** Flattens a path into catalogue courses with the learner's status and progress. */
-export function coursesForPath(path: CareerPath, records: CourseRecords): Course[] {
-  return path.rungs.flatMap((r, ri) =>
-    r.courses.map((c) => ({
-      id: c.id,
-      pathId: path.id,
-      pathName: path.name,
-      rungIndex: ri,
-      rungName: r.name,
-      title: c.title,
-      weight: c.weight,
-      xp: xpFor(c.weight),
-      hours: COURSE_HOURS[c.weight - 1],
-      lessons: COURSE_LESSONS[c.weight - 1],
-      status: courseState(records, c),
-      progress: courseProgress(records, c),
-    }))
+/** A catalogue course with the learner's progress, and its place on a path if it has one. */
+export function toCourse(
+  c: CatalogueCourse,
+  records: CourseRecords,
+  category: string,
+  place: { path: CareerPath; rungIndex: number } | null
+): Course {
+  return {
+    id: c.id,
+    pathId: place?.path.id ?? null,
+    pathName: place?.path.name ?? null,
+    rungIndex: place?.rungIndex ?? null,
+    rungName: place ? place.path.rungs[place.rungIndex].name : null,
+    categoryId: c.categoryId,
+    category,
+    title: c.title,
+    weight: c.weight,
+    xp: xpFor(c.weight),
+    hours: c.hours,
+    lessons: c.lessons,
+    status: courseState(records, c),
+    progress: courseProgress(records, c),
+  };
+}
+
+/** A path's courses, in ladder order, with the learner's status and progress. */
+export function coursesForPath(
+  path: CareerPath,
+  records: CourseRecords,
+  categoryName: (id: string) => string
+): Course[] {
+  return path.rungs.flatMap((r, rungIndex) =>
+    r.courses.map((c) => toCourse(c, records, categoryName(c.categoryId), { path, rungIndex }))
   );
 }

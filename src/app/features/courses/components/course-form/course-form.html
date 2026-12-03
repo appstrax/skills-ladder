@@ -1,0 +1,185 @@
+<button
+  type="button"
+  class="scrim"
+  aria-label="Close panel"
+  (click)="closed.emit()"></button>
+
+<aside
+  class="drawer"
+  role="dialog"
+  aria-modal="true"
+  [attr.aria-label]="course() ? 'Edit course' : 'New course'">
+  <div class="head">
+    <div class="stack head-text">
+      <span class="caption kicker">Course catalogue</span>
+      <h2 class="title">{{ course() ? 'Edit course' : 'New course' }}</h2>
+    </div>
+    <button
+      type="button"
+      class="btn-icon"
+      aria-label="Close panel"
+      (click)="closed.emit()">
+      <app-icon
+        name="close"
+        [size]="16"
+        [strokeWidth]="2.4" />
+    </button>
+  </div>
+
+  <form
+    class="stack body"
+    novalidate
+    (submit)="$event.preventDefault(); submit()">
+    <label class="field">
+      <span class="field-label">Title</span>
+      <input
+        class="input"
+        [value]="value().title"
+        (input)="set('title', $any($event.target).value)" />
+    </label>
+
+    <label class="field">
+      <span class="field-label">Category</span>
+      <select
+        class="select"
+        (change)="set('categoryId', $any($event.target).value)">
+        <option
+          value=""
+          [selected]="!value().categoryId">
+          Choose a category
+        </option>
+        @for (cat of catalogue.categories(); track cat.id) {
+          <option
+            [value]="cat.id"
+            [selected]="cat.id === value().categoryId">
+            {{ cat.name }}
+          </option>
+        }
+        <option
+          [value]="newCategoryValue"
+          [selected]="addingCategory()">
+          + New category…
+        </option>
+      </select>
+    </label>
+    @if (addingCategory()) {
+      <label class="field">
+        <span class="field-label">New category name</span>
+        <input
+          class="input"
+          [value]="newCategory()"
+          (input)="newCategory.set($any($event.target).value)" />
+      </label>
+    }
+
+    <div class="row wrap pair">
+      <label class="field">
+        <span class="field-label">Points (1–10)</span>
+        <input
+          type="number"
+          class="input"
+          step="1"
+          [min]="minWeight"
+          [max]="maxWeight"
+          [value]="value().weight"
+          (input)="set('weight', $any($event.target).valueAsNumber)" />
+      </label>
+      <span class="muted points-note"
+        >{{ xpFor(value().weight || 0) }} XP · {{ tierFor(value().weight || 1).name }}</span
+      >
+    </div>
+
+    <div class="row wrap pair">
+      <label class="field">
+        <span class="field-label">Provider</span>
+        <input
+          class="input"
+          placeholder="Udemy, Coursera, Appstrax (internal)…"
+          [value]="value().provider"
+          (input)="set('provider', $any($event.target).value)" />
+      </label>
+      <label class="field">
+        <span class="field-label">Price (R)</span>
+        <input
+          type="number"
+          class="input"
+          min="0"
+          step="50"
+          [value]="value().price"
+          (input)="set('price', $any($event.target).valueAsNumber)" />
+      </label>
+    </div>
+
+    <label class="field">
+      <span class="field-label">Link to the course</span>
+      <input
+        type="url"
+        class="input"
+        placeholder="https://…"
+        [value]="value().link"
+        (input)="set('link', $any($event.target).value)" />
+    </label>
+
+    <label class="field">
+      <span class="field-label">Description</span>
+      <textarea
+        class="textarea"
+        rows="4"
+        [value]="value().description"
+        (input)="set('description', $any($event.target).value)"></textarea>
+    </label>
+
+    <div class="row wrap pair">
+      <label class="field">
+        <span class="field-label">Duration</span>
+        <input
+          class="input"
+          placeholder="3h 30m"
+          [value]="value().hours"
+          (input)="set('hours', $any($event.target).value)" />
+      </label>
+      <label class="field">
+        <span class="field-label">Lessons</span>
+        <input
+          type="number"
+          class="input"
+          min="1"
+          step="1"
+          [value]="value().lessons"
+          (input)="set('lessons', $any($event.target).valueAsNumber)" />
+      </label>
+    </div>
+
+    <label class="row check">
+      <input
+        type="checkbox"
+        [checked]="value().certificate"
+        (change)="set('certificate', $any($event.target).checked)" />
+      Gives a certificate on completion
+    </label>
+
+    @if (errors().length) {
+      <ul
+        class="errors"
+        role="alert">
+        @for (e of errors(); track e) {
+          <li>{{ e }}</li>
+        }
+      </ul>
+    }
+
+    <div class="row actions">
+      <button
+        type="submit"
+        class="btn-page">
+        {{ course() ? 'Save course' : 'Add to catalogue' }}
+      </button>
+      <button
+        type="button"
+        class="btn-page-secondary"
+        (click)="closed.emit()">
+        Cancel
+      </button>
+    </div>
+  </form>
+</aside>

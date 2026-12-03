@@ -19,6 +19,8 @@
           {{ m.title || 'Career stage' }}
         } @else if (addRung(); as r) {
           Add a course to {{ r.name }}
+        } @else {
+          Path categories
         }
       </h2>
     </div>
@@ -36,69 +38,16 @@
 
   @if (course(); as c) {
     <div class="stack section">
-      <label class="field">
-        <span class="field-label">Points</span>
-        <span class="row points">
-          <input
-            #points
-            type="number"
-            class="input"
-            [min]="minWeight"
-            [max]="maxWeight"
-            step="1"
-            [value]="c.weight"
-            (change)="setWeight(points)" />
-          <span class="muted nowrap">{{ xpFor(c.weight) }} XP · {{ tierFor(c.weight).name }}</span>
-        </span>
-      </label>
-    </div>
-
-    <div class="stack section">
-      <span class="label-caps">Replace</span>
-      @if (swapping()) {
-        <ng-container *ngTemplateOutlet="courseForm; context: { action: 'Swap course' }" />
-      } @else {
-        <button
-          type="button"
-          class="btn-page-secondary"
-          (click)="swapping.set(true)">
-          <app-icon
-            name="swap"
-            [size]="16" />Swap for another course
-        </button>
-      }
-    </div>
-
-    <div class="stack section">
-      @if (confirmingRemove()) {
-        <p class="confirm-text">
-          Remove <strong>{{ c.title }}</strong> from the ladder? Anyone who finished it keeps their
-          XP and record.
-        </p>
-        <div class="row actions">
-          <button
-            type="button"
-            class="btn-page btn-danger"
-            (click)="removeCourse()">
-            Remove course
-          </button>
-          <button
-            type="button"
-            class="btn-page-secondary"
-            (click)="confirmingRemove.set(false)">
-            Cancel
-          </button>
-        </div>
-      } @else {
-        <button
-          type="button"
-          class="btn-page-secondary"
-          (click)="confirmingRemove.set(true)">
-          <app-icon
-            name="trash"
-            [size]="16" />Remove from ladder
-        </button>
-      }
+      <span class="row wrap facts">
+        <span class="pill pill--muted">{{ catalogue.categoryName(c.categoryId) }}</span>
+        <span class="pill pill--muted">{{ c.weight }}/10 · {{ tierFor(c.weight).name }}</span>
+        <span class="pill pill--brand">+{{ xpFor(c.weight) }} XP</span>
+      </span>
+      <a
+        class="caption"
+        [routerLink]="['/courses', c.id]"
+        >Edit its details in the catalogue</a
+      >
     </div>
 
     @if (at(); as a) {
@@ -145,9 +94,57 @@
         </div>
       </div>
     }
+
+    <div class="stack section">
+      <span class="label-caps">Replace</span>
+      @if (swapping()) {
+        <ng-container *ngTemplateOutlet="pickerTpl" />
+      } @else {
+        <button
+          type="button"
+          class="btn-page-secondary"
+          (click)="swapping.set(true)">
+          <app-icon
+            name="swap"
+            [size]="16" />Swap for another course
+        </button>
+      }
+    </div>
+
+    <div class="stack section">
+      @if (confirmingRemove()) {
+        <p class="confirm-text">
+          Remove <strong>{{ c.title }}</strong> from this path? It stays in the catalogue, and
+          anyone who finished it keeps their XP and record.
+        </p>
+        <div class="row actions">
+          <button
+            type="button"
+            class="btn-page btn-danger"
+            (click)="removeCourse()">
+            Remove from path
+          </button>
+          <button
+            type="button"
+            class="btn-page-secondary"
+            (click)="confirmingRemove.set(false)">
+            Cancel
+          </button>
+        </div>
+      } @else {
+        <button
+          type="button"
+          class="btn-page-secondary"
+          (click)="confirmingRemove.set(true)">
+          <app-icon
+            name="trash"
+            [size]="16" />Remove from path
+        </button>
+      }
+    </div>
   } @else if (addRung()) {
     <div class="stack section">
-      <ng-container *ngTemplateOutlet="courseForm; context: { action: 'Add course' }" />
+      <ng-container *ngTemplateOutlet="pickerTpl" />
     </div>
   } @else if (milestone(); as m) {
     <div class="stack section">
@@ -221,6 +218,24 @@
         </button>
       }
     </div>
+  } @else {
+    <div class="stack section">
+      <p class="muted hint">
+        Courses in these categories are listed first when you add a course to this path.
+      </p>
+      <div class="stack categories">
+        @for (cat of catalogue.categories(); track cat.id) {
+          <label class="row category">
+            <input
+              #categoryBox
+              type="checkbox"
+              [checked]="path().categoryIds.includes(cat.id)"
+              (change)="toggleCategory(cat.id, categoryBox.checked)" />
+            {{ cat.name }}
+          </label>
+        }
+      </div>
+    </div>
   }
 
   @if (error()) {
@@ -232,47 +247,57 @@
   }
 </aside>
 
-<datalist id="course-catalogue">
-  @for (c of catalogue(); track c.title) {
-    <option [value]="c.title"></option>
+<ng-template #pickerTpl>
+  <label class="search picker-search">
+    <app-icon
+      name="search"
+      [size]="16" />
+    <span class="sr-only">Search the catalogue</span>
+    <input
+      #search
+      type="search"
+      placeholder="Search courses or categories"
+      [value]="query()"
+      (input)="query.set(search.value)" />
+  </label>
+
+  @if (picker().empty) {
+    <p class="muted hint">
+      No catalogue courses match, or they're all on this path already.
+      <a routerLink="/courses">Add one to the catalogue</a>.
+    </p>
+  } @else {
+    @if (picker().mine.length) {
+      <span class="label-caps">This path's categories</span>
+      <ng-container *ngTemplateOutlet="groupsTpl; context: { $implicit: picker().mine }" />
+    }
+    @if (picker().others.length) {
+      <span class="label-caps">Other categories</span>
+      <ng-container *ngTemplateOutlet="groupsTpl; context: { $implicit: picker().others }" />
+    }
   }
-</datalist>
+</ng-template>
 
 <ng-template
-  #courseForm
-  let-action="action">
-  <form
-    class="stack course-form"
-    (submit)="$event.preventDefault(); submit()">
-    <label class="field">
-      <span class="field-label">Course</span>
-      <input
-        #titleField
-        class="input"
-        list="course-catalogue"
-        placeholder="Pick from the catalogue or type a new course"
-        [value]="title()"
-        (input)="setTitle(titleField.value)" />
-    </label>
-    <label class="field">
-      <span class="field-label">Points</span>
-      <span class="row points">
-        <input
-          #weightField
-          type="number"
-          class="input"
-          [min]="minWeight"
-          [max]="maxWeight"
-          step="1"
-          [value]="weight()"
-          (input)="weight.set(weightField.valueAsNumber)" />
-        <span class="muted nowrap">{{ xpFor(weight() || 0) }} XP</span>
-      </span>
-    </label>
-    <button
-      type="submit"
-      class="btn-page">
-      {{ action }}
-    </button>
-  </form>
+  #groupsTpl
+  let-groups>
+  @for (g of groups; track g.category) {
+    <div class="stack pick-group">
+      <span class="caption pick-category">{{ g.category }}</span>
+      @for (c of g.courses; track c.id) {
+        <button
+          type="button"
+          class="row pick-item"
+          (click)="pick(c)">
+          <span
+            class="weight-chip"
+            [class]="'tier-' + tierFor(c.weight).level"
+            >{{ c.weight }}</span
+          >
+          <span class="pick-title">{{ c.title }}</span>
+          <span class="caption nowrap">+{{ xpFor(c.weight) }} XP</span>
+        </button>
+      }
+    </div>
+  }
 </ng-template>

@@ -22,7 +22,10 @@
       </div>
       <div class="hero-body stack">
         <span class="caption crumbs">
-          {{ c.pathName }} · Rung {{ c.rungIndex + 1 }} {{ c.rungName }}
+          {{ c.category }}
+          @if (c.pathName && c.rungIndex !== null) {
+            · {{ c.pathName }} · Rung {{ c.rungIndex + 1 }} {{ c.rungName }}
+          }
         </span>
         <h1 class="page-title">{{ c.title }}</h1>
         <app-weight-pips
@@ -49,6 +52,9 @@
           }
           @if (ahead()) {
             <span class="pill pill--outline">{{ aheadLabel }}</span>
+          }
+          @if (entry()?.archived) {
+            <span class="pill pill--muted">Archived</span>
           }
         </div>
         @if (c.status === 'progress') {
@@ -109,7 +115,59 @@
               >See it on the path</a
             >
           }
+          @if (overview()?.link; as link) {
+            <a
+              class="btn-page-secondary"
+              target="_blank"
+              rel="noopener noreferrer"
+              [href]="link"
+              >{{ entry()?.provider ? 'Open on ' + entry()!.provider : 'Open course' }}</a
+            >
+          }
         </div>
+        @if (session.isAdmin()) {
+          <div class="row wrap admin-actions">
+            <span class="label-caps">Admin</span>
+            <button
+              type="button"
+              class="btn-chip"
+              (click)="editing.set(true)">
+              Edit course
+            </button>
+            @if (entry()?.archived) {
+              <button
+                type="button"
+                class="btn-chip"
+                (click)="setArchived(false)">
+                Restore to catalogue
+              </button>
+            } @else if (confirmingArchive()) {
+              <span class="caption"
+                >Archive it? It leaves the catalogue and picker, but stays on paths that use
+                it.</span
+              >
+              <button
+                type="button"
+                class="btn-chip btn-danger"
+                (click)="setArchived(true)">
+                Archive
+              </button>
+              <button
+                type="button"
+                class="btn-chip"
+                (click)="confirmingArchive.set(false)">
+                Cancel
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="btn-chip"
+                (click)="confirmingArchive.set(true)">
+                Archive
+              </button>
+            }
+          </div>
+        }
       </div>
     </section>
 
@@ -125,7 +183,7 @@
             }
           </ul>
           <p class="muted placeholder-note">
-            Placeholder overview. The description will come from the course catalogue.
+            The learning outcomes are placeholders until the catalogue records them.
           </p>
         </div>
         <dl class="card details">
@@ -299,7 +357,9 @@
         </ol>
       </div>
       <aside class="split-aside card stack siblings">
-        <span class="label-caps">On this rung</span>
+        <span class="label-caps">{{
+          siblings().length ? 'On this rung' : 'Not on a path yet'
+        }}</span>
         @for (s of siblings(); track s.id) {
           <a
             class="row sibling"
@@ -318,6 +378,12 @@
       </aside>
     </section>
   </div>
+  @if (editing() && entry(); as e) {
+    <app-course-form
+      [course]="e"
+      (saved)="editing.set(false)"
+      (closed)="editing.set(false)" />
+  }
 } @else {
   <div class="empty-state">
     We couldn't find that course.

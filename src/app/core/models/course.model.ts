@@ -1,11 +1,15 @@
 import { ProgressState } from './tier.model';
 
+/** A catalogue course with the learner's progress, and where it sits on a path if it does. */
 export interface Course {
   id: string;
-  pathId: string;
-  pathName: string;
-  rungIndex: number;
-  rungName: string;
+  /** Null for a catalogue course that isn't on the path being looked at. */
+  pathId: string | null;
+  pathName: string | null;
+  rungIndex: number | null;
+  rungName: string | null;
+  categoryId: string;
+  category: string;
   title: string;
   weight: number;
   xp: number;

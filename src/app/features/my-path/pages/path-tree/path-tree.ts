@@ -14,15 +14,11 @@ import { Router, RouterLink } from '@angular/router';
 import { CareerPath } from '../../../../core/models';
 import { CareerPathsService } from '../../../../core/services/career-paths.service';
 import { SessionStore } from '../../../../core/state/session.store';
-import { pathCourses, pathPercent } from '../../../../core/utils/path-progress.util';
+import { pathPercent } from '../../../../core/utils/path-progress.util';
 import { Icon } from '../../../../shared/components/icon/icon';
 import { ProgressBar } from '../../../../shared/components/progress-bar/progress-bar';
 import { ToastService } from '../../../../shared/components/toast/toast.service';
-import {
-  CatalogueCourse,
-  LadderPanel,
-  PanelTarget,
-} from '../../components/ladder-panel/ladder-panel';
+import { LadderPanel, PanelTarget } from '../../components/ladder-panel/ladder-panel';
 import { NodeDrawer } from '../../components/node-drawer/node-drawer';
 import { CourseDrop, PathTreeView } from '../../components/path-tree-view/path-tree-view';
 import { TreeLock } from '../../components/tree-lock/tree-lock';
@@ -115,17 +111,7 @@ export class PathTree {
   });
   readonly selectedId = computed(() => {
     const t = this.panel();
-    return t && t.kind !== 'add' ? t.id : null;
-  });
-
-  /** Courses on every path, suggested when adding or swapping. */
-  readonly catalogue = computed<CatalogueCourse[]>(() => {
-    const byTitle = new Map<string, number>();
-    this.paths
-      .paths()
-      .flatMap(pathCourses)
-      .forEach((c) => byTitle.set(c.title, c.weight));
-    return [...byTitle].map(([title, weight]) => ({ title, weight }));
+    return t && (t.kind === 'course' || t.kind === 'stage') ? t.id : null;
   });
 
   constructor() {

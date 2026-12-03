@@ -1,9 +1,7 @@
-import { Course } from '../models';
+import { CatalogueCourse } from '../models';
 
-// Placeholder overview content, derived from the course's rung and weight until real
-// course data (description, provider, price) comes from the course catalogue.
-
-const PROVIDERS = ['Udemy', 'KodeKloud', 'Pluralsight', 'A Cloud Guru', 'LinkedIn Learning', 'Coursera'];
+// The course page's overview: the catalogue's details, plus outcomes that stay placeholder
+// until the catalogue records them.
 
 export interface CourseOverview {
   about: string;
@@ -13,26 +11,26 @@ export interface CourseOverview {
   /** Rand; 0 means free. */
   price: number;
   certificate: boolean;
+  /** The real course; empty when there isn't one. */
+  link: string;
 }
 
-function hash(text: string): number {
-  let h = 0;
-  for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return h;
-}
-
-export function courseOverview(course: Course, rungTagline: string): CourseOverview {
-  const internal = course.weight <= 2;
+export function courseOverview(course: CatalogueCourse, category: string): CourseOverview {
+  const internal = course.provider.toLowerCase().includes('internal');
   return {
-    about: `${rungTagline}. ${course.title} sits on rung ${course.rungIndex + 1} (${course.rungName}) of ${course.pathName}, and takes about ${course.hours} across ${course.lessons} lessons.`,
+    about:
+      course.description ||
+      `${course.title} is a ${category} course that takes about ${course.hours} ` +
+        `across ${course.lessons} lessons.`,
     outcomes: [
       `The core concepts of ${course.title}`,
       'Hands-on labs you can repeat on client work',
-      `How it fits into ${course.rungName} on the ${course.pathName} path`,
+      `Where it fits in ${category}`,
     ],
-    provider: internal ? 'Appstrax (internal)' : PROVIDERS[hash(course.title) % PROVIDERS.length],
+    provider: course.provider || 'Not set',
     format: internal ? 'Self-paced, in Skill Ladder' : 'Self-paced online, with labs',
-    price: internal ? 0 : Math.round((course.weight * 350) / 50) * 50,
-    certificate: course.weight >= 6,
+    price: course.price,
+    certificate: course.certificate,
+    link: course.link,
   };
 }

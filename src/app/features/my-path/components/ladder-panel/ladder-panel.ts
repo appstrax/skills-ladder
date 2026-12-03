@@ -3,19 +3,17 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
   linkedSignal,
   output,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
-import { CareerPath } from '../../../../core/models';
-import {
-  MAX_WEIGHT,
-  MIN_WEIGHT,
-  tierFor,
-  validWeight,
-  xpFor,
-} from '../../../../core/utils/tier.util';
+import { CareerPath, CatalogueCourse } from '../../../../core/models';
+import { CourseCatalogueService } from '../../../../core/services/course-catalogue.service';
+import { pathCourses } from '../../../../core/utils/path-progress.util';
+import { tierFor, xpFor } from '../../../../core/utils/tier.util';
 import { Icon } from '../../../../shared/components/icon/icon';
 import {
   addCourse,
@@ -23,7 +21,7 @@ import {
   moveCourse,
   removeCourse,
   removeMilestone,
-  setCourseWeight,
+  setCategories,
   swapCourse,
   updateMilestone,
 } from '../../utils/ladder-edit.util';
@@ -32,34 +30,37 @@ import {
 export type PanelTarget =
   | { kind: 'course'; id: string }
   | { kind: 'add'; rungIndex: number }
-  | { kind: 'stage'; id: string };
+  | { kind: 'stage'; id: string }
+  | { kind: 'categories' };
 
-/** A course admins can pick when adding or swapping. */
-export interface CatalogueCourse {
-  title: string;
-  weight: number;
+/** Catalogue courses under one category, for the picker. */
+interface PickerGroup {
+  category: string;
+  courses: CatalogueCourse[];
 }
 
-/** Side panel for admins: edit a course or career stage, or add a course to a rung. */
+/**
+ * Side panel for admins: add a catalogue course to a rung, change a course's place, swap or
+ * remove it, edit a career stage, or choose the categories the path draws on.
+ */
 @Component({
   selector: 'app-ladder-panel',
-  imports: [NgTemplateOutlet, Icon],
+  imports: [NgTemplateOutlet, RouterLink, Icon],
   templateUrl: './ladder-panel.html',
   styleUrl: './ladder-panel.scss',
   host: { '(document:keydown.escape)': 'onEscape()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LadderPanel {
+  protected readonly catalogue = inject(CourseCatalogueService);
+
   readonly path = input.required<CareerPath>();
   readonly target = input.required<PanelTarget>();
-  readonly catalogue = input<CatalogueCourse[]>([]);
 
   /** The edited ladder. */
   readonly changed = output<CareerPath>();
   readonly closed = output<void>();
 
-  readonly minWeight = MIN_WEIGHT;
-  readonly maxWeight = MAX_WEIGHT;
   readonly xpFor = xpFor;
   readonly tierFor = tierFor;
 
@@ -85,13 +86,47 @@ export class LadderPanel {
   // Panel state starts afresh whenever it opens on something else.
   readonly swapping = linkedSignal({ source: this.target, computation: () => false });
   readonly confirmingRemove = linkedSignal({ source: this.target, computation: () => false });
-  readonly title = linkedSignal({ source: this.target, computation: () => '' });
-  readonly weight = linkedSignal({ source: this.target, computation: () => 3 });
+  readonly query = linkedSignal({ source: this.target, computation: () => '' });
   readonly error = linkedSignal({ source: this.target, computation: () => '' });
 
-  /** Escape closes the panel, unless it would throw away a course being typed in. */
+  /**
+   * Catalogue courses that can go on this path: not archived, not on it already, matching the
+   * search. The path's own categories come first.
+   */
+  readonly picker = computed(() => {
+    const onPath = new Set(pathCourses(this.path()).map((c) => c.id));
+    const q = this.query().trim().toLowerCase();
+    const mine = new Set(this.path().categoryIds);
+    const groups = new Map<string, CatalogueCourse[]>();
+    for (const c of this.catalogue.active()) {
+      if (onPath.has(c.id)) continue;
+      const category = this.catalogue.categoryName(c.categoryId);
+      if (q && !c.title.toLowerCase().includes(q) && !category.toLowerCase().includes(q)) continue;
+      groups.set(c.categoryId, [...(groups.get(c.categoryId) ?? []), c]);
+    }
+    const toGroups = (ids: string[]): PickerGroup[] =>
+      ids
+        .map((id) => ({ category: this.catalogue.categoryName(id), courses: groups.get(id)! }))
+        .sort((a, b) => a.category.localeCompare(b.category));
+    const ids = [...groups.keys()];
+    return {
+      mine: toGroups(ids.filter((id) => mine.has(id))),
+      others: toGroups(ids.filter((id) => !mine.has(id))),
+      empty: !ids.length,
+    };
+  });
+
+  /** Escape closes the panel, unless it would throw away a search being typed in. */
   onEscape(): void {
-    if (!this.title()) this.closed.emit();
+    if (!this.query()) this.closed.emit();
+  }
+
+  /** Adds the picked course to the rung, or swaps it in for the open course. */
+  pick(course: CatalogueCourse): void {
+    const t = this.target();
+    if (t.kind === 'add') this.changed.emit(addCourse(this.path(), t.rungIndex, course));
+    if (t.kind === 'course') this.changed.emit(swapCourse(this.path(), t.id, course));
+    this.closed.emit();
   }
 
   /** Keyboard alternative to dragging: shifts the course within its rung. */
@@ -113,49 +148,16 @@ export class LadderPanel {
     );
   }
 
-  /** Picking a catalogue course fills in its points too. */
-  setTitle(title: string): void {
-    this.title.set(title);
-    const known = this.catalogue().find((c) => c.title === title);
-    if (known) this.weight.set(known.weight);
-    this.error.set('');
-  }
-
-  setWeight(field: HTMLInputElement): void {
-    const c = this.course();
-    const weight = field.valueAsNumber;
-    if (!c) return;
-    if (!validWeight(weight)) {
-      field.value = String(c.weight);
-      this.error.set(`Points must be a whole number from ${MIN_WEIGHT} to ${MAX_WEIGHT}.`);
-      return;
-    }
-    this.error.set('');
-    this.changed.emit(setCourseWeight(this.path(), c.id, weight));
-  }
-
-  /** Adds a course to the rung, or swaps the open course for a new one. */
-  submit(): void {
-    const draft = { title: this.title().trim(), weight: this.weight() };
-    if (!draft.title) {
-      this.error.set('Give the course a title.');
-      return;
-    }
-    if (!validWeight(draft.weight)) {
-      this.error.set(`Points must be from ${MIN_WEIGHT} to ${MAX_WEIGHT}.`);
-      return;
-    }
-    const t = this.target();
-    if (t.kind === 'add') this.changed.emit(addCourse(this.path(), t.rungIndex, draft));
-    if (t.kind === 'course') this.changed.emit(swapCourse(this.path(), t.id, draft));
-    this.closed.emit();
-  }
-
   removeCourse(): void {
     const c = this.course();
     if (!c) return;
     this.changed.emit(removeCourse(this.path(), c.id));
     this.closed.emit();
+  }
+
+  toggleCategory(id: string, on: boolean): void {
+    const ids = this.path().categoryIds.filter((x) => x !== id);
+    this.changed.emit(setCategories(this.path(), on ? [...ids, id] : ids));
   }
 
   renameStage(title: string): void {

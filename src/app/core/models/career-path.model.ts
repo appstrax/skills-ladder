@@ -1,15 +1,14 @@
+import { CatalogueCourse } from './catalogue.model';
+
 export type PathIcon = 'people' | 'servers' | 'cloud' | 'shield' | 'blocks';
 
-export interface PathCourse {
-  /** Stable id: progress is recorded against it, so it survives moves and swaps. */
-  id: string;
-  title: string;
-  weight: number;
-}
+/** A course as it sits on a path: the catalogue course itself. */
+export type PathCourse = CatalogueCourse;
 
 export interface Rung {
   name: string;
   tagline: string;
+  /** Resolved from the catalogue; stored ladders keep only the ids. */
   courses: PathCourse[];
 }
 
@@ -29,8 +28,15 @@ export interface CareerPath {
   icon: PathIcon;
   blurb: string;
   roles: string[];
+  /** Categories this path draws on; the path editor's picker shows them first. */
+  categoryIds: string[];
   milestones: Milestone[];
   rungs: Rung[];
   /** Initials of colleagues currently on each rung (placeholder). */
   people: string[][];
+}
+
+/** A ladder as stored: rungs list catalogue course ids rather than courses. */
+export interface StoredLadder extends Omit<CareerPath, 'rungs'> {
+  rungs: { name: string; tagline: string; courseIds: string[] }[];
 }
