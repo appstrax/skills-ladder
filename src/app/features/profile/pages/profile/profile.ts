@@ -38,7 +38,9 @@ export class Profile {
   readonly badges = BADGE_GROUPS;
   readonly week = WEEK_ACTIVITY;
 
-  readonly courses = computed(() => this.paths.coursesFor(this.session.pathId(), true));
+  readonly courses = computed(() =>
+    this.paths.coursesFor(this.session.pathId(), this.session.courseRecords())
+  );
   readonly coursesDone = computed(() => this.courses().filter((c) => c.status === 'done').length);
   readonly modulesTotal = computed(() =>
     this.session.path().rungs.reduce((n, r) => n + r.modules.length, 0)
@@ -67,7 +69,11 @@ export class Profile {
     Math.round((this.session.user().levelXp / this.session.user().levelXpTarget) * 100)
   );
   readonly xpLabel = computed(() => formatNumber(this.session.totalXp()));
-  readonly rung = computed(() => this.session.currentRungIndex() + 1);
+  /** Rung being worked on; the top rung once the whole ladder is done. */
+  readonly rung = computed(() => {
+    const current = this.session.currentRungIndex();
+    return current < 0 ? this.session.path().rungs.length : current + 1;
+  });
 
   readonly format = formatNumber;
 }

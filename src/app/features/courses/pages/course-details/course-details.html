@@ -50,9 +50,12 @@
               class="pill"
               [class.pill--success]="c.status === 'done'"
               [class.pill--brand-solid]="c.status === 'progress'"
-              [class.pill--outline]="c.status === 'open' || c.status === 'locked'"
+              [class.pill--outline]="c.status === 'open'"
               >{{ statusLabel() }}</span
             >
+          }
+          @if (ahead()) {
+            <span class="pill pill--outline">{{ aheadLabel }}</span>
           }
         </div>
         @if (c.status === 'progress') {
@@ -67,7 +70,17 @@
           </div>
         }
         <div class="row wrap actions">
-          @if (request()) {
+          @if (session.treeLocked()) {
+            <button
+              type="button"
+              class="btn-page"
+              disabled>
+              <app-icon
+                name="lock"
+                [size]="16" />
+              Finish onboarding first
+            </button>
+          } @else if (request()) {
             <button
               type="button"
               class="btn-page"
@@ -79,17 +92,21 @@
               type="button"
               class="btn-page"
               (click)="primary()">
-              @if (c.status === 'locked') {
-                <app-icon
-                  name="lock"
-                  [size]="16" />
-              } @else if (c.status === 'progress') {
+              @if (c.status === 'progress') {
                 <app-icon
                   name="play"
                   [size]="14" />
               }
               {{ cta() }}
             </button>
+            @if (c.status === 'progress') {
+              <button
+                type="button"
+                class="btn-page-secondary"
+                (click)="finish()">
+                Mark as finished
+              </button>
+            }
           }
           @if (moduleLink(); as m) {
             <a
@@ -172,12 +189,23 @@
             <dd>{{ r.reason }}</dd>
           </div>
         </dl>
-        <button
-          type="button"
-          class="btn-chip enrol-cancel"
-          (click)="cancelRequest()">
-          Cancel request
-        </button>
+        <div class="row wrap enrol-actions">
+          <button
+            type="button"
+            class="btn-chip"
+            (click)="cancelRequest()">
+            Cancel request
+          </button>
+          <!-- Admins stand in for the manager until approvals exist; remove before launch. -->
+          @if (session.isAdmin()) {
+            <button
+              type="button"
+              class="btn-chip"
+              (click)="approveRequest()">
+              Approve (testing)
+            </button>
+          }
+        </div>
       </section>
     } @else if (formOpen()) {
       <section

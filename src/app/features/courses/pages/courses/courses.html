@@ -29,7 +29,7 @@
       <select
         class="select"
         (change)="onPath($any($event.target).value)">
-        @for (p of paths.paths; track p.id) {
+        @for (p of paths.paths(); track p.id) {
           <option
             [value]="p.id"
             [selected]="p.id === pathId()">

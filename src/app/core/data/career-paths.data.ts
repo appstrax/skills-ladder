@@ -1,4 +1,4 @@
-import { CareerPath, PathModule, Rung } from '../models';
+import { CareerPath, Milestone, Rung } from '../models';
 
 // Placeholder data lifted from the Skill Ladder designs.
 // Replace with an API call in CareerPathsService when the backend exists.
@@ -6,21 +6,42 @@ import { CareerPath, PathModule, Rung } from '../models';
 type RawModule = [title: string, description: string, courses: [string, number][]];
 type RawRung = [name: string, tagline: string, modules: RawModule[]];
 
-function rungs(raw: RawRung[]): Rung[] {
-  return raw.map(([name, tagline, modules]) => ({
+interface RawPath extends Omit<CareerPath, 'rungs' | 'milestones'> {
+  /** Career stage titles reached after rungs 2, 4 and 6. */
+  stages: [string, string, string];
+  rungs: RawRung[];
+}
+
+const STAGE_AFTER_RUNG = [1, 3, 5];
+const STAGE_REWARD_XP = [250, 500, 1000];
+
+/** Course ids keep the original `<path>.<rung>.<module>.<course>` shape so old links still work. */
+function rungs(pathId: string, raw: RawRung[]): Rung[] {
+  return raw.map(([name, tagline, modules], ri) => ({
     name,
     tagline,
-    modules: modules.map(
-      ([title, description, courses]): PathModule => ({
-        title,
-        description,
-        courses: courses.map(([t, weight]) => ({ title: t, weight })),
-      })
-    ),
+    modules: modules.map(([title, description, courses], mi) => ({
+      title,
+      description,
+      courses: courses.map(([t, weight], ci) => ({
+        id: `${pathId}.${ri}.${mi}.${ci}`,
+        title: t,
+        weight,
+      })),
+    })),
   }));
 }
 
-export const CAREER_PATHS: CareerPath[] = [
+function milestones(pathId: string, stages: string[]): Milestone[] {
+  return stages.map((title, i) => ({
+    id: `${pathId}.stage-${i}`,
+    title,
+    afterRung: STAGE_AFTER_RUNG[i],
+    xp: STAGE_REWARD_XP[i],
+  }));
+}
+
+const RAW_PATHS: RawPath[] = [
   {
     id: 'customer-rollout',
     name: 'Customer Rollout',
@@ -31,7 +52,7 @@ export const CAREER_PATHS: CareerPath[] = [
     roles: ['Implementation specialist', 'Customer success engineer', 'Rollout programme lead'],
     stages: ['Rollout Engineer', 'Senior Rollout Engineer', 'Rollout Lead'],
     people: [['BM', 'ZN', 'TK'], ['LS', 'RD', 'MK'], ['GN', 'PS'], ['NM', 'TS'], ['NK'], []],
-    rungs: rungs([
+    rungs: [
       ['Foundations', 'Know the platform the way a customer will', [
         ['Platform fundamentals for customer teams', 'The core concepts every rollout depends on, explained the way customers experience them.', [['Product tour and core concepts', 1], ['Capsules, spaces and teams', 1], ["Reading a customer's stack", 2]]],
       ]],
@@ -54,7 +75,7 @@ export const CAREER_PATHS: CareerPath[] = [
       ['Capstone', 'Prove it end to end', [
         ['Lead a full customer rollout', 'Plan, deliver and review a complete rollout for a realistic customer scenario.', [['Capstone: Lead a full customer rollout', 10]]],
       ]],
-    ]),
+    ],
   },
   {
     id: 'platform-engineering',
@@ -65,7 +86,7 @@ export const CAREER_PATHS: CareerPath[] = [
     roles: ['Platform engineer', 'Site reliability engineer', 'Internal developer platform lead'],
     stages: ['Platform Engineer', 'Senior Platform Engineer', 'Platform Lead'],
     people: [['TB', 'AL'], ['LB', 'DM', 'HS'], ['SN', 'FA', 'JD'], ['JP'], ['KR'], []],
-    rungs: rungs([
+    rungs: [
       ['Foundations', 'The tools every platform sits on', [
         ['Linux and networking', 'Command line confidence, core networking and version control.', [['Linux command line', 1], ['Git workflows for teams', 2], ['Networking essentials', 2]]],
       ]],
@@ -88,7 +109,7 @@ export const CAREER_PATHS: CareerPath[] = [
       ['Capstone', 'Prove it end to end', [
         ['Ship a platform capability', 'Design, build and launch a new self-service capability for a realistic engineering team.', [['Capstone: Ship a platform capability', 10]]],
       ]],
-    ]),
+    ],
   },
   {
     id: 'cloud-operations',
@@ -100,7 +121,7 @@ export const CAREER_PATHS: CareerPath[] = [
     roles: ['Cloud operations engineer', 'NOC and on-call lead', 'FinOps analyst'],
     stages: ['Cloud Operations Engineer', 'Senior Cloud Operations Engineer', 'Cloud Operations Lead'],
     people: [['RN', 'OM', 'EK'], ['TM', 'VL'], ['WD', 'CS', 'AN', 'PW'], ['QM'], ['SN'], ['SN']],
-    rungs: rungs([
+    rungs: [
       ['Foundations', 'How the cloud works', [
         ['Cloud fundamentals', 'Service models, regions and how cloud billing works.', [['Cloud service models', 1], ['Regions and availability zones', 2], ['Reading a cloud bill', 2]]],
       ]],
@@ -123,7 +144,7 @@ export const CAREER_PATHS: CareerPath[] = [
       ['Capstone', 'Prove it end to end', [
         ['Run a full DR exercise', 'Plan and run a disaster recovery exercise on a realistic production estate.', [['Capstone: Run a full DR exercise', 10]]],
       ]],
-    ]),
+    ],
   },
   {
     id: 'security',
@@ -134,7 +155,7 @@ export const CAREER_PATHS: CareerPath[] = [
     roles: ['Security engineer', 'Cloud security analyst', 'Security architect'],
     stages: ['Security Engineer', 'Senior Security Engineer', 'Security Lead'],
     people: [['AD', 'YM'], ['IH', 'BK'], ['ZP'], ['KR'], ['AK'], ['AK']],
-    rungs: rungs([
+    rungs: [
       ['Foundations', 'Think like a defender', [
         ['Security foundations', 'The core ideas behind every security decision.', [['The security mindset', 1], ['Passwords, MFA and phishing', 1], ['Threat basics and the CIA triad', 2]]],
       ]],
@@ -157,7 +178,7 @@ export const CAREER_PATHS: CareerPath[] = [
       ['Capstone', 'Prove it end to end', [
         ['Security review of a production platform', 'Assess a realistic platform, report findings and plan the fixes.', [['Capstone: Security review of a production platform', 10]]],
       ]],
-    ]),
+    ],
   },
   {
     id: 'solutions-architecture',
@@ -168,7 +189,7 @@ export const CAREER_PATHS: CareerPath[] = [
     roles: ['Solutions architect', 'Pre-sales engineer', 'Enterprise architect'],
     stages: ['Solutions Architect', 'Senior Solutions Architect', 'Principal Solutions Architect'],
     people: [['QM', 'MB'], ['SB', 'UD'], ['KM'], ['MB'], ['TV'], ['TV']],
-    rungs: rungs([
+    rungs: [
       ['Foundations', 'What architects do', [
         ['Architecture foundations', 'The role, the diagrams and the cloud building blocks.', [['What solutions architects do', 1], ['Reading architecture diagrams', 2], ['Core cloud building blocks', 2]]],
       ]],
@@ -191,8 +212,14 @@ export const CAREER_PATHS: CareerPath[] = [
       ['Capstone', 'Prove it end to end', [
         ['Architect an end-to-end solution', 'Design, cost and present a complete solution for a realistic customer brief.', [['Capstone: Architect an end-to-end solution', 10]]],
       ]],
-    ]),
+    ],
   },
 ];
+
+export const CAREER_PATHS: CareerPath[] = RAW_PATHS.map(({ stages, rungs: raw, ...path }) => ({
+  ...path,
+  milestones: milestones(path.id, stages),
+  rungs: rungs(path.id, raw),
+}));
 
 export const DEFAULT_PATH_ID = 'platform-engineering';

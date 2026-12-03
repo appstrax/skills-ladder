@@ -26,7 +26,7 @@ export class ChoosePath {
 
   readonly selected = signal(this.session.pathId());
   readonly selectedName = computed(
-    () => this.paths.find((p) => p.id === this.selected())?.name ?? ''
+    () => this.paths().find((p) => p.id === this.selected())?.name ?? ''
   );
 
   continue(): void {

@@ -16,13 +16,18 @@
     <div class="stack head-text">
       <span class="caption kicker">{{ detail().kicker }}</span>
       <h2 class="title">{{ detail().title }}</h2>
-      <span
-        class="pill"
-        [class.pill--brand-solid]="detail().state === 'done'"
-        [class.pill--brand]="detail().state === 'progress'"
-        [class.pill--muted]="detail().state === 'open' || detail().state === 'locked'"
-        >{{ labels[detail().state] }}</span
-      >
+      <span class="row wrap pills">
+        <span
+          class="pill"
+          [class.pill--brand-solid]="detail().state === 'done'"
+          [class.pill--brand]="detail().state === 'progress'"
+          [class.pill--muted]="detail().state === 'open'"
+          >{{ labels[detail().state] }}</span
+        >
+        @if (detail().note; as note) {
+          <span class="pill pill--outline">{{ note }}</span>
+        }
+      </span>
     </div>
     <button
       type="button"
@@ -48,29 +53,43 @@
   <div class="stack section">
     <span class="label-caps">{{ detail().listTitle }}</span>
     @for (x of detail().list; track $index) {
-      <div class="row item">
-        @if (x.tierLevel) {
-          <span
-            class="weight-chip"
-            [class]="'tier-' + x.tierLevel"
-            >{{ x.chip }}</span
-          >
-        } @else {
-          <app-node-dot
-            [state]="x.chipState ?? 'open'"
-            [size]="26"
-            >{{ x.chip }}</app-node-dot
-          >
-        }
-        <span class="item-title">{{ x.title }}</span>
-        <span
-          class="item-end"
-          [class.is-done]="x.endDone"
-          >{{ x.end }}</span
-        >
-      </div>
+      @if (x.link) {
+        <a
+          class="row item item--link"
+          [routerLink]="x.link">
+          <ng-container *ngTemplateOutlet="item; context: { $implicit: x }" />
+        </a>
+      } @else {
+        <div class="row item">
+          <ng-container *ngTemplateOutlet="item; context: { $implicit: x }" />
+        </div>
+      }
     }
   </div>
+
+  <ng-template
+    #item
+    let-x>
+    @if (x.tierLevel) {
+      <span
+        class="weight-chip"
+        [class]="'tier-' + x.tierLevel"
+        >{{ x.chip }}</span
+      >
+    } @else {
+      <app-node-dot
+        [state]="x.chipState ?? 'open'"
+        [size]="26"
+        >{{ x.chip }}</app-node-dot
+      >
+    }
+    <span class="item-title">{{ x.title }}</span>
+    <span
+      class="item-end"
+      [class.is-done]="x.endDone"
+      >{{ x.end }}</span
+    >
+  </ng-template>
 
   @if (detail().people.length) {
     <div class="stack section">

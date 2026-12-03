@@ -60,7 +60,7 @@ export class Dashboard {
 
   /** In-progress courses on my path, topped up with the next ones to start. */
   readonly continueCourses = computed(() => {
-    const all = this.paths.coursesFor(this.session.pathId(), true);
+    const all = this.paths.coursesFor(this.session.pathId(), this.session.courseRecords());
     const inProgress = all
       .filter((c) => c.status === 'progress')
       .sort((a, b) => b.progress - a.progress);

@@ -21,5 +21,5 @@ export class TreeLock {
   protected readonly session = inject(SessionStore);
   readonly courseCount = COMPANY_COURSES.length;
 
-  readonly locked = computed(() => !this.session.pathChosen());
+  readonly locked = computed(() => this.session.treeLocked());
 }

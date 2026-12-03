@@ -39,7 +39,7 @@ export class Leaderboard {
 
   readonly pathOptions: FilterChipOption[] = [
     { value: ALL, label: 'All paths' },
-    ...this.paths.paths.map((p) => ({ value: p.name, label: p.name })),
+    ...this.paths.paths().map((p) => ({ value: p.name, label: p.name })),
   ];
 
   /** Board with the signed-in learner merged in at their (placeholder) position. */

@@ -42,19 +42,19 @@ export class Courses {
     ...TIERS.map((t) => ({ value: t.level, label: t.name, dot: `var(--tier-${t.level}-accent)` })),
   ];
 
+  /** Every course on the selected path, before filtering. */
+  readonly all = computed(() => this.paths.coursesFor(this.pathId(), this.session.courseRecords()));
+
   readonly courses = computed(() => {
     const q = this.query();
-    return this.paths
-      .coursesFor(this.pathId(), this.isMine())
+    return this.all()
       .filter((c) => !this.tierValue() || tierFor(c.weight).level === this.tierValue())
       .filter(
         (c) => !q || c.title.toLowerCase().includes(q) || c.module.toLowerCase().includes(q)
       );
   });
 
-  readonly doneCount = computed(
-    () => this.paths.coursesFor(this.pathId(), this.isMine()).filter((c) => c.status === 'done').length
-  );
+  readonly doneCount = computed(() => this.all().filter((c) => c.status === 'done').length);
 
   setParams(params: { path?: string | null; tier?: number | null; q?: string | null }): void {
     this.router.navigate([], {

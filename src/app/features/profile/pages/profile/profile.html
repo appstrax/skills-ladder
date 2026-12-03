@@ -80,20 +80,28 @@
           <div class="row wrap stages">
             <div class="stage inverse">
               <span class="stage-label">Career stage</span>
-              <span class="stage-title">{{ session.currentStage() }}</span>
-              <span class="stage-sub">Reached in September</span>
+              <span class="stage-title">{{ session.currentStage()?.title ?? 'FDE' }}</span>
+              <span class="stage-sub">{{
+                session.currentStage() ? 'Signed off by your manager' : 'Where everyone starts'
+              }}</span>
             </div>
-            <div class="stage stage--next">
-              <span class="stage-label">Next stage</span>
-              <span class="stage-title">{{ session.nextStage() }}</span>
-              <span class="stage-sub">Finish rung 4 and get manager sign-off</span>
-            </div>
+            @if (session.nextStage(); as next) {
+              <div class="stage stage--next">
+                <span class="stage-label">Next stage</span>
+                <span class="stage-title">{{ next.title }}</span>
+                <span class="stage-sub"
+                  >Finish rung {{ next.afterRung + 1 }} and get manager sign-off</span
+                >
+              </div>
+            }
           </div>
           <div class="row rung-line">
             <span>{{ session.path().name }} · rung {{ rung() }} of {{ session.path().rungs.length }}</span>
             <span class="muted ml-auto">{{ session.pathPercent() }}% of the path</span>
           </div>
-          <app-rung-progress [path]="session.path()" />
+          <app-rung-progress
+            [path]="session.path()"
+            [records]="session.courseRecords()" />
           <div class="row wrap where-actions">
             <a
               class="btn-chip"

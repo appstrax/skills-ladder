@@ -8,6 +8,7 @@ import { courseOverview } from '../../../../core/utils/course-overview.util';
 import { formatRand } from '../../../../core/utils/format.util';
 import { PROGRESS_LABEL } from '../../../../core/utils/path-progress.util';
 import { padWeight, tierClass, tierFor } from '../../../../core/utils/tier.util';
+import { AHEAD_LABEL, isAhead } from '../../../my-path/utils/path-tree.util';
 import { Icon } from '../../../../shared/components/icon/icon';
 import { ProgressBar } from '../../../../shared/components/progress-bar/progress-bar';
 import { ToastService } from '../../../../shared/components/toast/toast.service';
@@ -23,17 +24,25 @@ import { WeightPips } from '../../../../shared/components/weight-pips/weight-pip
 })
 export class CourseDetails {
   private readonly paths = inject(CareerPathsService);
-  private readonly session = inject(SessionStore);
+  protected readonly session = inject(SessionStore);
   private readonly toast = inject(ToastService);
   private readonly location = inject(Location);
 
-  /** Route param `:id` — `<pathId>.<rung>.<module>.<course>` */
+  /** Route param `:id` — a course id, which starts with its path id. */
   readonly id = input.required<string>();
 
   readonly pathId = computed(() => this.id().split('.')[0]);
   readonly isMine = computed(() => this.pathId() === this.session.pathId());
-  readonly all = computed(() => this.paths.coursesFor(this.pathId(), this.isMine()));
+  readonly all = computed(() =>
+    this.paths.coursesFor(this.pathId(), this.session.courseRecords())
+  );
   readonly course = computed(() => this.all().find((c) => c.id === this.id()) ?? null);
+  /** Above the learner's current rung: they can start it, they're just skipping ahead. */
+  readonly ahead = computed(() => {
+    const c = this.course();
+    return !!c && this.isMine() && isAhead(this.session.currentRungIndex(), c.rungIndex, c.status);
+  });
+  readonly aheadLabel = AHEAD_LABEL;
 
   readonly siblings = computed(() => {
     const c = this.course();
@@ -66,8 +75,13 @@ export class CourseDetails {
   readonly request = computed(
     () => this.session.enrolmentRequests().find((r) => r.courseId === this.id()) ?? null
   );
-  /** Not-started courses are joined by request; started or finished ones already are. */
-  readonly needsEnrolment = computed(() => this.course()?.status === 'open');
+  /**
+   * Paid courses need manager approval before they start; free ones start straight away.
+   * Either way the learner's rung never blocks a course.
+   */
+  readonly needsEnrolment = computed(
+    () => this.course()?.status === 'open' && (this.overview()?.price ?? 0) > 0
+  );
 
   readonly startOptions = ['As soon as possible', 'Next week', 'Next month', 'Next quarter'];
   readonly formOpen = signal(false);
@@ -81,10 +95,8 @@ export class CourseDetails {
         return 'Review this course';
       case 'progress':
         return 'Continue course';
-      case 'locked':
-        return 'See what unlocks it';
       default:
-        return 'Request enrolment';
+        return this.needsEnrolment() ? 'Request enrolment' : 'Start course';
     }
   });
 
@@ -104,19 +116,32 @@ export class CourseDetails {
 
   primary(): void {
     const c = this.course();
-    if (!c) return;
+    if (!c || this.session.treeLocked()) return;
     if (this.needsEnrolment()) {
-      this.formOpen.set(true);
-      // Let the form render, then bring it into view.
-      setTimeout(() => document.getElementById('enrol')?.scrollIntoView({ behavior: 'smooth' }));
-    } else if (c.status === 'locked') {
-      this.toast.show(`Finish ${c.rungIndex > 0 ? 'the rung before' : 'Foundations'} to unlock this`, 'info');
+      this.openRequest();
+    } else if (c.status === 'open') {
+      this.session.startCourse(c);
+      this.toast.show(`Started ${c.title}`);
     } else if (c.status === 'done') {
       this.toast.show('Head to the team feed on your dashboard to review it', 'info');
     } else {
       // Placeholder: the course player will open here.
       this.toast.show('Course player coming soon', 'info');
     }
+  }
+
+  /** Placeholder for the course player reporting completion. */
+  finish(): void {
+    const c = this.course();
+    if (c && !this.session.treeLocked() && this.session.finishCourse(c)) {
+      this.toast.show(`Course finished · +${c.xp} XP`);
+    }
+  }
+
+  openRequest(): void {
+    this.formOpen.set(true);
+    // Let the form render, then bring it into view.
+    setTimeout(() => document.getElementById('enrol')?.scrollIntoView({ behavior: 'smooth' }));
   }
 
   sendRequest(): void {
@@ -129,6 +154,15 @@ export class CourseDetails {
     this.formOpen.set(false);
     this.formError.set('');
     this.toast.show('Enrolment request sent to your manager');
+  }
+
+  /** Placeholder for a manager approving the request: the course starts. */
+  approveRequest(): void {
+    const c = this.course();
+    if (!c || !this.session.isAdmin()) return;
+    this.session.cancelEnrolment(c.id);
+    this.session.startCourse(c);
+    this.toast.show(`Enrolment approved · ${c.title} started`);
   }
 
   cancelRequest(): void {

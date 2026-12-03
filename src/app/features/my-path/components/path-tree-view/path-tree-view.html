@@ -1,0 +1,116 @@
+<section
+  class="tree-panel"
+  [attr.aria-label]="path().name + ' tree'">
+  <div class="tree">
+    @for (r of rows(); track r.key; let first = $first) {
+      @switch (r.type) {
+        @case ('rung') {
+          <div class="rung-row">
+            <span
+              class="trunk"
+              [style.height.px]="first ? 0 : 20"
+              [class.is-lit]="r.state === 'done' || r.state === 'progress'"></span>
+            <div
+              class="rung-box"
+              [class]="'is-' + r.state">
+              <app-node-dot
+                [state]="r.state"
+                [size]="44"
+                >{{ r.index + 1 }}</app-node-dot
+              >
+              <div class="stack">
+                <strong class="rung-name">{{ r.name }}</strong>
+                <span class="caption">
+                  Rung {{ r.index + 1 }} · {{ labels[r.state] }}
+                  @if (r.here) {
+                    · You are here
+                  }
+                </span>
+              </div>
+            </div>
+            <span
+              class="trunk trunk--out"
+              [class.is-lit]="r.state === 'done'"></span>
+          </div>
+        }
+        @case ('module') {
+          <div class="module-row">
+            <div class="side side--left">
+              @if (r.side === 'left') {
+                <ng-container *ngTemplateOutlet="moduleCard; context: { $implicit: r }" />
+                <span
+                  class="branch"
+                  [class.is-lit]="r.state === 'done'"></span>
+              }
+            </div>
+            <div class="center">
+              <span
+                class="trunk trunk--full"
+                [class.is-lit]="r.rungState === 'done'"></span>
+            </div>
+            <div class="side">
+              @if (r.side === 'right') {
+                <span
+                  class="branch"
+                  [class.is-lit]="r.state === 'done'"></span>
+                <ng-container *ngTemplateOutlet="moduleCard; context: { $implicit: r }" />
+              }
+            </div>
+          </div>
+        }
+        @case ('stage') {
+          <div class="stage-row">
+            <span
+              class="trunk trunk--out"
+              [class.is-lit]="r.state === 'done'"></span>
+            <button
+              type="button"
+              class="stage-card lift"
+              [class]="'is-' + r.state"
+              (click)="stageSelected.emit(r.milestoneId)">
+              <app-node-dot
+                [state]="r.state"
+                [size]="26"
+                [diamond]="true" />
+              <span class="stack">
+                <span class="stage-kicker">Career stage · {{ labels[r.state] }}</span>
+                <span class="stage-title">{{ r.title }}</span>
+              </span>
+              <span class="stage-xp">+{{ r.xp }}</span>
+            </button>
+          </div>
+        }
+      }
+    }
+  </div>
+</section>
+
+<ng-template
+  #moduleCard
+  let-r>
+  <button
+    type="button"
+    class="module-card lift"
+    [class]="'tier-' + r.tierLevel + ' is-' + r.state"
+    [class.is-next]="r.next"
+    (click)="moduleSelected.emit({ rungIndex: r.rungIndex, moduleIndex: r.moduleIndex })">
+    <app-node-dot
+      [state]="r.state"
+      [size]="14" />
+    <span class="stack module-text">
+      <span class="module-title">{{ r.title }}</span>
+      <span class="caption">{{ r.meta }}</span>
+      @if (r.next || r.ahead) {
+        <span class="module-tags">
+          @if (r.next) {
+            <span class="tag">Up next</span>
+          }
+          @if (r.ahead) {
+            <span class="tag tag--ahead">{{ aheadLabel }}</span>
+          }
+        </span>
+      }
+    </span>
+    <span class="module-xp tabular">+{{ r.xp }}</span>
+  </button>
+</ng-template>

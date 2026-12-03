@@ -1,6 +1,8 @@
 export type PathIcon = 'people' | 'servers' | 'cloud' | 'shield' | 'blocks';
 
 export interface PathCourse {
+  /** Stable id: progress is recorded against it, so it survives moves and swaps. */
+  id: string;
   title: string;
   weight: number;
 }
@@ -17,6 +19,15 @@ export interface Rung {
   modules: PathModule[];
 }
 
+/** Career stage reached after a rung, once every module up to it is done and signed off. */
+export interface Milestone {
+  id: string;
+  title: string;
+  /** Index of the rung the milestone follows. */
+  afterRung: number;
+  xp: number;
+}
+
 export interface CareerPath {
   id: string;
   name: string;
@@ -24,8 +35,7 @@ export interface CareerPath {
   icon: PathIcon;
   blurb: string;
   roles: string[];
-  /** Career stage titles reached after rungs 2, 4 and 6. */
-  stages: [string, string, string];
+  milestones: Milestone[];
   rungs: Rung[];
   /** Initials of colleagues currently on each rung (placeholder). */
   people: string[][];

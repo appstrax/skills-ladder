@@ -12,14 +12,57 @@ import { DEFAULT_PATH_ID } from '../data/career-paths.data';
 import { CHARACTERS } from '../data/characters.data';
 import { COMPANY_COURSES } from '../data/company-courses.data';
 import { MOCK_NOTIFICATIONS, MOCK_USER } from '../data/session.data';
-import { AppNotification, EnrolmentRequest, SessionUser } from '../models';
+import {
+  AppNotification,
+  CareerPath,
+  CourseRecord,
+  EnrolmentRequest,
+  PathCourse,
+  SessionUser,
+} from '../models';
 import { CareerPathsService } from '../services/career-paths.service';
-import { pathPercent, rungState } from '../utils/path-progress.util';
+import {
+  currentRungIndex,
+  milestoneReady,
+  pathPercent,
+  seedRecords,
+  sortedMilestones,
+} from '../utils/path-progress.util';
+import { xpFor } from '../utils/tier.util';
 import { PersonalityResult } from '../utils/personality.util';
 
 const STORAGE_KEY = 'skills-ladder.session';
 
 export type UserRole = 'employee' | 'admin';
+
+type ProgressSlice = Pick<SessionState, 'courseRecords' | 'signedOff' | 'seededPaths'>;
+
+/**
+ * Placeholder progress, added once per path the first time it's chosen so a new path isn't
+ * empty. The learner's own records win over the seed. Milestones the seed alone reaches count
+ * as signed off.
+ */
+function seedPath(path: CareerPath, progress: ProgressSlice): ProgressSlice | null {
+  if (progress.seededPaths.includes(path.id)) return null;
+  const seed = seedRecords(path);
+  // Only the seed counts as signed off; the learner's own work still needs a manager.
+  const reached = path.milestones.filter((m) => milestoneReady(path, seed, m)).map((m) => m.id);
+  const courseRecords = { ...seed, ...progress.courseRecords };
+  return {
+    courseRecords,
+    signedOff: [...new Set([...progress.signedOff, ...reached])],
+    seededPaths: [...progress.seededPaths, path.id],
+  };
+}
+
+/** Reads the progress slice off the store's signals. */
+function progressOf(store: { [K in keyof ProgressSlice]: () => ProgressSlice[K] }): ProgressSlice {
+  return {
+    courseRecords: store.courseRecords(),
+    signedOff: store.signedOff(),
+    seededPaths: store.seededPaths(),
+  };
+}
 
 /** Local calendar date as YYYY-MM-DD, used to tell whether today's challenge is done. */
 function today(): string {
@@ -37,6 +80,12 @@ interface SessionState {
   pathChosen: boolean;
   /** Ids of finished company onboarding courses. */
   companyDone: string[];
+  /** Career-path courses started or finished, by course id. Kept if a course leaves the ladder. */
+  courseRecords: Record<string, CourseRecord>;
+  /** Ids of milestones a manager has signed off. */
+  signedOff: string[];
+  /** Paths that already got their placeholder starting progress. */
+  seededPaths: string[];
   /** Course enrolment requests waiting for approval. */
   enrolmentRequests: EnrolmentRequest[];
   onboarded: boolean;
@@ -56,6 +105,9 @@ interface PersistedSession {
   pathId: string;
   pathChosen: boolean;
   companyDone: string[];
+  courseRecords: Record<string, CourseRecord>;
+  signedOff: string[];
+  seededPaths: string[];
   enrolmentRequests: EnrolmentRequest[];
   onboarded: boolean;
   personality: PersonalityResult | null;
@@ -80,6 +132,9 @@ const initialState: SessionState = {
   pathId: persisted.pathId ?? DEFAULT_PATH_ID,
   pathChosen: persisted.pathChosen ?? false,
   companyDone: persisted.companyDone ?? [],
+  courseRecords: persisted.courseRecords ?? {},
+  signedOff: persisted.signedOff ?? [],
+  seededPaths: persisted.seededPaths ?? [],
   enrolmentRequests: persisted.enrolmentRequests ?? [],
   onboarded: persisted.onboarded ?? false,
   personality: persisted.personality ?? null,
@@ -95,8 +150,9 @@ export const SessionStore = signalStore(
   withState(initialState),
   withComputed((store, paths = inject(CareerPathsService)) => {
     const path = computed(() => paths.byId(store.pathId())!);
-    const currentRungIndex = computed(() =>
-      Math.max(0, path().rungs.findIndex((_, ri) => rungState(true, ri) === 'progress'))
+    const milestones = computed(() => sortedMilestones(path()));
+    const careerUnlocked = computed(() =>
+      COMPANY_COURSES.every((c) => store.companyDone().includes(c.id))
     );
     return {
       path,
@@ -105,25 +161,55 @@ export const SessionStore = signalStore(
       companyDoneCount: computed(
         () => COMPANY_COURSES.filter((c) => store.companyDone().includes(c.id)).length
       ),
-      careerUnlocked: computed(() =>
-        COMPANY_COURSES.every((c) => store.companyDone().includes(c.id))
-      ),
+      careerUnlocked,
+      /** Path trees stay locked until onboarding is done and a path is picked. */
+      treeLocked: computed(() => !careerUnlocked() || !store.pathChosen()),
       dailyDone: computed(() => store.dailyDoneOn() === today()),
       fullName: computed(() => `${store.user().firstName} ${store.user().lastName}`),
       totalXp: computed(() => store.user().lifetimeXp + store.bonusXp()),
-      pathPercent: computed(() => pathPercent(path(), true)),
-      currentRungIndex,
-      currentStage: computed(() => path().stages[0]),
-      nextStage: computed(() => path().stages[1]),
+      pathPercent: computed(() => pathPercent(path(), store.courseRecords())),
+      currentRungIndex: computed(() => currentRungIndex(path(), store.courseRecords())),
+      /** Latest milestone signed off on my path; null before the first. */
+      currentStage: computed(
+        () => milestones().filter((m) => store.signedOff().includes(m.id)).at(-1) ?? null
+      ),
+      nextStage: computed(
+        () => milestones().find((m) => !store.signedOff().includes(m.id)) ?? null
+      ),
       unreadCount: computed(() => store.notifications().filter((n) => n.unread).length),
     };
   }),
-  withMethods((store) => ({
+  withMethods((store, paths = inject(CareerPathsService)) => ({
     toggleAdmin(): void {
       patchState(store, { role: store.role() === 'admin' ? 'employee' : 'admin' });
     },
     choosePath(pathId: string): void {
-      patchState(store, { pathId, pathChosen: true });
+      const path = paths.byId(pathId);
+      const seeded = path && seedPath(path, progressOf(store));
+      patchState(store, { pathId, pathChosen: true, ...seeded });
+    },
+    /** Starts a course on the ladder. Any course can be started, whatever rung it's on. */
+    startCourse(course: PathCourse): void {
+      if (store.courseRecords()[course.id]) return;
+      const record: CourseRecord = {
+        title: course.title,
+        xp: xpFor(course.weight),
+        progress: 0,
+        finishedOn: null,
+      };
+      patchState(store, { courseRecords: { ...store.courseRecords(), [course.id]: record } });
+    },
+    /** Finishes a course and awards its XP once, in whatever order courses are done. */
+    finishCourse(course: PathCourse): boolean {
+      const existing = store.courseRecords()[course.id];
+      if (existing && existing.progress >= 100) return false;
+      const xp = xpFor(course.weight);
+      const record: CourseRecord = { title: course.title, xp, progress: 100, finishedOn: today() };
+      patchState(store, {
+        courseRecords: { ...store.courseRecords(), [course.id]: record },
+        bonusXp: store.bonusXp() + xp,
+      });
+      return true;
     },
     requestEnrolment(request: Omit<EnrolmentRequest, 'requestedOn'>): void {
       const others = store.enrolmentRequests().filter((r) => r.courseId !== request.courseId);
@@ -151,12 +237,16 @@ export const SessionStore = signalStore(
     completeOnboarding(): void {
       patchState(store, { onboarded: true });
     },
-    /** Placeholder sign-out: forgets onboarding choices so the first-run flow starts over. */
+    /** Placeholder sign-out: forgets the role and onboarding choices so first-run starts over. */
     logOut(): void {
       patchState(store, {
+        role: 'employee',
         pathId: DEFAULT_PATH_ID,
         pathChosen: false,
         companyDone: [],
+        courseRecords: {},
+        signedOff: [],
+        seededPaths: [],
         enrolmentRequests: [],
         onboarded: false,
         personality: null,
@@ -184,13 +274,22 @@ export const SessionStore = signalStore(
     },
   })),
   withHooks({
-    onInit(store) {
+    onInit(store, paths = inject(CareerPathsService)) {
+      // Learners who chose a path before progress was recorded per course get the seed too.
+      if (store.pathChosen()) {
+        const path = paths.byId(store.pathId());
+        const seeded = path && seedPath(path, progressOf(store));
+        if (seeded) patchState(store, seeded);
+      }
       effect(() => {
         const snapshot: PersistedSession = {
           role: store.role(),
           pathId: store.pathId(),
           pathChosen: store.pathChosen(),
           companyDone: store.companyDone(),
+          courseRecords: store.courseRecords(),
+          signedOff: store.signedOff(),
+          seededPaths: store.seededPaths(),
           enrolmentRequests: store.enrolmentRequests(),
           onboarded: store.onboarded(),
           personality: store.personality(),
