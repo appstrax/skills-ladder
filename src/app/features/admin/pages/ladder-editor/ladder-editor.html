@@ -1,0 +1,442 @@
+@if (draft(); as p) {
+  <div class="page stack">
+    <section class="row wrap header">
+      <a
+        class="btn-page-secondary"
+        routerLink="/admin/paths">
+        <app-icon
+          name="arrow-left"
+          [size]="16" />All ladders
+      </a>
+      <div class="stack title-block">
+        <span class="eyebrow">Admin · ladder editor</span>
+        <h1 class="page-title">{{ p.name }}</h1>
+      </div>
+      <div class="row wrap header-actions">
+        @if (dirty()) {
+          <span class="pill pill--brand">Unsaved changes</span>
+        }
+        <button
+          type="button"
+          class="btn-page-secondary"
+          [disabled]="!dirty()"
+          (click)="discard()">
+          Discard
+        </button>
+        <button
+          type="button"
+          class="btn-page"
+          [disabled]="!dirty() || errors().length > 0"
+          (click)="save()">
+          Save ladder
+        </button>
+      </div>
+    </section>
+
+    @if (errors().length) {
+      <section
+        class="card stack errors"
+        role="alert">
+        <span class="card-title">Fix these before saving</span>
+        <ul>
+          @for (e of errors(); track $index) {
+            <li>{{ e }}</li>
+          }
+        </ul>
+      </section>
+    }
+
+    <div class="editor">
+      <div class="stack controls">
+        @for (r of p.rungs; track $index; let ri = $index, firstRung = $first, lastRung = $last) {
+          <section
+            class="card stack rung"
+            [attr.aria-label]="'Rung ' + (ri + 1) + ', ' + r.name">
+            <div class="row rung-head">
+              <span class="rung-num">{{ ri + 1 }}</span>
+              <span class="stack rung-text">
+                <strong>{{ r.name }}</strong>
+                <span class="caption">{{ r.tagline }}</span>
+              </span>
+              <span class="row ml-auto order">
+                <button
+                  type="button"
+                  class="btn-icon"
+                  [disabled]="firstRung"
+                  [attr.aria-label]="'Move rung ' + r.name + ' up'"
+                  (click)="moveRung(ri, -1)">
+                  <app-icon
+                    name="arrow-up"
+                    [size]="16" />
+                </button>
+                <button
+                  type="button"
+                  class="btn-icon"
+                  [disabled]="lastRung"
+                  [attr.aria-label]="'Move rung ' + r.name + ' down'"
+                  (click)="moveRung(ri, 1)">
+                  <app-icon
+                    name="arrow-down"
+                    [size]="16" />
+                </button>
+              </span>
+            </div>
+
+            @for (
+              m of r.modules;
+              track $index;
+              let mi = $index, firstMod = $first, lastMod = $last
+            ) {
+              <div class="stack module">
+                <div class="row wrap module-head">
+                  <strong class="module-title">{{ m.title }}</strong>
+                  <span class="row ml-auto order">
+                    <select
+                      #moduleTo
+                      class="select select--sm"
+                      [attr.aria-label]="'Move ' + m.title + ' to another rung'"
+                      (change)="moveModuleToRung(ri, mi, moduleTo)">
+                      <option
+                        value=""
+                        selected>
+                        Move to rung…
+                      </option>
+                      @for (other of p.rungs; track $index; let oi = $index) {
+                        @if (oi !== ri) {
+                          <option [value]="oi">Rung {{ oi + 1 }} · {{ other.name }}</option>
+                        }
+                      }
+                    </select>
+                    <button
+                      type="button"
+                      class="btn-icon"
+                      [disabled]="firstMod"
+                      [attr.aria-label]="'Move ' + m.title + ' up'"
+                      (click)="moveModule(ri, mi, -1)">
+                      <app-icon
+                        name="arrow-up"
+                        [size]="16" />
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-icon"
+                      [disabled]="lastMod"
+                      [attr.aria-label]="'Move ' + m.title + ' down'"
+                      (click)="moveModule(ri, mi, 1)">
+                      <app-icon
+                        name="arrow-down"
+                        [size]="16" />
+                    </button>
+                  </span>
+                </div>
+
+                <ul class="courses">
+                  @for (
+                    c of m.courses;
+                    track c.id;
+                    let ci = $index, firstCourse = $first, lastCourse = $last
+                  ) {
+                    @let at = { ri, mi, ci };
+                    <li class="course">
+                      @if (confirming() === 'course:' + c.id) {
+                        <div class="row wrap confirm">
+                          <span class="confirm-text"
+                            >Remove <strong>{{ c.title }}</strong>? Anyone who finished it keeps
+                            their XP and record.</span
+                          >
+                          <button
+                            type="button"
+                            class="btn-chip btn-danger"
+                            (click)="removeCourse(at)">
+                            Remove
+                          </button>
+                          <button
+                            type="button"
+                            class="btn-chip"
+                            (click)="cancelRemove()">
+                            Cancel
+                          </button>
+                        </div>
+                      } @else {
+                        <div class="row wrap course-row">
+                          <span class="course-title">{{ c.title }}</span>
+                          <label class="row points">
+                            <span class="caption">Points</span>
+                            <input
+                              #weight
+                              type="number"
+                              class="input input--sm"
+                              [min]="minWeight"
+                              [max]="maxWeight"
+                              step="1"
+                              [value]="c.weight"
+                              (change)="setWeight(at, weight, c.weight)" />
+                            <span class="caption tabular nowrap">{{ xpFor(c.weight) }} XP</span>
+                          </label>
+                          <span class="row order">
+                            <button
+                              type="button"
+                              class="btn-icon"
+                              [disabled]="firstCourse"
+                              [attr.aria-label]="'Move ' + c.title + ' up'"
+                              (click)="moveCourse(at, -1)">
+                              <app-icon
+                                name="arrow-up"
+                                [size]="16" />
+                            </button>
+                            <button
+                              type="button"
+                              class="btn-icon"
+                              [disabled]="lastCourse"
+                              [attr.aria-label]="'Move ' + c.title + ' down'"
+                              (click)="moveCourse(at, 1)">
+                              <app-icon
+                                name="arrow-down"
+                                [size]="16" />
+                            </button>
+                            <select
+                              #courseTo
+                              class="select select--sm"
+                              [attr.aria-label]="'Move ' + c.title + ' to another module'"
+                              (change)="moveCourseToModule(at, courseTo)">
+                              <option
+                                value=""
+                                selected>
+                                Move to…
+                              </option>
+                              @for (t of moduleTargets(); track t.label) {
+                                @if (t.ri !== ri || t.mi !== mi) {
+                                  <option [value]="t.ri + '-' + t.mi">{{ t.label }}</option>
+                                }
+                              }
+                            </select>
+                            <button
+                              type="button"
+                              class="btn-icon"
+                              [attr.aria-label]="'Swap ' + c.title + ' for another course'"
+                              title="Swap for another course"
+                              (click)="openSwap(at)">
+                              <app-icon
+                                name="swap"
+                                [size]="16" />
+                            </button>
+                            <button
+                              type="button"
+                              class="btn-icon"
+                              [attr.aria-label]="'Remove ' + c.title"
+                              title="Remove"
+                              (click)="askRemove('course:' + c.id)">
+                              <app-icon
+                                name="trash"
+                                [size]="16" />
+                            </button>
+                          </span>
+                        </div>
+                      }
+                      @if (form(); as f) {
+                        @if (f.mode === 'swap' && f.ri === ri && f.mi === mi && f.ci === ci) {
+                          <ng-container
+                            *ngTemplateOutlet="
+                              courseForm;
+                              context: { $implicit: f, heading: 'Swap ' + c.title + ' for' }
+                            " />
+                        }
+                      }
+                    </li>
+                  } @empty {
+                    <li class="caption empty">No courses in this module yet.</li>
+                  }
+                </ul>
+
+                @if (form()?.mode === 'add' && form()?.ri === ri && form()?.mi === mi) {
+                  <ng-container
+                    *ngTemplateOutlet="
+                      courseForm;
+                      context: { $implicit: form(), heading: 'Add a course to ' + m.title }
+                    " />
+                } @else {
+                  <button
+                    type="button"
+                    class="btn-chip add"
+                    (click)="openAdd(ri, mi)">
+                    <app-icon
+                      name="plus"
+                      [size]="14" />Add course
+                  </button>
+                }
+              </div>
+            }
+          </section>
+        }
+
+        <section
+          class="card stack stages"
+          aria-label="Career stages">
+          <div class="row wrap stages-head">
+            <span class="stack">
+              <span class="card-title">Career stages</span>
+              <span class="caption"
+                >Reached once every module up to the stage is done, plus manager sign-off. A stage
+                stays after the same rung number when rungs are reordered.</span
+              >
+            </span>
+            <button
+              type="button"
+              class="btn-chip ml-auto"
+              (click)="addMilestone()">
+              <app-icon
+                name="plus"
+                [size]="14" />Add stage
+            </button>
+          </div>
+
+          @for (ms of milestones(); track ms.id) {
+            @if (confirming() === 'stage:' + ms.id) {
+              <div class="row wrap confirm">
+                <span class="confirm-text"
+                  >Remove the <strong>{{ ms.title || 'untitled' }}</strong> stage?</span
+                >
+                <button
+                  type="button"
+                  class="btn-chip btn-danger"
+                  (click)="removeMilestone(ms.id)">
+                  Remove
+                </button>
+                <button
+                  type="button"
+                  class="btn-chip"
+                  (click)="cancelRemove()">
+                  Cancel
+                </button>
+              </div>
+            } @else {
+              <div class="row wrap stage">
+                <label class="field stage-title">
+                  <span class="caption">Title</span>
+                  <input
+                    #stageTitle
+                    class="input input--sm"
+                    [value]="ms.title"
+                    (change)="renameMilestone(ms.id, stageTitle.value)" />
+                </label>
+                <label class="field">
+                  <span class="caption">Comes after</span>
+                  <select
+                    #stageRung
+                    class="select select--sm"
+                    (change)="setMilestoneRung(ms.id, +stageRung.value)">
+                    @for (r of p.rungs; track $index; let ri = $index) {
+                      <option
+                        [value]="ri"
+                        [selected]="ri === ms.afterRung">
+                        Rung {{ ri + 1 }} · {{ r.name }}
+                      </option>
+                    }
+                  </select>
+                </label>
+                <label class="field stage-xp">
+                  <span class="caption">XP reward</span>
+                  <input
+                    #stageXp
+                    type="number"
+                    class="input input--sm"
+                    min="0"
+                    step="50"
+                    [value]="ms.xp"
+                    (change)="setMilestoneXp(ms.id, stageXp, ms.xp)" />
+                </label>
+                <button
+                  type="button"
+                  class="btn-icon stage-remove"
+                  [attr.aria-label]="'Remove ' + ms.title"
+                  title="Remove"
+                  (click)="askRemove('stage:' + ms.id)">
+                  <app-icon
+                    name="trash"
+                    [size]="16" />
+                </button>
+              </div>
+            }
+          } @empty {
+            <span class="caption">No career stages yet.</span>
+          }
+        </section>
+      </div>
+
+      <section
+        class="stack preview"
+        aria-label="Preview">
+        <span class="label-caps">Preview · what employees see</span>
+        <app-path-tree-view
+          [path]="p"
+          [context]="context()" />
+      </section>
+    </div>
+  </div>
+
+  <datalist id="course-catalogue">
+    @for (c of catalogue(); track c.title) {
+      <option [value]="c.title"></option>
+    }
+  </datalist>
+
+  <ng-template
+    #courseForm
+    let-f
+    let-heading="heading">
+    <form
+      class="stack course-form"
+      (submit)="$event.preventDefault(); submitForm()">
+      <span class="caption form-heading">{{ heading }}</span>
+      <div class="row wrap form-fields">
+        <label class="field form-title">
+          <span class="caption">Course</span>
+          <input
+            #title
+            class="input input--sm"
+            list="course-catalogue"
+            placeholder="Pick from the catalogue or type a new course"
+            [value]="f.title"
+            (input)="setFormTitle(title.value)" />
+        </label>
+        <label class="field form-weight">
+          <span class="caption">Points</span>
+          <input
+            #points
+            type="number"
+            class="input input--sm"
+            [min]="minWeight"
+            [max]="maxWeight"
+            step="1"
+            [value]="f.weight"
+            (input)="setFormWeight(points.valueAsNumber)" />
+        </label>
+      </div>
+      @if (f.error) {
+        <span class="form-error">{{ f.error }}</span>
+      }
+      <div class="row form-actions">
+        <button
+          type="submit"
+          class="btn-form">
+          {{ f.mode === 'add' ? 'Add course' : 'Swap course' }}
+        </button>
+        <button
+          type="button"
+          class="btn-chip"
+          (click)="cancelForm()">
+          Cancel
+        </button>
+      </div>
+    </form>
+  </ng-template>
+} @else {
+  <div class="empty-state">
+    That path doesn't exist.
+    <a
+      class="btn-chip"
+      routerLink="/admin/paths"
+      >See all ladders</a
+    >
+  </div>
+}

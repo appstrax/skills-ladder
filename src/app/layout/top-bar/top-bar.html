@@ -21,6 +21,14 @@
         }{{ item.label }}</a
       >
     }
+    @if (session.isAdmin()) {
+      <a
+        [routerLink]="adminNav.link"
+        routerLinkActive="is-active"
+        ariaCurrentWhenActive="page"
+        >{{ adminNav.label }}</a
+      >
+    }
   </nav>
 
   <div class="actions">
@@ -30,7 +38,7 @@
       [class.is-admin]="session.isAdmin()"
       [attr.aria-pressed]="session.isAdmin()"
       [title]="session.isAdmin() ? 'Switch to employee' : 'Switch to admin'"
-      (click)="session.toggleAdmin()">
+      (click)="toggleAdmin()">
       <app-icon
         name="shield"
         [size]="14" />{{ session.isAdmin() ? 'Admin' : 'Employee' }}

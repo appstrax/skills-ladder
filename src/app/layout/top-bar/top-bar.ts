@@ -37,6 +37,20 @@ export class TopBar {
     { label: 'Leaderboard', link: '/leaderboard' },
   ];
 
+  /** Admin-only nav: the ladder editor. */
+  readonly adminNav: NavItem = { label: 'Admin', link: '/admin' };
+
+  /**
+   * Switching back to employee leaves any admin page first, since employees can't open them.
+   * The role only changes once leaving succeeds (the editor may ask to keep unsaved changes).
+   */
+  async toggleAdmin(): Promise<void> {
+    if (this.session.isAdmin() && this.router.url.startsWith('/admin')) {
+      if (!(await this.router.navigateByUrl('/dashboard'))) return;
+    }
+    this.session.toggleAdmin();
+  }
+
   logOut(): void {
     this.session.logOut();
     this.router.navigateByUrl('/onboarding/welcome');
