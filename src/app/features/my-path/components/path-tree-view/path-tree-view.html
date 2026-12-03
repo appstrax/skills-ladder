@@ -166,13 +166,16 @@
     <span class="stack course-text">
       <span class="course-title">{{ c.title }}</span>
       <span class="caption">{{ c.meta }}</span>
-      @if (c.next || c.ahead) {
+      @if (c.next || c.ahead || c.archived) {
         <span class="course-tags">
           @if (c.next) {
             <span class="tag">Up next</span>
           }
           @if (c.ahead) {
             <span class="tag tag--ahead">{{ aheadLabel }}</span>
+          }
+          @if (c.archived) {
+            <span class="tag tag--ahead">Archived</span>
           }
         </span>
       }

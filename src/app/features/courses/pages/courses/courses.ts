@@ -54,11 +54,7 @@ export class Courses {
   readonly all = computed(() => {
     const records = this.session.courseRecords();
     const pathId = this.pathId();
-    if (pathId) {
-      return this.paths
-        .coursesFor(pathId, records)
-        .filter((c) => !this.catalogue.byId(c.id)?.archived);
-    }
+    if (pathId) return this.paths.coursesFor(pathId, records);
     return this.catalogue
       .active()
       .flatMap((c) => this.paths.course(c.id, records, this.session.pathId()) ?? []);

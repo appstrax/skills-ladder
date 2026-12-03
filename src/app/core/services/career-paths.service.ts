@@ -2,7 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 
 import { SEED_LADDERS } from '../data/career-paths.data';
 import { CareerPath, Course, StoredLadder } from '../models';
-import { CourseRecords, coursesForPath, toCourse } from '../utils/path-progress.util';
+import { CourseRecords, coursesForPath, forLearner, toCourse } from '../utils/path-progress.util';
 import { CourseCatalogueService } from './course-catalogue.service';
 
 const STORAGE_KEY = 'skills-ladder.ladders';
@@ -133,9 +133,13 @@ export class CareerPathsService {
     return this.paths().find((p) => p.id === id) ?? null;
   }
 
+  /** A path's courses as the learner sees them (archived ones only if they finished them). */
   coursesFor(pathId: string, records: CourseRecords): Course[] {
     const path = this.byId(pathId);
-    return path ? coursesForPath(path, records, (id) => this.catalogue.categoryName(id)) : [];
+    if (!path) return [];
+    return coursesForPath(forLearner(path, records), records, (id) =>
+      this.catalogue.categoryName(id)
+    );
   }
 
   /** Every place each course sits, in path order. */

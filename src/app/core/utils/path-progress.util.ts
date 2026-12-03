@@ -47,6 +47,20 @@ function combine(states: ProgressState[]): ProgressState {
   return states.some((s) => s !== 'open') ? 'progress' : 'open';
 }
 
+/**
+ * The path as a learner sees it. An archived course drops out, so it no longer counts towards
+ * rungs or milestones, unless the learner already finished it: that stays theirs.
+ */
+export function forLearner(path: CareerPath, records: CourseRecords): CareerPath {
+  return {
+    ...path,
+    rungs: path.rungs.map((r) => ({
+      ...r,
+      courses: r.courses.filter((c) => !c.archived || courseState(records, c) === 'done'),
+    })),
+  };
+}
+
 /** Every course on a path, in ladder order. */
 export function pathCourses(path: CareerPath): PathCourse[] {
   return path.rungs.flatMap((r) => r.courses);

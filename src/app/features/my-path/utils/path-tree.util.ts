@@ -44,6 +44,7 @@ export function buildTree(path: CareerPath, ctx: TreeContext): TreeRung[] {
         side: ci % 2 === 0 ? 'left' : 'right',
         ahead: isAhead(here.rung, ri, state),
         next: c.id === here.nextId,
+        archived: c.archived,
       };
     }),
     stages: milestones

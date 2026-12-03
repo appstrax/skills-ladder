@@ -14,7 +14,7 @@ import { Router, RouterLink } from '@angular/router';
 import { CareerPath } from '../../../../core/models';
 import { CareerPathsService } from '../../../../core/services/career-paths.service';
 import { SessionStore } from '../../../../core/state/session.store';
-import { pathPercent } from '../../../../core/utils/path-progress.util';
+import { forLearner, pathPercent } from '../../../../core/utils/path-progress.util';
 import { Icon } from '../../../../shared/components/icon/icon';
 import { ProgressBar } from '../../../../shared/components/progress-bar/progress-bar';
 import { ToastService } from '../../../../shared/components/toast/toast.service';
@@ -60,7 +60,13 @@ export class PathTree {
   /** ?module=<rung>-<group>: older links, before each branch was one course. */
   readonly module = input<string>();
 
+  /** The saved ladder, as admins edit it. */
   readonly path = computed(() => this.paths.byId(this.pathId()));
+  /** The ladder as the learner sees it: archived courses only if they finished them. */
+  readonly learnerPath = computed(() => {
+    const p = this.path();
+    return p ? forLearner(p, this.session.courseRecords()) : null;
+  });
   readonly isMine = computed(() => this.pathId() === this.session.pathId());
   readonly context = computed<TreeContext>(() => ({
     records: this.session.courseRecords(),
@@ -68,12 +74,12 @@ export class PathTree {
     mine: this.isMine(),
   }));
   readonly pct = computed(() =>
-    this.path() ? pathPercent(this.path()!, this.session.courseRecords()) : 0
+    this.learnerPath() ? pathPercent(this.learnerPath()!, this.session.courseRecords()) : 0
   );
   readonly stageTitle = computed(() => this.session.currentStage()?.title ?? null);
 
   readonly detail = computed(() => {
-    const p = this.path();
+    const p = this.learnerPath();
     if (!p || this.editing() || this.session.treeLocked()) return null;
     // Older ?module= links open the first course of that group.
     const courseId =
@@ -98,7 +104,7 @@ export class PathTree {
   readonly editing = linkedSignal({ source: this.pathId, computation: () => false });
   /** Unsaved edits; starts again from the saved ladder whenever that changes. */
   readonly draft = linkedSignal<CareerPath | null>(() => this.path());
-  readonly shown = computed(() => (this.editing() ? this.draft() : this.path()));
+  readonly shown = computed(() => (this.editing() ? this.draft() : this.learnerPath()));
   readonly dirty = computed(
     () => this.editing() && JSON.stringify(this.draft()) !== JSON.stringify(this.path())
   );
