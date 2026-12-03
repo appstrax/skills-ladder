@@ -1,6 +1,5 @@
 import { Routes } from '@angular/router';
 
-import { AdminGuard } from './core/guards/admin.guard';
 import { CareerPathGuard } from './core/guards/career-path.guard';
 import { OnboardingGuard } from './core/guards/onboarding.guard';
 import { AppShell } from './layout/app-shell';
@@ -59,11 +58,6 @@ export const routes: Routes = [
         path: 'challenge',
         loadChildren: () =>
           import('./features/challenge/challenge.routes').then((m) => m.challengeRoutes),
-      },
-      {
-        path: 'admin',
-        canActivate: [AdminGuard],
-        loadChildren: () => import('./features/admin/admin.routes').then((m) => m.adminRoutes),
       },
       {
         path: 'profile',

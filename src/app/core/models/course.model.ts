@@ -6,8 +6,6 @@ export interface Course {
   pathName: string;
   rungIndex: number;
   rungName: string;
-  moduleIndex: number;
-  module: string;
   title: string;
   weight: number;
   xp: number;

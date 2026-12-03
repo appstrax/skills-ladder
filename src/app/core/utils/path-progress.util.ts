@@ -4,14 +4,13 @@ import {
   CourseRecord,
   Milestone,
   PathCourse,
-  PathModule,
   ProgressState,
   Rung,
 } from '../models';
 import { xpFor } from './tier.util';
 
 // Progress comes from the learner's course records, so courses can be finished in any order.
-// Nothing is locked: rungs only guide the order, and milestones still need every module up to
+// Nothing is locked: rungs only guide the order, and milestones still need every course up to
 // them plus manager sign-off.
 
 /** Course id → the learner's record of it. */
@@ -50,13 +49,9 @@ function combine(states: ProgressState[]): ProgressState {
   return states.some((s) => s !== 'open') ? 'progress' : 'open';
 }
 
-export function rungCourses(rung: Rung): PathCourse[] {
-  return rung.modules.flatMap((m) => m.courses);
-}
-
 /** Every course on a path, in ladder order. */
 export function pathCourses(path: CareerPath): PathCourse[] {
-  return path.rungs.flatMap(rungCourses);
+  return path.rungs.flatMap((r) => r.courses);
 }
 
 /** Share of the courses that are finished, 0–100. */
@@ -65,21 +60,17 @@ export function percentDone(records: CourseRecords, courses: PathCourse[]): numb
   return courses.length ? Math.round((done / courses.length) * 100) : 0;
 }
 
-export function moduleState(records: CourseRecords, mod: PathModule): ProgressState {
-  return combine(mod.courses.map((c) => courseState(records, c)));
-}
-
 export function rungState(records: CourseRecords, rung: Rung): ProgressState {
-  return combine(rungCourses(rung).map((c) => courseState(records, c)));
+  return combine(rung.courses.map((c) => courseState(records, c)));
 }
 
 export function rungPercent(records: CourseRecords, rung: Rung): number {
-  return percentDone(records, rungCourses(rung));
+  return percentDone(records, rung.courses);
 }
 
 /** The rung the learner is working on: the first one with unfinished courses; -1 once all done. */
 export function currentRungIndex(path: CareerPath, records: CourseRecords): number {
-  return path.rungs.findIndex((r) => rungCourses(r).length > 0 && rungState(records, r) !== 'done');
+  return path.rungs.findIndex((r) => r.courses.length > 0 && rungState(records, r) !== 'done');
 }
 
 /** Recommended next course: the first one in progress, else the first not started. */
@@ -96,20 +87,16 @@ export function pathPercent(path: CareerPath, records: CourseRecords): number {
   return percentDone(records, pathCourses(path));
 }
 
-export function moduleXp(mod: PathModule): number {
-  return mod.courses.reduce((sum, c) => sum + xpFor(c.weight), 0);
-}
-
 /** Milestones in ladder order. */
 export function sortedMilestones(path: CareerPath): Milestone[] {
   return [...path.milestones].sort((a, b) => a.afterRung - b.afterRung);
 }
 
-/** Every module up to and including the milestone's rung is finished. */
+/** Every course up to and including the milestone's rung is finished. */
 export function milestoneReady(path: CareerPath, records: CourseRecords, m: Milestone): boolean {
   return path.rungs
     .slice(0, m.afterRung + 1)
-    .flatMap(rungCourses)
+    .flatMap((r) => r.courses)
     .every((c) => courseState(records, c) === 'done');
 }
 
@@ -130,15 +117,13 @@ export function milestoneState(
  */
 export function seedRecords(path: CareerPath): Record<string, CourseRecord> {
   const records: Record<string, CourseRecord> = {};
-  const inProgressPct = [100, 45, 10];
+  const rung3Pct = [100, 100, 100, 100, 45, 10];
   path.rungs.slice(0, 3).forEach((r, ri) =>
-    r.modules.forEach((m, mi) =>
-      m.courses.forEach((c, ci) => {
-        const progress = ri < 2 || mi === 0 ? 100 : (inProgressPct[ci] ?? 0);
-        if (!progress) return;
-        records[c.id] = { title: c.title, xp: xpFor(c.weight), progress, finishedOn: null };
-      })
-    )
+    r.courses.forEach((c, ci) => {
+      const progress = ri < 2 ? 100 : (rung3Pct[ci] ?? 0);
+      if (!progress) return;
+      records[c.id] = { title: c.title, xp: xpFor(c.weight), progress, finishedOn: null };
+    })
   );
   return records;
 }
@@ -146,23 +131,19 @@ export function seedRecords(path: CareerPath): Record<string, CourseRecord> {
 /** Flattens a path into catalogue courses with the learner's status and progress. */
 export function coursesForPath(path: CareerPath, records: CourseRecords): Course[] {
   return path.rungs.flatMap((r, ri) =>
-    r.modules.flatMap((m, mi) =>
-      m.courses.map((c) => ({
-        id: c.id,
-        pathId: path.id,
-        pathName: path.name,
-        rungIndex: ri,
-        rungName: r.name,
-        moduleIndex: mi,
-        module: m.title,
-        title: c.title,
-        weight: c.weight,
-        xp: xpFor(c.weight),
-        hours: COURSE_HOURS[c.weight - 1],
-        lessons: COURSE_LESSONS[c.weight - 1],
-        status: courseState(records, c),
-        progress: courseProgress(records, c),
-      }))
-    )
+    r.courses.map((c) => ({
+      id: c.id,
+      pathId: path.id,
+      pathName: path.name,
+      rungIndex: ri,
+      rungName: r.name,
+      title: c.title,
+      weight: c.weight,
+      xp: xpFor(c.weight),
+      hours: COURSE_HOURS[c.weight - 1],
+      lessons: COURSE_LESSONS[c.weight - 1],
+      status: courseState(records, c),
+      progress: courseProgress(records, c),
+    }))
   );
 }

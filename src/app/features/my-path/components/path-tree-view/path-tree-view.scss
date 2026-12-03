@@ -63,7 +63,7 @@
   font-size: 16px;
 }
 
-.module-row {
+.course-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr);
 }
@@ -94,7 +94,7 @@
   }
 }
 
-.module-card {
+.course-card {
   width: 100%;
   max-width: 360px;
   padding: 14px;
@@ -118,7 +118,7 @@
   }
 }
 
-.module-tags {
+.course-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -138,18 +138,18 @@
   color: var(--muted-foreground);
 }
 
-.module-text {
+.course-text {
   flex: 1;
   min-width: 0;
   gap: 3px;
 }
 
-.module-title {
+.course-title {
   font-size: var(--text-base);
   font-weight: var(--fw-bold);
 }
 
-.module-xp {
+.course-xp {
   font-size: var(--text-sm);
   font-weight: var(--fw-heavy);
 
@@ -206,8 +206,66 @@
   white-space: nowrap;
 }
 
+.rung-order {
+  display: flex;
+  gap: 4px;
+  margin-left: 8px;
+}
+
+// Edit mode: courses can be dragged, selected and added.
+
+.rung-courses {
+  display: flex;
+  flex-direction: column;
+
+  .is-editing & {
+    min-height: 56px;
+  }
+}
+
+.is-editing .course-card {
+  cursor: grab;
+}
+
+.course-card.is-selected {
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+.grip {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 18px;
+  line-height: 1;
+  letter-spacing: -2px;
+}
+
+.add-row .side {
+  justify-content: flex-end;
+}
+
+.add-course {
+  border-style: dashed;
+}
+
+.stage-card.is-selected {
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+.cdk-drag-preview {
+  box-shadow: var(--shadow-lg);
+}
+
+.cdk-drag-placeholder {
+  opacity: 0.3;
+}
+
+.cdk-drag-animating,
+.cdk-drop-list-dragging .course-row:not(.cdk-drag-placeholder) {
+  transition: transform 200ms var(--ease-out);
+}
+
 @media (max-width: 720px) {
-  .module-row {
+  .course-row {
     grid-template-columns: 24px minmax(0, 1fr);
   }
 
@@ -231,7 +289,17 @@
     display: none;
   }
 
-  .module-card {
+  .course-card {
     max-width: none;
+  }
+}
+
+.btn-icon--sm {
+  width: 30px;
+  height: 30px;
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
   }
 }

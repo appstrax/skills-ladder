@@ -50,7 +50,7 @@ export class Courses {
     return this.all()
       .filter((c) => !this.tierValue() || tierFor(c.weight).level === this.tierValue())
       .filter(
-        (c) => !q || c.title.toLowerCase().includes(q) || c.module.toLowerCase().includes(q)
+        (c) => !q || c.title.toLowerCase().includes(q) || c.rungName.toLowerCase().includes(q)
       );
   });
 

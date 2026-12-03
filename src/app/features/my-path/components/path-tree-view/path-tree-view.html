@@ -1,116 +1,182 @@
 <section
   class="tree-panel"
+  [class.is-editing]="editable()"
   [attr.aria-label]="path().name + ' tree'">
-  <div class="tree">
-    @for (r of rows(); track r.key; let first = $first) {
-      @switch (r.type) {
-        @case ('rung') {
-          <div class="rung-row">
-            <span
-              class="trunk"
-              [style.height.px]="first ? 0 : 20"
-              [class.is-lit]="r.state === 'done' || r.state === 'progress'"></span>
-            <div
-              class="rung-box"
-              [class]="'is-' + r.state">
-              <app-node-dot
-                [state]="r.state"
-                [size]="44"
-                >{{ r.index + 1 }}</app-node-dot
-              >
-              <div class="stack">
-                <strong class="rung-name">{{ r.name }}</strong>
-                <span class="caption">
-                  Rung {{ r.index + 1 }} · {{ labels[r.state] }}
-                  @if (r.here) {
-                    · You are here
-                  }
-                </span>
-              </div>
-            </div>
-            <span
-              class="trunk trunk--out"
-              [class.is-lit]="r.state === 'done'"></span>
+  <div
+    class="tree"
+    cdkDropListGroup>
+    @for (r of tree(); track r.index; let first = $first, last = $last) {
+      <div class="rung-row">
+        <span
+          class="trunk"
+          [style.height.px]="first ? 0 : 20"
+          [class.is-lit]="r.state === 'done' || r.state === 'progress'"></span>
+        <div
+          class="rung-box"
+          [class]="'is-' + r.state">
+          <app-node-dot
+            [state]="r.state"
+            [size]="44"
+            >{{ r.index + 1 }}</app-node-dot
+          >
+          <div class="stack">
+            <strong class="rung-name">{{ r.name }}</strong>
+            <span class="caption">
+              Rung {{ r.index + 1 }} · {{ labels[r.state] }}
+              @if (r.here) {
+                · You are here
+              }
+            </span>
           </div>
-        }
-        @case ('module') {
-          <div class="module-row">
+          @if (editable()) {
+            <span class="rung-order">
+              <button
+                type="button"
+                class="btn-icon btn-icon--sm"
+                [disabled]="first"
+                [attr.aria-label]="'Move rung ' + r.name + ' up'"
+                (click)="moveRung.emit({ rungIndex: r.index, by: -1 })">
+                <app-icon
+                  name="arrow-up"
+                  [size]="14" />
+              </button>
+              <button
+                type="button"
+                class="btn-icon btn-icon--sm"
+                [disabled]="last"
+                [attr.aria-label]="'Move rung ' + r.name + ' down'"
+                (click)="moveRung.emit({ rungIndex: r.index, by: 1 })">
+                <app-icon
+                  name="arrow-down"
+                  [size]="14" />
+              </button>
+            </span>
+          }
+        </div>
+        <span
+          class="trunk trunk--out"
+          [class.is-lit]="r.state === 'done'"></span>
+      </div>
+
+      <div
+        class="rung-courses"
+        cdkDropList
+        [cdkDropListData]="r.index"
+        [cdkDropListDisabled]="!editable()"
+        (cdkDropListDropped)="dropped($event)">
+        @for (c of r.courses; track c.id) {
+          <div
+            class="course-row"
+            cdkDrag
+            [cdkDragData]="c.id"
+            [cdkDragDisabled]="!editable()">
             <div class="side side--left">
-              @if (r.side === 'left') {
-                <ng-container *ngTemplateOutlet="moduleCard; context: { $implicit: r }" />
+              @if (c.side === 'left') {
+                <ng-container *ngTemplateOutlet="courseCard; context: { $implicit: c }" />
                 <span
                   class="branch"
-                  [class.is-lit]="r.state === 'done'"></span>
+                  [class.is-lit]="c.state === 'done'"></span>
               }
             </div>
             <div class="center">
               <span
                 class="trunk trunk--full"
-                [class.is-lit]="r.rungState === 'done'"></span>
+                [class.is-lit]="r.state === 'done'"></span>
             </div>
             <div class="side">
-              @if (r.side === 'right') {
+              @if (c.side === 'right') {
                 <span
                   class="branch"
-                  [class.is-lit]="r.state === 'done'"></span>
-                <ng-container *ngTemplateOutlet="moduleCard; context: { $implicit: r }" />
+                  [class.is-lit]="c.state === 'done'"></span>
+                <ng-container *ngTemplateOutlet="courseCard; context: { $implicit: c }" />
               }
             </div>
           </div>
         }
-        @case ('stage') {
-          <div class="stage-row">
-            <span
-              class="trunk trunk--out"
-              [class.is-lit]="r.state === 'done'"></span>
+      </div>
+
+      @if (editable()) {
+        <div class="course-row add-row">
+          <div class="side side--left">
             <button
               type="button"
-              class="stage-card lift"
-              [class]="'is-' + r.state"
-              (click)="stageSelected.emit(r.milestoneId)">
-              <app-node-dot
-                [state]="r.state"
-                [size]="26"
-                [diamond]="true" />
-              <span class="stack">
-                <span class="stage-kicker">Career stage · {{ labels[r.state] }}</span>
-                <span class="stage-title">{{ r.title }}</span>
-              </span>
-              <span class="stage-xp">+{{ r.xp }}</span>
+              class="course-card add-course"
+              (click)="addCourse.emit(r.index)">
+              <app-icon
+                name="plus"
+                [size]="16" />
+              <span class="course-title">Add course to {{ r.name }}</span>
             </button>
+            <span class="branch"></span>
           </div>
-        }
+          <div class="center">
+            <span class="trunk trunk--full"></span>
+          </div>
+          <div class="side"></div>
+        </div>
+      }
+
+      @for (s of r.stages; track s.id) {
+        <div class="stage-row">
+          <span
+            class="trunk trunk--out"
+            [class.is-lit]="s.state === 'done'"></span>
+          <button
+            type="button"
+            class="stage-card lift"
+            [class]="'is-' + s.state"
+            [class.is-selected]="s.id === selectedId()"
+            (click)="stageSelected.emit(s.id)">
+            <app-node-dot
+              [state]="s.state"
+              [size]="26"
+              [diamond]="true" />
+            <span class="stack">
+              <span class="stage-kicker">Career stage · {{ labels[s.state] }}</span>
+              <span class="stage-title">{{ s.title }}</span>
+            </span>
+            <span class="stage-xp">+{{ s.xp }}</span>
+          </button>
+        </div>
       }
     }
   </div>
 </section>
 
 <ng-template
-  #moduleCard
-  let-r>
+  #courseCard
+  let-c>
   <button
     type="button"
-    class="module-card lift"
-    [class]="'tier-' + r.tierLevel + ' is-' + r.state"
-    [class.is-next]="r.next"
-    (click)="moduleSelected.emit({ rungIndex: r.rungIndex, moduleIndex: r.moduleIndex })">
+    class="course-card lift"
+    [class]="'tier-' + c.tierLevel + ' is-' + c.state"
+    [class.is-next]="c.next"
+    [class.is-selected]="c.id === selectedId()"
+    (click)="courseSelected.emit(c.id)">
+    @if (editable()) {
+      <span
+        class="grip"
+        aria-hidden="true"
+        >⠿</span
+      >
+    }
     <app-node-dot
-      [state]="r.state"
+      [state]="c.state"
       [size]="14" />
-    <span class="stack module-text">
-      <span class="module-title">{{ r.title }}</span>
-      <span class="caption">{{ r.meta }}</span>
-      @if (r.next || r.ahead) {
-        <span class="module-tags">
-          @if (r.next) {
+    <span class="stack course-text">
+      <span class="course-title">{{ c.title }}</span>
+      <span class="caption">{{ c.meta }}</span>
+      @if (c.next || c.ahead) {
+        <span class="course-tags">
+          @if (c.next) {
             <span class="tag">Up next</span>
           }
-          @if (r.ahead) {
+          @if (c.ahead) {
             <span class="tag tag--ahead">{{ aheadLabel }}</span>
           }
         </span>
       }
     </span>
-    <span class="module-xp tabular">+{{ r.xp }}</span>
+    <span class="course-xp tabular">+{{ c.xp }}</span>
   </button>
 </ng-template>

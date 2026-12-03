@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 
+import { CareerPathsService } from '../../core/services/career-paths.service';
 import { SessionStore } from '../../core/state/session.store';
 import { ThemeMode, ThemeService } from '../../core/theme/theme.service';
 import { Avatar } from '../../shared/components/avatar/avatar';
@@ -26,6 +27,7 @@ export class TopBar {
   protected readonly session = inject(SessionStore);
   protected readonly theme = inject(ThemeService);
   private readonly router = inject(Router);
+  private readonly paths = inject(CareerPathsService);
 
   /** Icon for the theme the toggle switches to. */
   readonly themeIcons: Record<ThemeMode, IconName> = { light: 'sun', dark: 'moon', retro: 'gamepad' };
@@ -37,17 +39,10 @@ export class TopBar {
     { label: 'Leaderboard', link: '/leaderboard' },
   ];
 
-  /** Admin-only nav: the ladder editor. */
-  readonly adminNav: NavItem = { label: 'Admin', link: '/admin' };
-
-  /**
-   * Switching back to employee leaves any admin page first, since employees can't open them.
-   * The role only changes once leaving succeeds (the editor may ask to keep unsaved changes).
-   */
-  async toggleAdmin(): Promise<void> {
-    if (this.session.isAdmin() && this.router.url.startsWith('/admin')) {
-      if (!(await this.router.navigateByUrl('/dashboard'))) return;
-    }
+  /** Switching to employee asks first if a ladder has unsaved edits, since they'd be lost. */
+  toggleAdmin(): void {
+    const leaving = this.session.isAdmin() && this.paths.unsavedEdits();
+    if (leaving && !confirm('Discard your unsaved ladder changes?')) return;
     this.session.toggleAdmin();
   }
 

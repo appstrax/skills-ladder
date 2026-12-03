@@ -14,7 +14,7 @@
         <span class="muted stage-line">
           @if (isMine()) {
             You are {{ stageTitle() ? 'a ' + stageTitle() : 'an FDE' }}
-          } @else if (session.treeLocked()) {
+          } @else if (session.treeLocked() || editing()) {
             Starts after FDE Foundation
           } @else {
             Starts after FDE Foundation ·
@@ -27,12 +27,13 @@
           }
         </span>
       </div>
-      @if (session.isAdmin()) {
-        <a
+      @if (session.isAdmin() && !editing()) {
+        <button
+          type="button"
           class="btn-page-secondary"
-          [routerLink]="['/admin/paths', p.id]"
-          >Edit ladder</a
-        >
+          (click)="startEditing()">
+          Edit ladder
+        </button>
       }
       <div class="stack progress">
         <div class="row progress-label">
@@ -44,33 +45,102 @@
       </div>
     </section>
 
-    <app-tree-lock>
-      <app-path-tree-view
-        [path]="p"
-        [context]="context()"
-        (moduleSelected)="openModule($event.rungIndex, $event.moduleIndex)"
-        (stageSelected)="openStage($event)" />
-    </app-tree-lock>
-
-    <section class="stack others">
-      <span class="label-caps">Explore other paths</span>
-      <div class="row wrap">
-        @for (o of otherPaths(); track o.id) {
-          <a
+    @if (editing()) {
+      <section
+        class="card stack edit-bar"
+        aria-label="Editing the ladder">
+        <div class="row wrap edit-bar-row">
+          <span class="stack edit-bar-text">
+            <strong>Editing the ladder</strong>
+            <span class="caption"
+              >Drag courses to move them. Click a course or career stage to change it.</span
+            >
+          </span>
+          @if (dirty()) {
+            <span class="pill pill--brand">Unsaved changes</span>
+          }
+          <button
+            type="button"
             class="btn-chip"
-            [routerLink]="['/my-path', o.id]"
-            >{{ o.name }}</a
-          >
+            (click)="addStage()">
+            <app-icon
+              name="plus"
+              [size]="14" />Add career stage
+          </button>
+          <button
+            type="button"
+            class="btn-page-secondary"
+            (click)="cancel()">
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="btn-page"
+            [disabled]="!dirty() || errors().length > 0"
+            (click)="save()">
+            Save ladder
+          </button>
+        </div>
+        @if (errors().length) {
+          <ul
+            class="edit-errors"
+            role="alert">
+            @for (e of errors(); track $index) {
+              <li>{{ e }}</li>
+            }
+          </ul>
         }
-      </div>
-    </section>
+      </section>
+      <ng-container *ngTemplateOutlet="tree" />
+    } @else {
+      <app-tree-lock>
+        <ng-container *ngTemplateOutlet="tree" />
+      </app-tree-lock>
+
+      <section class="stack others">
+        <span class="label-caps">Explore other paths</span>
+        <div class="row wrap">
+          @for (o of otherPaths(); track o.id) {
+            <a
+              class="btn-chip"
+              [routerLink]="['/my-path', o.id]"
+              >{{ o.name }}</a
+            >
+          }
+        </div>
+      </section>
+    }
   </div>
+
+  <ng-template #tree>
+    @if (shown(); as s) {
+      <app-path-tree-view
+        [path]="s"
+        [context]="context()"
+        [editable]="editing()"
+        [selectedId]="selectedId()"
+        (courseSelected)="openCourse($event)"
+        (stageSelected)="openStage($event)"
+        (courseDropped)="dropCourse($event)"
+        (addCourse)="panel.set({ kind: 'add', rungIndex: $event })"
+        (moveRung)="moveRung($event.rungIndex, $event.by)" />
+    }
+  </ng-template>
 
   @if (detail(); as d) {
     <app-node-drawer
       [detail]="d"
       (closed)="close()"
       (action)="onAction($event)" />
+  }
+
+  @if (editing() && draft() && panel(); as target) {
+    <app-ladder-panel
+      [path]="draft()!"
+      [target]="target"
+      [catalogue]="catalogue()"
+      (changed)="update($event)"
+      (closed)="panel.set(null)" />
   }
 } @else {
   <div class="empty-state">

@@ -33,6 +33,30 @@
   font-size: var(--text-sm);
 }
 
+.edit-bar {
+  position: sticky;
+  top: calc(var(--navbar-height) + var(--sp-2));
+  z-index: 10;
+  gap: var(--sp-2);
+  border: 2px solid var(--brand);
+}
+
+.edit-bar-row {
+  gap: var(--sp-3);
+}
+
+.edit-bar-text {
+  flex: 1 1 260px;
+  gap: 2px;
+}
+
+.edit-errors {
+  margin: 0;
+  padding-left: 20px;
+  font-size: var(--text-sm);
+  color: var(--destructive);
+}
+
 .others {
   gap: 10px;
 

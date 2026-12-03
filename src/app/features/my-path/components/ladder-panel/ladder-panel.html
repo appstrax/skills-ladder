@@ -1,0 +1,237 @@
+<button
+  type="button"
+  class="scrim"
+  aria-label="Close panel"
+  (click)="closed.emit()"></button>
+
+<aside
+  class="drawer"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Edit ladder">
+  <div class="head">
+    <div class="stack head-text">
+      <span class="caption kicker">Editing the ladder</span>
+      <h2 class="title">
+        @if (course(); as c) {
+          {{ c.title }}
+        } @else if (milestone(); as m) {
+          {{ m.title || 'Career stage' }}
+        } @else if (addRung(); as r) {
+          Add a course to {{ r.name }}
+        }
+      </h2>
+    </div>
+    <button
+      type="button"
+      class="btn-icon"
+      aria-label="Close panel"
+      (click)="closed.emit()">
+      <app-icon
+        name="close"
+        [size]="16"
+        [strokeWidth]="2.4" />
+    </button>
+  </div>
+
+  @if (course(); as c) {
+    <div class="stack section">
+      <label class="field">
+        <span class="field-label">Points</span>
+        <span class="row points">
+          <input
+            #points
+            type="number"
+            class="input"
+            [min]="minWeight"
+            [max]="maxWeight"
+            step="1"
+            [value]="c.weight"
+            (change)="setWeight(points)" />
+          <span class="muted nowrap">{{ xpFor(c.weight) }} XP · {{ tierFor(c.weight).name }}</span>
+        </span>
+      </label>
+    </div>
+
+    <div class="stack section">
+      <span class="label-caps">Replace</span>
+      @if (swapping()) {
+        <ng-container *ngTemplateOutlet="courseForm; context: { action: 'Swap course' }" />
+      } @else {
+        <button
+          type="button"
+          class="btn-page-secondary"
+          (click)="swapping.set(true)">
+          <app-icon
+            name="swap"
+            [size]="16" />Swap for another course
+        </button>
+      }
+    </div>
+
+    <div class="stack section">
+      @if (confirmingRemove()) {
+        <p class="confirm-text">
+          Remove <strong>{{ c.title }}</strong> from the ladder? Anyone who finished it keeps their
+          XP and record.
+        </p>
+        <div class="row actions">
+          <button
+            type="button"
+            class="btn-page btn-danger"
+            (click)="removeCourse()">
+            Remove course
+          </button>
+          <button
+            type="button"
+            class="btn-page-secondary"
+            (click)="confirmingRemove.set(false)">
+            Cancel
+          </button>
+        </div>
+      } @else {
+        <button
+          type="button"
+          class="btn-page-secondary"
+          (click)="confirmingRemove.set(true)">
+          <app-icon
+            name="trash"
+            [size]="16" />Remove from ladder
+        </button>
+      }
+    </div>
+
+    <p class="muted hint">
+      Drag the course on the tree to move it, within this rung or to another.
+    </p>
+  } @else if (addRung()) {
+    <div class="stack section">
+      <ng-container *ngTemplateOutlet="courseForm; context: { action: 'Add course' }" />
+    </div>
+  } @else if (milestone(); as m) {
+    <div class="stack section">
+      <label class="field">
+        <span class="field-label">Title</span>
+        <input
+          #stageTitle
+          class="input"
+          [value]="m.title"
+          (change)="renameStage(stageTitle.value)" />
+      </label>
+      <label class="field">
+        <span class="field-label">Comes after</span>
+        <select
+          #stageRung
+          class="select"
+          (change)="setStageRung(+stageRung.value)">
+          @for (r of path().rungs; track $index; let ri = $index) {
+            <option
+              [value]="ri"
+              [selected]="ri === m.afterRung">
+              Rung {{ ri + 1 }} · {{ r.name }}
+            </option>
+          }
+        </select>
+      </label>
+      <label class="field">
+        <span class="field-label">XP reward</span>
+        <input
+          #stageXp
+          type="number"
+          class="input"
+          min="0"
+          step="50"
+          [value]="m.xp"
+          (change)="setStageXp(stageXp)" />
+      </label>
+      <p class="muted hint">
+        Reached once every course up to this rung is done, plus manager sign-off. A stage stays
+        after the same rung number when rungs are reordered.
+      </p>
+    </div>
+
+    <div class="stack section">
+      @if (confirmingRemove()) {
+        <p class="confirm-text">
+          Remove the <strong>{{ m.title }}</strong> stage?
+        </p>
+        <div class="row actions">
+          <button
+            type="button"
+            class="btn-page btn-danger"
+            (click)="removeStage()">
+            Remove stage
+          </button>
+          <button
+            type="button"
+            class="btn-page-secondary"
+            (click)="confirmingRemove.set(false)">
+            Cancel
+          </button>
+        </div>
+      } @else {
+        <button
+          type="button"
+          class="btn-page-secondary"
+          (click)="confirmingRemove.set(true)">
+          <app-icon
+            name="trash"
+            [size]="16" />Remove stage
+        </button>
+      }
+    </div>
+  }
+
+  @if (error()) {
+    <p
+      class="error"
+      role="alert">
+      {{ error() }}
+    </p>
+  }
+</aside>
+
+<datalist id="course-catalogue">
+  @for (c of catalogue(); track c.title) {
+    <option [value]="c.title"></option>
+  }
+</datalist>
+
+<ng-template
+  #courseForm
+  let-action="action">
+  <form
+    class="stack course-form"
+    (submit)="$event.preventDefault(); submit()">
+    <label class="field">
+      <span class="field-label">Course</span>
+      <input
+        #titleField
+        class="input"
+        list="course-catalogue"
+        placeholder="Pick from the catalogue or type a new course"
+        [value]="title()"
+        (input)="setTitle(titleField.value)" />
+    </label>
+    <label class="field">
+      <span class="field-label">Points</span>
+      <span class="row points">
+        <input
+          #weightField
+          type="number"
+          class="input"
+          [min]="minWeight"
+          [max]="maxWeight"
+          step="1"
+          [value]="weight()"
+          (input)="weight.set(weightField.valueAsNumber)" />
+        <span class="muted nowrap">{{ xpFor(weight() || 0) }} XP</span>
+      </span>
+    </label>
+    <button
+      type="submit"
+      class="btn-page">
+      {{ action }}
+    </button>
+  </form>
+</ng-template>

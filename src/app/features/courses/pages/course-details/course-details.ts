@@ -13,7 +13,7 @@ import { ProgressBar } from '../../../../shared/components/progress-bar/progress
 import { ToastService } from '../../../../shared/components/toast/toast.service';
 import { WeightPips } from '../../../../shared/components/weight-pips/weight-pips';
 
-/** Placeholder course page: overview, enrolment request, outline and module siblings. */
+/** Placeholder course page: overview, enrolment request, outline and the other courses on its rung. */
 @Component({
   selector: 'app-course-details',
   imports: [RouterLink, Icon, ProgressBar, WeightPips],
@@ -46,27 +46,23 @@ export class CourseDetails {
   readonly siblings = computed(() => {
     const c = this.course();
     if (!c) return [];
-    return this.all().filter(
-      (s) => s.rungIndex === c.rungIndex && s.moduleIndex === c.moduleIndex
-    );
+    return this.all().filter((s) => s.rungIndex === c.rungIndex);
   });
 
   readonly tier = computed(() => tierFor(this.course()?.weight ?? 1));
   readonly tierCls = computed(() => tierClass(this.course()?.weight ?? 1));
   readonly weightPad = computed(() => padWeight(this.course()?.weight ?? 1));
   readonly statusLabel = computed(() => PROGRESS_LABEL[this.course()?.status ?? 'open']);
-  readonly moduleLink = computed(() => {
+  /** The course on its path tree, with its details open. */
+  readonly treeLink = computed(() => {
     const c = this.course();
-    return c
-      ? { path: ['/my-path', c.pathId], query: { module: `${c.rungIndex}-${c.moduleIndex}` } }
-      : null;
+    return c ? { path: ['/my-path', c.pathId], query: { course: c.id } } : null;
   });
 
   readonly overview = computed(() => {
     const c = this.course();
     if (!c) return null;
-    const module = this.paths.byId(c.pathId)?.rungs[c.rungIndex]?.modules[c.moduleIndex];
-    return courseOverview(c, module?.description ?? '');
+    return courseOverview(c, this.paths.byId(c.pathId)?.rungs[c.rungIndex]?.tagline ?? '');
   });
   readonly priceLabel = computed(() => formatRand(this.overview()?.price ?? 0));
 

@@ -2,7 +2,7 @@ import { computed, Injectable, signal } from '@angular/core';
 
 import { CAREER_PATHS } from '../data/career-paths.data';
 import { CareerPath, Course } from '../models';
-import { CourseRecords, coursesForPath, rungCourses } from '../utils/path-progress.util';
+import { CourseRecords, coursesForPath, pathCourses } from '../utils/path-progress.util';
 import { validWeight } from '../utils/tier.util';
 
 const STORAGE_KEY = 'skills-ladder.ladders';
@@ -39,25 +39,19 @@ function isLadder(value: unknown, id: string): value is CareerPath {
       (r) =>
         isText(r?.name) &&
         isText(r.tagline) &&
-        Array.isArray(r.modules) &&
-        r.modules.every(
-          (m) =>
-            isText(m?.title) &&
-            isText(m.description) &&
-            Array.isArray(m.courses) &&
-            m.courses.every((c) => isText(c?.id) && isText(c.title) && validWeight(c.weight))
-        )
+        Array.isArray(r.courses) &&
+        r.courses.every((c) => isText(c?.id) && isText(c.title) && validWeight(c.weight))
     )
   );
 }
 
 /** Course and milestone ids must be unique: progress and the editor both key on them. */
 function hasUniqueIds(p: CareerPath): boolean {
-  const ids = [...p.rungs.flatMap(rungCourses), ...p.milestones].map((x) => x.id);
+  const ids = [...pathCourses(p), ...p.milestones].map((x) => x.id);
   return new Set(ids).size === ids.length;
 }
 
-/** Ladders saved from the admin editor, by path id. Anything malformed is ignored. */
+/** Ladders saved by admins, by path id. Anything malformed (or in an old shape) is ignored. */
 function readSaved(): Record<string, CareerPath> {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
@@ -79,6 +73,9 @@ function readSaved(): Record<string, CareerPath> {
 export class CareerPathsService {
   private readonly saved = signal(readSaved());
 
+  /** An admin is editing a ladder and hasn't saved yet. */
+  readonly unsavedEdits = signal(false);
+
   readonly paths = computed<readonly CareerPath[]>(() =>
     CAREER_PATHS.map((p) => this.saved()[p.id] ?? p)
   );
@@ -92,7 +89,7 @@ export class CareerPathsService {
     return path ? coursesForPath(path, records) : [];
   }
 
-  /** Replaces a path's ladder, as edited by an admin. */
+  /** Replaces a path's ladder, as edited by an admin on the path tree. */
   save(path: CareerPath): void {
     const saved = { ...this.saved(), [path.id]: structuredClone(path) };
     this.saved.set(saved);

@@ -7,19 +7,13 @@ export interface PathCourse {
   weight: number;
 }
 
-export interface PathModule {
-  title: string;
-  description: string;
-  courses: PathCourse[];
-}
-
 export interface Rung {
   name: string;
   tagline: string;
-  modules: PathModule[];
+  courses: PathCourse[];
 }
 
-/** Career stage reached after a rung, once every module up to it is done and signed off. */
+/** Career stage reached after a rung, once every course up to it is done and signed off. */
 export interface Milestone {
   id: string;
   title: string;

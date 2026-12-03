@@ -22,14 +22,7 @@
       </div>
       <div class="hero-body stack">
         <span class="caption crumbs">
-          {{ c.pathName }} · Rung {{ c.rungIndex + 1 }} {{ c.rungName }} ·
-          @if (moduleLink(); as m) {
-            <a
-              [routerLink]="m.path"
-              [queryParams]="m.query"
-              >{{ c.module }}</a
-            >
-          }
+          {{ c.pathName }} · Rung {{ c.rungIndex + 1 }} {{ c.rungName }}
         </span>
         <h1 class="page-title">{{ c.title }}</h1>
         <app-weight-pips
@@ -108,7 +101,7 @@
               </button>
             }
           }
-          @if (moduleLink(); as m) {
+          @if (treeLink(); as m) {
             <a
               class="btn-page-secondary"
               [routerLink]="m.path"
@@ -306,7 +299,7 @@
         </ol>
       </div>
       <aside class="split-aside card stack siblings">
-        <span class="label-caps">In this module</span>
+        <span class="label-caps">On this rung</span>
         @for (s of siblings(); track s.id) {
           <a
             class="row sibling"

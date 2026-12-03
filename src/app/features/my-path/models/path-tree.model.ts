@@ -9,45 +9,40 @@ export interface TreeContext {
   mine: boolean;
 }
 
-export interface TreeRungRow {
-  type: 'rung';
-  key: string;
+/** One course as a branch off the trunk. */
+export interface TreeCourseNode {
+  id: string;
+  title: string;
+  meta: string;
+  xp: number;
+  state: ProgressState;
+  /** Tier level (1–5), drives the accent colour. */
+  tierLevel: number;
+  side: 'left' | 'right';
+  /** On a rung above the learner's: they can start it, they're just skipping ahead. */
+  ahead: boolean;
+  /** The recommended next course. */
+  next: boolean;
+}
+
+/** A career stage reached after a rung. */
+export interface TreeStageNode {
+  id: string;
+  title: string;
+  xp: number;
+  state: ProgressState;
+}
+
+/** A rung with its courses and the career stages that follow it. */
+export interface TreeRung {
   index: number;
   name: string;
   state: ProgressState;
   /** The rung the learner is working on. */
   here: boolean;
+  courses: TreeCourseNode[];
+  stages: TreeStageNode[];
 }
-
-export interface TreeModuleRow {
-  type: 'module';
-  key: string;
-  rungIndex: number;
-  moduleIndex: number;
-  side: 'left' | 'right';
-  title: string;
-  meta: string;
-  xp: number;
-  state: ProgressState;
-  rungState: ProgressState;
-  /** On a rung above the learner's: they can start it, they're just skipping ahead. */
-  ahead: boolean;
-  /** Holds the recommended next course. */
-  next: boolean;
-  /** Tier level (1–5) of the hardest course, drives the accent colour. */
-  tierLevel: number;
-}
-
-export interface TreeStageRow {
-  type: 'stage';
-  key: string;
-  milestoneId: string;
-  title: string;
-  xp: number;
-  state: ProgressState;
-}
-
-export type TreeRow = TreeRungRow | TreeModuleRow | TreeStageRow;
 
 export interface DrawerListItem {
   chip: string;
@@ -74,7 +69,7 @@ export interface DrawerAction {
 }
 
 export interface DrawerDetail {
-  kind: 'module' | 'stage';
+  kind: 'course' | 'stage';
   kicker: string;
   title: string;
   state: ProgressState;

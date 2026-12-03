@@ -3,8 +3,8 @@ import { CareerPath, Milestone, Rung } from '../models';
 // Placeholder data lifted from the Skill Ladder designs.
 // Replace with an API call in CareerPathsService when the backend exists.
 
-type RawModule = [title: string, description: string, courses: [string, number][]];
-type RawRung = [name: string, tagline: string, modules: RawModule[]];
+type RawGroup = [title: string, description: string, courses: [string, number][]];
+type RawRung = [name: string, tagline: string, groups: RawGroup[]];
 
 interface RawPath extends Omit<CareerPath, 'rungs' | 'milestones'> {
   /** Career stage titles reached after rungs 2, 4 and 6. */
@@ -15,20 +15,17 @@ interface RawPath extends Omit<CareerPath, 'rungs' | 'milestones'> {
 const STAGE_AFTER_RUNG = [1, 3, 5];
 const STAGE_REWARD_XP = [250, 500, 1000];
 
-/** Course ids keep the original `<path>.<rung>.<module>.<course>` shape so old links still work. */
+/**
+ * Each rung holds its courses directly; the raw data still groups them, so ids keep the
+ * original `<path>.<rung>.<group>.<course>` shape and old links and progress still work.
+ */
 function rungs(pathId: string, raw: RawRung[]): Rung[] {
-  return raw.map(([name, tagline, modules], ri) => ({
+  return raw.map(([name, tagline, groups], ri) => ({
     name,
     tagline,
-    modules: modules.map(([title, description, courses], mi) => ({
-      title,
-      description,
-      courses: courses.map(([t, weight], ci) => ({
-        id: `${pathId}.${ri}.${mi}.${ci}`,
-        title: t,
-        weight,
-      })),
-    })),
+    courses: groups.flatMap(([, , courses], mi) =>
+      courses.map(([title, weight], ci) => ({ id: `${pathId}.${ri}.${mi}.${ci}`, title, weight }))
+    ),
   }));
 }
 

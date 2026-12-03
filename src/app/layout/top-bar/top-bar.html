@@ -21,14 +21,6 @@
         }{{ item.label }}</a
       >
     }
-    @if (session.isAdmin()) {
-      <a
-        [routerLink]="adminNav.link"
-        routerLinkActive="is-active"
-        ariaCurrentWhenActive="page"
-        >{{ adminNav.label }}</a
-      >
-    }
   </nav>
 
   <div class="actions">
