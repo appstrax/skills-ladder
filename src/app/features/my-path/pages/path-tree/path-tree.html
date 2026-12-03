@@ -27,6 +27,13 @@
           }
         </span>
       </div>
+      @if (session.isAdmin()) {
+        <a
+          class="btn-page-secondary"
+          [routerLink]="['/admin/paths', p.id]"
+          >Edit ladder</a
+        >
+      }
       <div class="stack progress">
         <div class="row progress-label">
           <span class="muted">Path progress</span><strong class="ml-auto">{{ pct() }}%</strong>

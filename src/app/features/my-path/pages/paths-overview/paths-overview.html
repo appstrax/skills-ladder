@@ -3,6 +3,13 @@
     eyebrow="My path"
     title="Every path starts as an FDE"
     lead="Pick a branch to see its full tree, with every module and the career stages along the way.">
+    @if (session.isAdmin()) {
+      <a
+        class="btn-page-secondary"
+        routerLink="/admin/paths"
+        >Edit ladders</a
+      >
+    }
     <a
       class="btn-page"
       [routerLink]="['/my-path', session.pathId()]"
