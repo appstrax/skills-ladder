@@ -12,12 +12,15 @@ export function usersRouter(): Router {
   router.use(requireUser);
   router.get(
     '/search',
-    // Searching is cheap but could be used to list everyone; keep it to typing speed.
+    // Searching is cheap but could be used to list everyone; keep it to typing speed. This limit
+    // counts per account, so colleagues behind one office address don't use up each other's
+    // searches (the app-wide per-IP limit in app.ts still applies on top).
     rateLimit({
       windowMs: 60 * 1000,
       limit: 60,
       standardHeaders: true,
       legacyHeaders: false,
+      keyGenerator: (_req, res) => `user:${currentUser(res).id}`,
       handler: (_req, res) => {
         res.status(429).json({ errors: { form: 'Too many searches. Please wait a moment.' } });
       },

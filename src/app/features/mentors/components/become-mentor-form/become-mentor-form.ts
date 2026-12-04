@@ -51,7 +51,8 @@ export class BecomeMentorForm {
     this.kind() === 'path' ? this.paths() : MENTOR_TOPICS.map((t) => ({ id: t, name: t }))
   );
   readonly valid = computed(
-    () => !!this.area() && this.bio().trim().length >= BIO_MIN && this.bio().length <= BIO_MAX
+    () =>
+      !!this.area() && this.bio().trim().length >= BIO_MIN && this.bio().trim().length <= BIO_MAX
   );
 
   constructor() {

@@ -1,5 +1,12 @@
-import { computed, inject } from '@angular/core';
-import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals';
+import { computed, effect, inject, untracked } from '@angular/core';
+import {
+  patchState,
+  signalStore,
+  withComputed,
+  withHooks,
+  withMethods,
+  withState,
+} from '@ngrx/signals';
 
 import type { Build, Mentor, MentorInbox, MyMentors, Person } from '@shared/mentor-api';
 import type { MentorKind, MentorProfileInput } from '@shared/mentor-rules';
@@ -83,16 +90,40 @@ export const MentorsStore = signalStore(
       store,
       api = inject(MentorsApi),
       session = inject(SessionStore),
-      toast = inject(ToastService)
+      toast = inject(ToastService),
+      auth = inject(AuthStore)
     ) => {
+      // Bumped by reset(): a reply that started before a sign-out must not refill the store.
+      let generation = 0;
+      // Whose data the store holds. Checked synchronously on every load, so a page opened right
+      // after another account signs in starts empty instead of showing the last user's inbox.
+      let ownerId: number | null = null;
+      // Numbers each load, so an older one finishing late cannot overwrite a newer answer.
+      let latestLoad = 0;
+
+      function reset(): void {
+        generation++;
+        ownerId = null;
+        patchState(store, initialState);
+      }
+
       async function refresh(): Promise<void> {
+        const userId = auth.user()?.id ?? null;
+        if (userId !== ownerId) {
+          reset();
+          ownerId = userId;
+        }
+        const started = generation;
+        const load = ++latestLoad;
         const [mentors, mine, builds, inbox] = await Promise.all([
           api.mentors(),
           api.mine(),
           api.builds(),
           api.inbox(),
         ]);
+        if (started !== generation || load !== latestLoad) return;
         const failed = !mentors || !mine || !builds || !inbox;
+        // A failed part keeps what this same user already had; reset() clears it between users.
         patchState(store, {
           mentors: mentors ?? store.mentors(),
           mine: mine ?? store.mine(),
@@ -103,11 +134,21 @@ export const MentorsStore = signalStore(
         });
       }
 
-      /** Runs a change, reloads, and toasts `message` on success. Errors come back to the caller. */
-      async function act(run: Promise<ApiResult>, message: string): Promise<ApiResult> {
+      /**
+       * Runs a change, reloads, and toasts `message` on success. Errors come back to the caller;
+       * unless the caller shows them inline (`inline`), the first one is also toasted.
+       */
+      async function act(
+        run: Promise<ApiResult>,
+        message: string,
+        inline = false
+      ): Promise<ApiResult> {
         const res = await run;
         if (res.ok) {
           toast.show(message);
+          await refresh();
+        } else if (!inline) {
+          toast.show(Object.values(res.errors)[0] ?? 'Something went wrong. Try again.', 'info');
           await refresh();
         }
         return res;
@@ -138,27 +179,39 @@ export const MentorsStore = signalStore(
         ask(draft: QuestionDraft, to: Person): Promise<ApiResult> {
           return act(
             api.ask(draft),
-            `Question sent to ${to.firstName}. They'll get a notification.`
+            `Question sent to ${to.firstName}. They'll get a notification.`,
+            true
           );
         },
         answer(questionId: number, text: string, to: Person): Promise<ApiResult> {
           return act(api.answer(questionId, text), `Answer sent to ${fullName(to)}.`);
         },
         saveProfile(input: MentorProfileInput): Promise<ApiResult> {
-          return act(api.saveProfile(input), "You're on the mentor list. Thanks for helping out!");
+          return act(
+            api.saveProfile(input),
+            "You're on the mentor list. Thanks for helping out!",
+            true
+          );
         },
         removeProfile(id: number): Promise<ApiResult> {
           return act(api.removeProfile(id), 'You are no longer mentoring that area.');
         },
         recommend(draft: RecommendationDraft, to: Person): Promise<ApiResult> {
-          return act(api.recommend(draft), `Recommendation sent to ${to.firstName}.`);
+          return act(api.recommend(draft), `Recommendation sent to ${to.firstName}.`, true);
         },
         searchPeople: (q: string) => api.searchPeople(q),
         /** Clears everything, e.g. on sign out. */
-        reset(): void {
-          patchState(store, initialState);
-        },
+        reset,
       };
     }
-  )
+  ),
+  withHooks((store, auth = inject(AuthStore)) => ({
+    onInit(): void {
+      // Signing out (or the session expiring) clears what's on screen. Loads handle a new user
+      // themselves (see refresh), so this only reacts to nobody being signed in.
+      effect(() => {
+        if (!auth.user()) untracked(() => store.reset());
+      });
+    },
+  }))
 );
