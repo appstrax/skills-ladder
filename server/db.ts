@@ -1,0 +1,26 @@
+import mysql from 'mysql2/promise';
+
+import { config } from './config';
+
+export const pool = mysql.createPool({
+  host: config.db.host,
+  port: config.db.port,
+  database: config.db.name,
+  user: config.db.user,
+  password: config.db.password,
+  ssl: config.db.ssl ? {} : undefined,
+  connectionLimit: 10,
+  timezone: 'Z',
+  charset: 'utf8mb4',
+});
+
+// Every connection works in UTC so NOW() and column defaults agree.
+pool.pool.on('connection', (connection) => {
+  connection.query("SET time_zone = '+00:00'");
+});
+
+/** Runs a parameterised statement (a real server-side prepared statement). */
+export async function query<T = unknown>(sql: string, params: unknown[] = []): Promise<T[]> {
+  const [rows] = await pool.execute(sql, params as (string | number | null)[]);
+  return rows as T[];
+}

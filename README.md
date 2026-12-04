@@ -12,7 +12,8 @@ hard shadows, CRT scanlines and a coin, ladder and girder colour palette.
 | State | `@ngrx/signals` signal stores |
 | Language | TypeScript 5.9, strict mode |
 | Styling | SCSS with design tokens and three themes: light, dark and retro |
-| Database | SQL (relational). The engine is still to be confirmed, so SQL is kept to standard syntax where possible |
+| API | Express 5 (`server/`), argon2id password hashing, cookie sessions |
+| Database | MySQL (local for now, a Code Capsules MySQL capsule later) |
 | Formatting | Prettier and EditorConfig |
 
 ## Getting started
@@ -24,12 +25,38 @@ npm install
 npm start          # dev server at http://localhost:4200
 ```
 
+Sign up needs the API and a MySQL database as well:
+
+```bash
+cp .env.example .env     # then fill in the DB_* values (never commit .env)
+npm run db:migrate       # create the tables
+npm run api              # API at http://localhost:3000 (the dev server proxies /api to it)
+```
+
+For a local database, an admin runs `db/setup/local-dev.sql` once (see the comment at the top of
+that file). It creates `skills_ladder`, `skills_ladder_test` and one app user limited to them.
+Only `@appstrax.tech` emails can sign up (change with `ALLOWED_EMAIL_DOMAINS`).
+
+### Production (for example a Code Capsules backend capsule)
+
+The API also serves the built app, so one process and one origin handle everything.
+
+- Build: `npm ci && npm run build`. Start: `npm run api:start`. Run `npm run db:migrate` once per
+  release.
+- Set `NODE_ENV=production`, the `DB_*` values (`DB_SSL=true` if the database requires TLS),
+  `PUBLIC_ORIGIN` (the public https URL; the API refuses to start without it, and rejects sign ups
+  from any other origin) and `TRUST_PROXY=true` (so rate limits see each visitor's address and
+  not the platform proxy's).
+
 | Command | What it does |
 |---|---|
 | `npm start` | Run the dev server with live reload |
 | `npm run build` | Production build into `dist/` |
 | `npm run watch` | Development build that rebuilds on change |
-| `npm test` | Run unit tests |
+| `npm test` | Run the Angular unit tests (vitest) |
+| `npm run test:api` | Run the API and validation tests against `skills_ladder_test` |
+| `npm run db:migrate` | Apply new files in `db/migrations/` |
+| `npm run api` | Run the API with reload (`api:start` runs it once) |
 | `npx prettier --check .` | Check formatting (add `--write` to fix) |
 
 ## Project structure
@@ -58,7 +85,9 @@ src/
 │   └── shared/          Reusable UI components used by several features
 ├── styles/              Global SCSS partials (buttons, cards, forms, retro effects)
 └── themes/              Design tokens per theme (light, dark, retro)
-db/                      SQL: migrations, seed data and queries (to be added with the database)
+server/                  Express API: auth routes, sessions, password hashing, migrations runner
+shared/                  Validation rules used by both the API and the sign up form
+db/                      SQL: migrations (`migrations/`), local setup (`setup/`), seed data
 public/                  Static assets: favicon and logo files
 ```
 

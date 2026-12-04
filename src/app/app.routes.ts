@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 
+import { authGuard, guestGuard } from './core/guards/auth.guard';
 import { CareerPathGuard } from './core/guards/career-path.guard';
 import { OnboardingGuard } from './core/guards/onboarding.guard';
 import { AppShell } from './layout/app-shell';
@@ -10,13 +11,21 @@ export const routes: Routes = [
     // First run: welcome → personality test → character → ready. The path step is reached
     // later, once company onboarding unlocks career paths (and from Profile to change path).
     path: 'onboarding',
+    canActivate: [authGuard],
     component: OnboardingShell,
     loadChildren: () =>
       import('./features/onboarding/onboarding.routes').then((m) => m.onboardingRoutes),
   },
   {
+    // Sign in and sign up: signed-in users are sent on to the dashboard instead.
     path: '',
-    canActivate: [OnboardingGuard],
+    canActivate: [guestGuard],
+    component: OnboardingShell,
+    loadChildren: () => import('./features/auth/auth.routes').then((m) => m.authRoutes),
+  },
+  {
+    path: '',
+    canActivate: [authGuard, OnboardingGuard],
     component: AppShell,
     children: [
       {

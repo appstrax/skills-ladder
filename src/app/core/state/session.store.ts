@@ -248,6 +248,18 @@ export const SessionStore = signalStore(
       });
       return true;
     },
+    /** Shows a real account's name instead of the placeholder user. */
+    signIn(account: { firstName: string; lastName: string }): void {
+      const initial = (name: string) => Array.from(name.trim())[0]?.toUpperCase() ?? '';
+      patchState(store, {
+        user: {
+          ...store.user(),
+          firstName: account.firstName,
+          lastName: account.lastName,
+          initials: initial(account.firstName) + initial(account.lastName),
+        },
+      });
+    },
     /** Testing shortcut: marks every company course done, with its XP. Remove before launch. */
     skipCompanyOnboarding(): void {
       const todo = COMPANY_COURSES.filter((c) => !store.companyDone().includes(c.id));

@@ -79,3 +79,22 @@
     border-color: var(--ring);
   }
 }
+
+.hint {
+  font-size: var(--text-sm);
+  color: var(--muted-foreground);
+}
+
+.field-error {
+  font-size: var(--text-sm);
+  color: var(--destructive);
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--destructive);
+}

@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { after, before, describe, it } from 'node:test';
+
+import { config } from './config';
+import { pool, query } from './db';
+import { migrate } from './migrate';
+
+describe('database and migrations', () => {
+  before(async () => {
+    // Never touch a real database from tests.
+    assert.match(config.db.name, /_test$/);
+    await pool.query('SET FOREIGN_KEY_CHECKS = 0');
+    for (const table of ['sessions', 'users', 'schema_migrations']) {
+      await pool.query(`DROP TABLE IF EXISTS \`${table}\``);
+    }
+    await pool.query('SET FOREIGN_KEY_CHECKS = 1');
+  });
+
+  after(async () => {
+    await pool.end();
+  });
+
+  it('applies every migration once, in order', async () => {
+    const first = await migrate();
+    assert.deepEqual(first, [
+      '0001_create_users.sql',
+      '0002_create_sessions.sql',
+      '0003_add_username.sql',
+    ]);
+    assert.deepEqual(await migrate(), []);
+  });
+
+  it('creates the users and sessions tables', async () => {
+    const rows = await query<{ name: string }>(
+      'SELECT table_name AS name FROM information_schema.tables WHERE table_schema = ? AND table_name IN (?, ?) ORDER BY table_name',
+      [config.db.name, 'sessions', 'users']
+    );
+    assert.deepEqual(
+      rows.map((r) => r.name),
+      ['sessions', 'users']
+    );
+  });
+
+  it('enforces unique emails', async () => {
+    const insert = `INSERT INTO users (first_name, last_name, email, password_hash) VALUES (?, ?, ?, ?)`;
+    await query(insert, ['A', 'B', 'dup@appstrax.tech', 'x']);
+    await assert.rejects(query(insert, ['C', 'D', 'dup@appstrax.tech', 'y']), { errno: 1062 });
+    await query('DELETE FROM users WHERE email = ?', ['dup@appstrax.tech']);
+  });
+
+  it('enforces unique usernames but allows many accounts without one', async () => {
+    const insert = `INSERT INTO users (first_name, last_name, username, email, password_hash) VALUES (?, ?, ?, ?, ?)`;
+    await query(insert, ['A', 'B', 'dup_name', 'u1@appstrax.tech', 'x']);
+    await assert.rejects(query(insert, ['C', 'D', 'dup_name', 'u2@appstrax.tech', 'y']), {
+      errno: 1062,
+    });
+    await query(insert, ['E', 'F', null, 'u3@appstrax.tech', 'z']);
+    await query(insert, ['G', 'H', null, 'u4@appstrax.tech', 'z']);
+    await query('DELETE FROM users WHERE email LIKE ?', ['u_@appstrax.tech']);
+  });
+});

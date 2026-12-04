@@ -1,0 +1,148 @@
+:host {
+  display: contents;
+}
+
+.signup,
+.ready {
+  width: 100%;
+  max-width: 440px;
+  padding: 28px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+
+  .page-title {
+    font-size: 20px;
+    letter-spacing: var(--tracking-tighter);
+  }
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.names {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+
+  @media (max-width: 480px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.password-row {
+  display: flex;
+  gap: 8px;
+
+  .input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.toggle {
+  flex-shrink: 0;
+}
+
+.start {
+  width: 100%;
+  min-height: 48px;
+
+  &:disabled {
+    cursor: progress;
+    opacity: 0.7;
+  }
+}
+
+.signin {
+  text-align: center;
+  font-size: var(--text-base);
+
+  a {
+    color: var(--primary);
+    font-weight: var(--fw-bold);
+  }
+}
+
+.ready {
+  text-align: center;
+  align-items: center;
+}
+
+.ready-title {
+  font-size: 24px;
+  color: var(--brand);
+}
+
+.ready-name {
+  font-size: 18px;
+  font-weight: var(--fw-bold);
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ready-title {
+    animation: ready-blink 0.6s steps(1, end) 3;
+  }
+
+  @keyframes ready-blink {
+    50% {
+      opacity: 0.2;
+    }
+  }
+}
+
+.stages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.stage-pip {
+  font-family: var(--font-display);
+  font-size: 9px;
+  padding: 4px 8px;
+  background: var(--muted);
+  border: 2px solid var(--px-ink, var(--border));
+  color: var(--muted-foreground);
+  cursor: pointer;
+
+  &[aria-current='step'] {
+    background: var(--brand);
+    color: var(--brand-foreground, #fff);
+  }
+}
+
+.game {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.locked-badge {
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 12px;
+  color: var(--tier-1-accent, green);
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+
+  .start {
+    flex: 1;
+  }
+}

@@ -49,6 +49,9 @@ jobs:
 
   dependency-audit:
     name: Audit dependencies
+    # Not run for pull requests into dev; still runs for main and on pushes to main.
+    # (base_ref is empty on a push, so the condition holds there.)
+    if: github.base_ref != 'dev'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -66,7 +69,8 @@ jobs:
 
   dependency-review:
     name: Review new dependencies
-    if: github.event_name == 'pull_request'
+    # Pull requests only, and not those into dev.
+    if: github.event_name == 'pull_request' && github.base_ref != 'dev'
     runs-on: ubuntu-latest
     permissions:
       contents: read

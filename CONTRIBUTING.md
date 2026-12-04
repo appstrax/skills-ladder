@@ -98,6 +98,8 @@ Check the page in all three themes (light, dark, retro) and at mobile width.
   (`.github/workflows/security.yml`). If it flags something, rotate the secret first, then remove it.
 - Treat user input as untrusted. Validate it, and never bind raw HTML.
 - Do not log personal data to the console.
+- API changes need tests in `server/*.test.ts` (`npm run test:api`). They run against the
+  `skills_ladder_test` database and refuse to run against any other.
 
 ## Working with AI agents
 

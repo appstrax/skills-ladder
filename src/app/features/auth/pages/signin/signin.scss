@@ -1,0 +1,50 @@
+:host {
+  display: contents;
+}
+
+.signin-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 28px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+
+  .page-title {
+    font-size: 20px;
+    letter-spacing: var(--tracking-tighter);
+  }
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.start {
+  width: 100%;
+  min-height: 48px;
+
+  &:disabled {
+    cursor: progress;
+    opacity: 0.7;
+  }
+}
+
+.signup-link {
+  text-align: center;
+  font-size: var(--text-base);
+
+  a {
+    color: var(--primary);
+    font-weight: var(--fw-bold);
+  }
+}

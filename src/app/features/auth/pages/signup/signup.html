@@ -1,0 +1,223 @@
+@if (status() === 'ready') {
+<section
+  class="card ready"
+  aria-live="polite">
+  <h1 class="ready-title">PLAYER 1 READY</h1>
+  <p class="ready-name">{{ account()?.firstName }} {{ account()?.lastName }}</p>
+  <p class="muted">Loading your first challenge<span class="dots">...</span></p>
+</section>
+} @else {
+<section class="card signup">
+  <header class="head">
+    <h1 class="page-title">
+      @if (stage() === 0) { PLAYER 1, INSERT COIN } @else { STAGE {{ stage() + 1 }}/4 ·
+      {{ titles[stage()] }} }
+    </h1>
+    <p class="muted">Create your Skill Ladder account and start your climb.</p>
+    <nav
+      class="stages"
+      aria-label="Stages">
+      @for (s of reachedStages(); track s) {
+      <button
+        type="button"
+        class="stage-pip"
+        [attr.aria-current]="s === stage() ? 'step' : null"
+        (click)="goTo(s)">
+        {{ s + 1 }} {{ titles[s] }}
+      </button>
+      }
+    </nav>
+  </header>
+
+  <form
+    class="form"
+    novalidate
+    (submit)="submit($event)">
+    @switch (stage()) { @case (0) {
+    <div class="names">
+      <app-text-field
+        fieldId="firstName"
+        label="First name"
+        autocomplete="given-name"
+        [value]="values().firstName"
+        [error]="error('firstName')"
+        (valueChange)="set('firstName', $event)"
+        (touched)="touch('firstName')" />
+      <app-text-field
+        fieldId="lastName"
+        label="Last name"
+        autocomplete="family-name"
+        [value]="values().lastName"
+        [error]="error('lastName')"
+        (valueChange)="set('lastName', $event)"
+        (touched)="touch('lastName')" />
+    </div>
+
+    <app-text-field
+      fieldId="username"
+      label="Username"
+      autocomplete="username"
+      autocapitalize="none"
+      hint="3 to 20 letters, numbers or underscores."
+      [value]="values().username"
+      [error]="error('username')"
+      (valueChange)="set('username', $event)"
+      (touched)="touch('username')" />
+
+    @if (showGame('username')) {
+    <div class="game">
+      <p class="muted">
+        Hack the system: steer the hacker through the mainframe to crack the letters of your
+        username. Dodge the Firewall and the Antivirus.
+      </p>
+      <app-pacman-game
+        [username]="values().username"
+        (locked)="onLocked('username', $event)" />
+    </div>
+    } @if (isLocked('username')) {
+    <p
+      id="username-locked"
+      class="locked-badge">
+      USERNAME LOCKED
+    </p>
+    }
+    } @case (1) {
+    <app-text-field
+      fieldId="email"
+      label="Work email"
+      type="email"
+      autocomplete="email"
+      placeholder="you@appstrax.tech"
+      [value]="values().email"
+      [error]="duplicateEmail() ? 'That email is already registered.' : error('email')"
+      [errorLink]="duplicateEmail() ? signInLink : null"
+      (valueChange)="set('email', $event)"
+      (touched)="touch('email')" />
+
+    @if (showGame('email')) {
+    <div class="game">
+      <p class="muted">
+        Catch the keystrokes before the @ with the arrow keys to push your commit. Press space to
+        run. You have 3 retries.
+      </p>
+      <app-catch-game
+        [email]="values().email"
+        (locked)="onLocked('email', $event)" />
+    </div>
+    } @if (isLocked('email')) {
+    <p
+      id="email-locked"
+      class="locked-badge">
+      EMAIL LOCKED
+    </p>
+    } } @case (2) {
+    <div class="field">
+      <label
+        class="field-label"
+        for="password"
+        >Password</label
+      >
+      <div class="password-row">
+        <input
+          id="password"
+          class="input"
+          [type]="showPassword() ? 'text' : 'password'"
+          autocomplete="new-password"
+          [value]="values().password"
+          [attr.aria-invalid]="error('password') ? 'true' : null"
+          [attr.aria-describedby]="error('password') ? 'password-error' : 'password-hint'"
+          (input)="set('password', $any($event.target).value)"
+          (blur)="touch('password')" />
+        <button
+          type="button"
+          class="btn-form toggle"
+          [attr.aria-pressed]="showPassword()"
+          (click)="showPassword.set(!showPassword())">
+          {{ showPassword() ? 'HIDE' : 'SHOW' }}
+        </button>
+      </div>
+      <app-power-bar
+        [password]="values().password"
+        [userInputs]="personal()" />
+      <p
+        id="password-hint"
+        class="hint">
+        Pick something hard to guess. A few random words work well.
+      </p>
+      @if (error('password')) {
+      <p
+        id="password-error"
+        class="field-error"
+        role="alert">
+        {{ error('password') }}
+      </p>
+      }
+    </div>
+
+    @if (showGame('password')) {
+    <div class="game">
+      <p class="muted">
+        Squash one bug per character before they reach production. Press space to start, then
+        space to fire. Only a very strong password stands a chance. Anything weaker is a
+        nightmare.
+      </p>
+      <!-- A new game for every password edit: tracking the version re-creates the component. -->
+      @for (version of [passwordVersion()]; track version) {
+      <app-bug-game
+        [length]="values().password.length"
+        [level]="passwordPower()"
+        (locked)="onLocked('password', $event)" />
+      }
+    </div>
+    } @if (isLocked('password')) {
+    <p
+      id="password-locked"
+      class="locked-badge">
+      PASSWORD LOCKED
+    </p>
+    }
+    } @case (3) {
+    <p class="muted">All set. Press start to create your account.</p>
+    @if (formError()) {
+    <p
+      class="field-error form-error"
+      role="alert">
+      {{ formError() }}
+    </p>
+    } } }
+
+    <div class="actions">
+      @if (stage() > 0) {
+      <button
+        id="back"
+        type="button"
+        class="btn-form"
+        [disabled]="status() !== 'idle'"
+        (click)="back()">
+        BACK
+      </button>
+      } @if (stage() < 3) {
+      <button
+        id="next"
+        type="submit"
+        class="btn-page start">
+        NEXT
+      </button>
+      } @else {
+      <button
+        id="start"
+        type="submit"
+        class="btn-page start"
+        [disabled]="status() !== 'idle'">
+        {{ status() === 'loading' ? 'LOADING...' : 'PRESS START' }}
+      </button>
+      }
+    </div>
+  </form>
+
+  <p class="signin muted">
+    Already a player?
+    <a routerLink="/signin">Sign in</a>
+  </p>
+</section>
+}
