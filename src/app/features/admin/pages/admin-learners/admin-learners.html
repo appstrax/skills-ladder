@@ -1,0 +1,74 @@
+<div class="row wrap head">
+  <h1 class="page-title">Learners</h1>
+  <label class="search">
+    <app-icon
+      name="search"
+      [size]="16" />
+    <span class="sr-only">Search learners</span>
+    <input
+      type="search"
+      placeholder="Name, username or email"
+      [value]="query()"
+      (input)="search($any($event.target).value)" />
+  </label>
+</div>
+
+@if (error(); as e) {
+  <div
+    class="card stack problem"
+    role="alert">
+    <p>{{ e }}</p>
+    <button
+      type="button"
+      class="btn-page-secondary"
+      (click)="load()">
+      Try again
+    </button>
+  </div>
+} @else {
+  <p
+    class="caption muted"
+    aria-live="polite">
+    @if (loading()) {
+      Loading learners…
+    } @else {
+      {{ learners().length }} {{ learners().length === 1 ? 'learner' : 'learners' }}
+      @if (query().trim()) {
+        matching “{{ query().trim() }}”
+      }
+    }
+  </p>
+  <ul class="learners">
+    @for (l of learners(); track l.id) {
+      <li>
+        <a
+          class="card learner"
+          [routerLink]="['/admin/learners', l.id]">
+          <span class="stack learner-text">
+            <strong>{{ l.firstName }} {{ l.lastName }}</strong>
+            <span class="caption muted">
+              @if (l.username) {
+                {{ '@' + l.username }},
+              }
+              {{ l.email }}
+            </span>
+          </span>
+          @if (l.role === 'admin') {
+            <span class="pill pill--brand">Admin</span>
+          }
+          <span class="caption muted joined">Joined {{ l.joinedAt | date: 'd MMM yyyy' }}</span>
+        </a>
+      </li>
+    } @empty {
+      @if (!loading()) {
+        <li class="card empty-state">
+          @if (query().trim()) {
+            No learner matches “{{ query().trim() }}”. Try part of their name or email.
+          } @else {
+            Nobody has signed up yet.
+          }
+        </li>
+      }
+    }
+  </ul>
+}

@@ -3,6 +3,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { LearnerApiService } from '../../../../core/services/learner-api.service';
 import { AuthService, SignupResult } from '../../../../core/services/auth.service';
 import { AuthStore } from '../../../../core/state/auth.store';
 import { BugGame } from '../../components/bug-game/bug-game';
@@ -75,8 +76,9 @@ describe('Signup page', () => {
     q<HTMLButtonElement>('button[type=submit]').click();
     fixture.detectChanges();
     await fixture.whenStable();
-    // The store wraps the service call, so the result lands a few microtasks after the click.
-    for (let i = 0; i < 5; i++) await Promise.resolve();
+    // The store wraps the service call and then loads the new account's progress, so the result
+    // lands a few microtasks after the click.
+    for (let i = 0; i < 10; i++) await Promise.resolve();
     fixture.detectChanges();
   }
 
@@ -84,7 +86,15 @@ describe('Signup page', () => {
     vi.useFakeTimers();
     signup = vi.fn<() => Promise<SignupResult>>().mockResolvedValue({ ok: true, user: USER });
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: AuthService, useValue: { signup, me: vi.fn() } }],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { signup, me: vi.fn() } },
+        // A new account has no progress yet.
+        {
+          provide: LearnerApiService,
+          useValue: { snapshot: vi.fn().mockRejectedValue(new Error()) },
+        },
+      ],
     });
     router = TestBed.inject(Router);
     vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);

@@ -5,6 +5,7 @@ import { DEFAULT_PATH_ID } from '../../../../core/data/career-paths.data';
 import { PathCourse } from '../../../../core/models';
 import { CareerPathsService } from '../../../../core/services/career-paths.service';
 import { SessionStore } from '../../../../core/state/session.store';
+import { finishVerified } from '../../../../core/state/session.store.testing';
 import { TreeContext } from '../../models/path-tree.model';
 import { PathTreeView } from './path-tree-view';
 
@@ -44,7 +45,7 @@ describe('PathTreeView celebrations', () => {
     session.choosePath(DEFAULT_PATH_ID);
     const path = TestBed.inject(CareerPathsService).byId(DEFAULT_PATH_ID)!;
     course = path.rungs.flatMap((r) => r.courses).find((c) => !session.courseRecords()[c.id])!;
-    session.finishCourse(course);
+    finishVerified(session, course);
     markCelebrated = vi.spyOn(session, 'markCelebrated');
   });
 

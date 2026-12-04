@@ -4,6 +4,7 @@ import { DEFAULT_PATH_ID } from '../data/career-paths.data';
 import { COMPANY_COURSES } from '../data/company-courses.data';
 import { CareerPathsService } from '../services/career-paths.service';
 import { SessionStore } from './session.store';
+import { finishVerified } from './session.store.testing';
 
 describe('SessionStore completion celebrations', () => {
   let store: InstanceType<typeof SessionStore>;
@@ -27,28 +28,28 @@ describe('SessionStore completion celebrations', () => {
 
   it('queues a course the learner finishes, once', () => {
     const course = unfinishedCourse();
-    store.finishCourse(course);
-    store.finishCourse(course);
+    finishVerified(store, course);
+    finishVerified(store, course);
     expect(store.pendingCelebrations()).toEqual([course.id]);
   });
 
   it('forgets a course once it has been celebrated', () => {
     const course = unfinishedCourse();
-    store.finishCourse(course);
+    finishVerified(store, course);
     store.markCelebrated(course.id);
     expect(store.pendingCelebrations()).toEqual([]);
   });
 
   it('saves the queue so a reload still celebrates', () => {
     const course = unfinishedCourse();
-    store.finishCourse(course);
+    finishVerified(store, course);
     TestBed.tick();
     const saved = JSON.parse(localStorage.getItem('skills-ladder.session')!);
     expect(saved.pendingCelebrations).toEqual([course.id]);
   });
 
   it('clears the queue on log out', () => {
-    store.finishCourse(unfinishedCourse());
+    finishVerified(store, unfinishedCourse());
     store.logOut();
     expect(store.pendingCelebrations()).toEqual([]);
   });

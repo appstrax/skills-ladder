@@ -1,3 +1,5 @@
+import type { PersonalityResult } from '@shared/learner-api';
+
 import { PersonalityLetter, QuizQuestion } from '../models';
 
 const SCALES: [PersonalityLetter, PersonalityLetter][] = [
@@ -7,12 +9,7 @@ const SCALES: [PersonalityLetter, PersonalityLetter][] = [
   ['J', 'P'],
 ];
 
-export interface PersonalityResult {
-  /** Four-letter type, e.g. INTJ. */
-  code: string;
-  /** Type with the closest-run scale flipped, or null when no scale was close. */
-  closeCode: string | null;
-}
+export type { PersonalityResult } from '@shared/learner-api';
 
 /** Scores quiz answers (option index per question) into a personality type. */
 export function scorePersonality(questions: QuizQuestion[], answers: number[]): PersonalityResult {

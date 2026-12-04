@@ -1,12 +1,24 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, provideRouter, Router, RouterStateSnapshot } from '@angular/router';
+import {
+  ActivatedRouteSnapshot,
+  provideRouter,
+  Router,
+  RouterStateSnapshot,
+} from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../services/auth.service';
 import { SESSION_RECHECK_MS } from '../state/auth.store';
 import { authGuard, guestGuard } from './auth.guard';
 
-const USER = { id: 1, firstName: 'Jane', lastName: 'Doe', username: 'jane_d', email: 'j@appstrax.tech' };
+const USER = {
+  id: 1,
+  firstName: 'Jane',
+  lastName: 'Doe',
+  username: 'jane_d',
+  email: 'j@appstrax.tech',
+  role: 'employee' as const,
+};
 const route = {} as ActivatedRouteSnapshot;
 const state = { url: '/courses' } as RouterStateSnapshot;
 
@@ -16,8 +28,7 @@ describe('route guards', () => {
 
   const url = (result: unknown) => TestBed.inject(Router).serializeUrl(result as never);
   const runAuth = () => TestBed.runInInjectionContext(() => authGuard(route, state));
-  const runGuest = () =>
-    TestBed.runInInjectionContext(() => guestGuard(route, state));
+  const runGuest = () => TestBed.runInInjectionContext(() => guestGuard(route, state));
 
   beforeEach(() => {
     checkSession.mockReset();

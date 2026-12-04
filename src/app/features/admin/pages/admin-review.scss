@@ -1,0 +1,124 @@
+// Shared by the review pages (course requests and completions).
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+}
+
+.page-title,
+.section-title {
+  margin: 0;
+}
+
+.lead-text {
+  max-width: 68ch;
+  margin: 0 0 var(--sp-2);
+}
+
+.review {
+  gap: var(--sp-3);
+  max-width: 760px;
+}
+
+.review-head {
+  gap: var(--sp-3);
+  align-items: flex-start;
+}
+
+.review-title {
+  flex: 1 1 240px;
+  min-width: 0;
+  gap: 2px;
+
+  a {
+    font-weight: var(--fw-semibold);
+  }
+}
+
+.facts {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+
+  div {
+    display: grid;
+    grid-template-columns: 140px 1fr;
+    gap: var(--sp-3);
+  }
+
+  dt {
+    color: var(--muted-foreground);
+    font-size: var(--text-sm);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.actions {
+  gap: var(--sp-2);
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  max-width: 760px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-item {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: flex-start;
+  padding: var(--sp-3) 0;
+  border-top: 1px solid var(--border);
+}
+
+.history-text {
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+
+.earlier {
+  margin: 0;
+  padding-left: var(--sp-3);
+  border-left: 2px solid var(--border);
+}
+
+.proof-preview {
+  max-width: 100%;
+  max-height: 320px;
+  align-self: flex-start;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.form-error {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--destructive);
+}
+
+@media (max-width: 520px) {
+  .facts div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
+.problem {
+  gap: var(--sp-3);
+  align-items: flex-start;
+  max-width: 760px;
+  border-color: var(--destructive);
+
+  p {
+    margin: 0;
+  }
+}

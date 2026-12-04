@@ -1,0 +1,184 @@
+<section
+  class="stack"
+  aria-labelledby="waiting-title">
+  <h1
+    id="waiting-title"
+    class="page-title">
+    Completions
+  </h1>
+  <p class="muted lead-text">
+    Learners send proof when they finish a course. The course only counts, with its XP, once you
+    verify it. Reject it with a note when the proof doesn't match.
+  </p>
+
+  @if (review.error(); as e) {
+    <div
+      class="card stack problem"
+      role="alert">
+      <p>{{ e }}</p>
+      <button
+        type="button"
+        class="btn-page-secondary"
+        (click)="review.load()">
+        Try again
+      </button>
+    </div>
+  }
+
+  @for (c of review.queue().completions; track c.id) {
+    <article
+      class="card stack review"
+      [attr.aria-label]="'Completion of ' + c.courseTitle + ' by ' + c.learner.name">
+      <div class="row wrap review-head">
+        <span class="stack review-title">
+          <a [routerLink]="['/courses', c.courseId]">{{ c.courseTitle }}</a>
+          <span class="caption muted">
+            <a [routerLink]="['/admin/learners', c.learner.id]">{{ c.learner.name }}</a>, sent
+            {{ c.submittedAt | date: 'd MMM yyyy, HH:mm' }}
+          </span>
+        </span>
+        <span class="pill pill--brand">+{{ c.xp }} XP once verified</span>
+      </div>
+
+      <dl class="facts">
+        <div>
+          <dt>Proof</dt>
+          <dd>
+            @if (c.proof.kind === 'link') {
+              <a
+                [href]="c.proof.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                >{{ c.proof.url }}</a
+              >
+            } @else {
+              <a
+                [href]="certificateUrl(c.id)"
+                target="_blank"
+                rel="noopener"
+                >Open {{ c.proof.name }}</a
+              >
+            }
+          </dd>
+        </div>
+      </dl>
+      @if (c.proof.kind === 'file' && c.proof.type.startsWith('image/')) {
+        <img
+          class="proof-preview"
+          [src]="certificateUrl(c.id)"
+          [alt]="'Certificate ' + c.learner.name + ' sent for ' + c.courseTitle" />
+      }
+      @for (h of c.history; track h.at) {
+        <p class="caption muted earlier">
+          Earlier: {{ outcomeLabel[h.outcome] }} by {{ h.by }}, {{ h.at | date: 'd MMM yyyy' }}
+          @if (h.note) {
+            : {{ h.note }}
+          }
+        </p>
+      }
+
+      @if (deciding()?.id === c.id) {
+        <label class="field">
+          <span class="field-label">
+            {{
+              deciding()!.decision === 'reject' ? 'What’s wrong with the proof' : 'Note (optional)'
+            }}
+          </span>
+          <textarea
+            class="textarea"
+            rows="2"
+            maxlength="500"
+            [value]="note()"
+            (input)="note.set($any($event.target).value); error.set('')"></textarea>
+        </label>
+        @if (error(); as e) {
+          <p
+            class="form-error"
+            role="alert">
+            {{ e }}
+          </p>
+        }
+        <div class="row wrap actions">
+          <button
+            type="button"
+            class="btn-page"
+            [class.btn-danger]="deciding()!.decision === 'reject'"
+            [disabled]="busy()"
+            (click)="confirm(c)">
+            {{ deciding()!.decision === 'reject' ? 'Reject completion' : 'Verify completion' }}
+          </button>
+          <button
+            type="button"
+            class="btn-page-secondary"
+            (click)="deciding.set(null)">
+            Cancel
+          </button>
+        </div>
+      } @else {
+        <div class="row wrap actions">
+          <button
+            type="button"
+            class="btn-page"
+            (click)="start(c.id, 'verify')">
+            Verify
+          </button>
+          <button
+            type="button"
+            class="btn-page-secondary"
+            (click)="start(c.id, 'reject')">
+            Reject
+          </button>
+        </div>
+      }
+    </article>
+  } @empty {
+    @if (!review.loading() && !review.error()) {
+      <p class="card empty-state">No completions are waiting to be verified.</p>
+    }
+  }
+</section>
+
+@if (review.queue().reviewedCompletions.length) {
+  <section
+    class="stack"
+    aria-labelledby="reviewed-title">
+    <h2
+      id="reviewed-title"
+      class="section-title">
+      Reviewed
+    </h2>
+    <ul class="history">
+      @for (c of review.queue().reviewedCompletions; track c.id) {
+        <li class="history-item">
+          <span
+            class="pill"
+            [class.pill--success]="c.status === 'verified'"
+            [class.pill--outline]="c.status !== 'verified'"
+            >{{ c.status === 'verified' ? 'Verified' : 'Rejected' }}</span
+          >
+          <span class="stack history-text">
+            <span>
+              <a [routerLink]="['/courses', c.courseId]">{{ c.courseTitle }}</a> by
+              <a [routerLink]="['/admin/learners', c.learner.id]">{{ c.learner.name }}</a>
+            </span>
+            <span class="caption muted"
+              >{{ c.review!.by }}, {{ c.review!.at | date: 'd MMM yyyy, HH:mm' }}</span
+            >
+            @if (c.review!.note) {
+              <span class="caption">{{ c.review!.note }}</span>
+            }
+            @for (h of c.history; track h.at) {
+              <span class="caption muted earlier"
+                >Earlier: {{ outcomeLabel[h.outcome] }} by {{ h.by }},
+                {{ h.at | date: 'd MMM yyyy, HH:mm' }}
+                @if (h.note) {
+                  : {{ h.note }}
+                }
+              </span>
+            }
+          </span>
+        </li>
+      }
+    </ul>
+  </section>
+}

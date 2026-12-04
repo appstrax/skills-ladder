@@ -20,25 +20,14 @@ export interface Course {
   progress: number;
 }
 
-/**
- * A learner's record of one course. Kept even when the course is later moved or removed
- * from the ladder, so finished work and its XP are never lost.
- */
-export interface CourseRecord {
-  title: string;
-  xp: number;
-  /** 0–100; 100 means finished. */
-  progress: number;
-  /** YYYY-MM-DD; null until finished, or when the date isn't known (seeded progress). */
-  finishedOn: string | null;
-}
-
-/** A learner's request to enrol on a course, waiting for manager approval. */
-export interface EnrolmentRequest {
-  courseId: string;
-  reason: string;
-  /** Preferred start, as chosen in the request form. */
-  start: string;
-  /** YYYY-MM-DD */
-  requestedOn: string;
-}
+// Learner progress shapes are shared with the API, which stores them.
+export type {
+  AdminDecision,
+  CompletionClaim,
+  CompletionProof,
+  CompletionStatus,
+  CourseRecord,
+  EnrolmentRequest,
+  PastDecision,
+  RequestStatus,
+} from '@shared/learner-api';

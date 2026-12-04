@@ -1,0 +1,172 @@
+<button
+  type="button"
+  class="scrim"
+  aria-label="Close panel"
+  (click)="closed.emit()"></button>
+
+<aside
+  class="drawer"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="add-course-title">
+  <div class="head">
+    <h2
+      id="add-course-title"
+      class="title">
+      Add a course to a path
+    </h2>
+    <button
+      type="button"
+      class="btn-icon"
+      aria-label="Close panel"
+      (click)="closed.emit()">
+      <app-icon
+        name="close"
+        [size]="16"
+        [strokeWidth]="2.4" />
+    </button>
+  </div>
+
+  <form
+    class="body"
+    (submit)="$event.preventDefault(); submit()">
+    <fieldset class="stack section">
+      <legend class="section-title">Course</legend>
+      @if (course(); as c) {
+        <div class="row picked">
+          <span class="stack picked-text">
+            <strong>{{ c.title }}</strong>
+            <span class="caption muted">{{ catalogue.categoryName(c.categoryId) }}</span>
+          </span>
+          <button
+            type="button"
+            class="btn-chip"
+            (click)="courseId.set(null)">
+            Change
+          </button>
+        </div>
+      } @else {
+        <label class="field">
+          <span class="field-label">Find a catalogue course</span>
+          <input
+            class="input"
+            type="search"
+            placeholder="Title or category"
+            [value]="query()"
+            (input)="query.set($any($event.target).value)" />
+        </label>
+        <ul
+          class="options"
+          aria-label="Catalogue courses">
+          @for (c of matches().shown; track c.id) {
+            <li>
+              <button
+                type="button"
+                class="option"
+                (click)="courseId.set(c.id); error.set('')">
+                <span>{{ c.title }}</span>
+                <span class="caption muted"
+                  >{{ catalogue.categoryName(c.categoryId) }}, {{ c.weight }}/10</span
+                >
+              </button>
+            </li>
+          } @empty {
+            <li class="caption muted">
+              No catalogue course matches, or they're all on this path already.
+            </li>
+          }
+        </ul>
+        @if (matches().more) {
+          <p class="caption muted">{{ matches().more }} more. Search to narrow the list.</p>
+        }
+        <button
+          type="button"
+          class="btn-page-secondary create"
+          (click)="creating.set(true)">
+          <app-icon
+            name="plus"
+            [size]="14" />Create a new course
+        </button>
+      }
+    </fieldset>
+
+    <fieldset class="stack section">
+      <legend class="section-title">Where it goes</legend>
+      <label class="field">
+        <span class="field-label">Career path</span>
+        <select
+          class="select"
+          (change)="chosenPathId.set($any($event.target).value); error.set('')">
+          @for (p of allPaths(); track p.id) {
+            <option
+              [value]="p.id"
+              [selected]="p.id === chosenPathId()">
+              {{ p.name }}
+            </option>
+          }
+        </select>
+      </label>
+      @if (path(); as p) {
+        <label class="field">
+          <span class="field-label">Rung</span>
+          <select
+            class="select"
+            (change)="rungIndex.set(+$any($event.target).value); error.set('')">
+            @for (r of p.rungs; track $index; let ri = $index) {
+              <option
+                [value]="ri"
+                [selected]="ri === rungIndex()">
+                Rung {{ ri + 1 }}, {{ r.name }}
+              </option>
+            }
+          </select>
+        </label>
+      }
+      <label class="field">
+        <span class="field-label">Points ({{ minWeight }} to {{ maxWeight }})</span>
+        <input
+          class="input"
+          type="number"
+          [min]="minWeight"
+          [max]="maxWeight"
+          step="1"
+          [value]="weight()"
+          (input)="weight.set($any($event.target).valueAsNumber)" />
+        <span class="caption muted">
+          {{ xpFor(weight() || 0) }} XP, {{ tierFor(weight() || 1).name }}.
+          @if (course() && weight() !== course()!.weight) {
+            Changing points changes this course on every path.
+          }
+        </span>
+      </label>
+    </fieldset>
+
+    @if (error(); as e) {
+      <p
+        class="form-error"
+        role="alert">
+        {{ e }}
+      </p>
+    }
+
+    <div class="row actions">
+      <button
+        type="submit"
+        class="btn-page">
+        Add to path
+      </button>
+      <button
+        type="button"
+        class="btn-page-secondary"
+        (click)="closed.emit()">
+        Cancel
+      </button>
+    </div>
+  </form>
+</aside>
+
+@if (creating()) {
+  <app-course-form
+    (saved)="created($event)"
+    (closed)="creating.set(false)" />
+}

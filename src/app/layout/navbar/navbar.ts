@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 
 import { CareerPathsService } from '../../core/services/career-paths.service';
@@ -39,15 +39,24 @@ export class Navbar {
     retro: 'gamepad',
   };
 
-  readonly nav: NavItem[] = [
+  private readonly baseNav: NavItem[] = [
     { label: 'Dashboard', link: '/dashboard', icon: 'blocks' },
     { label: 'Courses', link: '/courses', icon: 'book' },
     { label: 'My path', link: '/my-path', icon: 'ladder' },
     { label: 'Mentors', link: '/mentors', icon: 'people' },
     { label: 'Community', link: '/community', icon: 'message' },
   ];
+  /** Admin accounts also get the admin pages, whichever view they're using. */
+  readonly nav = computed<NavItem[]>(() =>
+    this.session.canAdmin()
+      ? [...this.baseNav, { label: 'Admin', link: '/admin', icon: 'shield' }]
+      : this.baseNav
+  );
 
-  /** Switching to employee asks first if a ladder has unsaved edits, since they'd be lost. */
+  /**
+   * Admins switch between the admin and learner views. Leaving the admin view asks first if a
+   * ladder has unsaved edits, since they'd be lost.
+   */
   toggleAdmin(): void {
     const leaving = this.session.isAdmin() && this.paths.unsavedEdits();
     if (leaving && !confirm('Discard your unsaved ladder changes?')) return;
