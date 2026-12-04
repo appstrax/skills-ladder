@@ -12,6 +12,7 @@ import { config } from './config';
 import * as passwords from './passwords';
 import { adminRouter } from './routes/admin';
 import { authRouter, type AuthDeps } from './routes/auth';
+import { catalogueRouter } from './routes/catalogue';
 import { COMPLETION_BODY_LIMIT, learnerRouter } from './routes/learner';
 import { requireCsrf } from './security/csrf';
 import { requireUser } from './security/require-admin';
@@ -111,6 +112,7 @@ export function buildApp(options: AppOptions = {}): express.Express {
   app.use('/api/auth', authRouter(deps, { signupLimit, signupEmailLimit, loginLimit }));
   app.use('/api/admin', adminRouter());
   app.use('/api/me/learner', learnerRouter());
+  app.use('/api/catalogue', catalogueRouter());
   app.use('/api', (_req, res) => {
     res.status(404).json({ errors: { form: 'Not found.' } });
   });

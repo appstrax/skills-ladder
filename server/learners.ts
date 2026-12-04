@@ -1,3 +1,4 @@
+import { courseXp } from '@shared/catalogue';
 import { COMPANY_COURSE_XP } from '@shared/learner-api';
 import type {
   AdminDecision,
@@ -14,6 +15,7 @@ import type {
   ReviewQueue,
 } from '@shared/learner-api';
 
+import { findCourse, readCatalogue, startingProgress } from './catalogue';
 import { query, transaction, type Tx } from './db';
 
 // Learner progress: what each learner has done, and the requests and completions admins review.
@@ -295,6 +297,10 @@ export async function updateProfile(userId: number, change: ProfileChange): Prom
  * the browser, so it's only trusted for a new learner's starting point.
  */
 export async function choosePath(userId: number, input: ChoosePath): Promise<void> {
+  const catalogue = await readCatalogue();
+  const ladder = catalogue.paths.find((p) => p.id === input.pathId);
+  if (!ladder) throw new LearnerRuleError('That career path doesn’t exist.');
+  const seed = startingProgress(ladder, new Map(catalogue.courses.map((c) => [c.id, c])));
   await ensureProfile(userId);
   await transaction(async (tx) => {
     await tx.execute('UPDATE learner_profiles SET path_id = ?, path_chosen = 1 WHERE user_id = ?', [
@@ -311,14 +317,14 @@ export async function choosePath(userId: number, input: ChoosePath): Promise<voi
       input.pathId,
     ]);
     // The learner's own records win over the seed.
-    for (const [courseId, r] of Object.entries(input.seed)) {
+    for (const r of seed.records) {
       await tx.execute(
         `INSERT IGNORE INTO course_records (user_id, course_id, title, xp, progress)
          VALUES (?, ?, ?, ?, ?)`,
-        [userId, courseId, r.title, r.xp, r.progress]
+        [userId, r.courseId, r.title, r.xp, r.progress]
       );
     }
-    for (const id of input.seedSignedOff) {
+    for (const id of seed.reached) {
       await tx.execute(
         'INSERT IGNORE INTO learner_signoffs (user_id, milestone_id) VALUES (?, ?)',
         [userId, id]
@@ -327,15 +333,19 @@ export async function choosePath(userId: number, input: ChoosePath): Promise<voi
   });
 }
 
+/** A catalogue course the learner may ask for or start; its title and XP come from here. */
+async function catalogueCourse(courseId: string) {
+  const course = await findCourse(courseId);
+  if (!course) throw new LearnerRuleError('That course isn’t in the catalogue.');
+  return course;
+}
+
 /**
- * Starts a course: a record at 0%. Does nothing when there's one already. A course with a
- * request waiting or denied can't be started; approving the request starts it.
+ * Starts a course: a record at 0%. Does nothing when there's one already. A paid course starts
+ * only when an admin approves its request, which starts it for the learner.
  */
-export async function startCourse(
-  userId: number,
-  courseId: string,
-  course: { title: string; xp: number }
-): Promise<void> {
+export async function startCourse(userId: number, courseId: string): Promise<void> {
+  const course = await catalogueCourse(courseId);
   const latest = await query<{ status: string }>(
     `SELECT status FROM enrolment_requests WHERE user_id = ? AND course_id = ?
       ORDER BY id DESC LIMIT 1`,
@@ -347,16 +357,20 @@ export async function startCourse(
   if (latest[0]?.status === 'denied') {
     throw new LearnerRuleError('This course wasn’t approved. Ask again to take it.');
   }
+  if (course.price > 0 && latest[0]?.status !== 'approved') {
+    throw new LearnerRuleError('Ask to enrol first: an admin approves paid courses.');
+  }
   await query(
     'INSERT IGNORE INTO course_records (user_id, course_id, title, xp) VALUES (?, ?, ?, ?)',
-    [userId, courseId, course.title, course.xp]
+    [userId, courseId, course.title, courseXp(course.weight)]
   );
 }
 
 export async function requestEnrolment(
   userId: number,
-  input: { courseId: string; title: string; xp: number; reason: string; start: string }
+  input: { courseId: string; reason: string; start: string }
 ): Promise<void> {
+  const course = await catalogueCourse(input.courseId);
   // Two requests at once queue up on the learner's profile row rather than deadlock on the
   // (possibly empty) range of request rows. The row is made first, on its own, so creating it
   // can't deadlock either.
@@ -378,7 +392,7 @@ export async function requestEnrolment(
       `INSERT INTO enrolment_requests
          (user_id, course_id, course_title, course_xp, reason, preferred_start)
        VALUES (?, ?, ?, ?, ?, ?)`,
-      [userId, input.courseId, input.title, input.xp, input.reason, input.start]
+      [userId, input.courseId, course.title, courseXp(course.weight), input.reason, input.start]
     );
   });
 }

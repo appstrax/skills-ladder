@@ -111,12 +111,9 @@ export interface ProfileChange {
   addXp?: number;
 }
 
-/** Choosing a path, with the placeholder progress to add if the path hasn't had it yet. */
+/** Choosing a path. The API adds placeholder progress for a learner's first path itself. */
 export interface ChoosePath {
   pathId: string;
-  seed: Record<string, Pick<CourseRecord, 'title' | 'xp' | 'progress'>>;
-  /** Career stages the seed alone reaches; they count as signed off. */
-  seedSignedOff: string[];
 }
 
 /** A new completion: a link, or a certificate file as base64. */
