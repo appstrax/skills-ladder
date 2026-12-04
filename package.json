@@ -10,6 +10,7 @@
     "api": "tsx watch server/main.ts",
     "api:start": "tsx server/main.ts",
     "db:migrate": "tsx server/migrate.ts",
+    "admin:grant": "tsx server/grant-admin.ts",
     "test:api": "DB_NAME=skills_ladder_test node --import tsx --test --test-concurrency=1 \"server/**/*.test.ts\" \"shared/**/*.test.ts\""
   },
   "private": true,

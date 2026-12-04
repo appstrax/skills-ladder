@@ -10,6 +10,9 @@ export interface SignupInput {
   password: string;
 }
 
+/** Admins can open the admin pages and call the admin API; everyone else is an employee. */
+export type UserRole = 'employee' | 'admin';
+
 /** The account details the API sends to the browser (never the password hash). */
 export interface PublicUser {
   id: number;
@@ -18,6 +21,13 @@ export interface PublicUser {
   /** Null only for accounts created before usernames existed. */
   username: string | null;
   email: string;
+  role: UserRole;
+}
+
+/** An account as the admin pages list it. */
+export interface Learner extends PublicUser {
+  /** ISO timestamp of sign up. */
+  joinedAt: string;
 }
 
 export const PASSWORD_MAX = 128;

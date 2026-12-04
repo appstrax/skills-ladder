@@ -75,6 +75,7 @@ describe('auth API', () => {
           lastName: 'Doe',
           username: 'jane_d',
           email: 'jane@appstrax.tech',
+          role: 'employee',
         });
         const raw = JSON.stringify(res.body);
         assert.ok(!raw.includes(PASSWORD) && !raw.includes('argon2'));
@@ -218,10 +219,16 @@ describe('auth API', () => {
     it('limits signups per IP (the sixth in a window gets 429)', async () => {
       const { post } = await client(buildApp({ ...HIGH, signupLimit: 5 }));
       for (let i = 1; i <= 5; i++) {
-        const res = await post('/api/auth/signup', body({ email: `user${i}@appstrax.tech`, username: `user_${i}` }));
+        const res = await post(
+          '/api/auth/signup',
+          body({ email: `user${i}@appstrax.tech`, username: `user_${i}` })
+        );
         assert.equal(res.status, 201, `signup ${i}`);
       }
-      const res = await post('/api/auth/signup', body({ email: 'user6@appstrax.tech', username: 'user_6' }));
+      const res = await post(
+        '/api/auth/signup',
+        body({ email: 'user6@appstrax.tech', username: 'user_6' })
+      );
       assert.equal(res.status, 429);
       assert.ok(res.body.errors.form);
     });
