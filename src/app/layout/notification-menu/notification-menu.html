@@ -1,13 +1,15 @@
 <button
   type="button"
   class="btn-icon"
-  aria-label="Notifications"
+  [attr.aria-label]="
+    unreadCount() ? 'Notifications, ' + unreadCount() + ' unread' : 'Notifications'
+  "
   aria-haspopup="menu"
   [attr.aria-expanded]="open()"
   (click)="toggle()">
   <app-icon name="bell" />
-  @if (session.unreadCount()) {
-    <span class="badge">{{ session.unreadCount() }}</span>
+  @if (unreadCount()) {
+    <span class="badge">{{ unreadCount() }}</span>
   }
 </button>
 
@@ -16,17 +18,17 @@
     class="menu fade-in"
     role="menu">
     <div class="menu-head">
-      <span class="card-title">Reminders</span>
-      @if (session.unreadCount()) {
+      <span class="card-title">Notifications</span>
+      @if (unreadCount()) {
         <button
           type="button"
           class="head-link"
-          (click)="session.markNotificationsRead()">
+          (click)="markAllRead()">
           Mark all read
         </button>
       }
     </div>
-    @for (n of session.notifications(); track n.id) {
+    @for (n of items(); track n.id) {
       <button
         type="button"
         role="menuitem"
@@ -34,7 +36,7 @@
         (click)="go(n)">
         <span
           class="item-icon"
-          [class.is-brand]="n.icon === 'clock'">
+          [class.is-brand]="n.icon === 'clock' || n.icon === 'people'">
           <app-icon [name]="n.icon" />
         </span>
         <span class="stack">

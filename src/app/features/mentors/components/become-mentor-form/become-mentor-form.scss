@@ -1,0 +1,50 @@
+:host {
+  gap: var(--sp-4);
+  scroll-margin-top: 96px;
+}
+
+.section-title,
+.caption {
+  margin: 0;
+}
+
+.mine {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+
+  .row {
+    gap: var(--sp-3);
+    align-items: center;
+  }
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+form {
+  gap: var(--sp-3);
+}
+
+.two {
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+
+  > .field {
+    flex: 1 1 180px;
+    min-width: 0;
+  }
+}
+
+.btn-page {
+  align-self: flex-start;
+}
+
+.error {
+  color: var(--destructive);
+}

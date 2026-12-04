@@ -10,6 +10,8 @@
     "api": "tsx watch server/main.ts",
     "api:start": "tsx server/main.ts",
     "db:migrate": "tsx server/migrate.ts",
+    "db:mockdata": "tsx server/mockdata.ts",
+    "db:mockdata:clear": "tsx server/mockdata.ts --clear",
     "test:api": "DB_NAME=skills_ladder_test node --import tsx --test --test-concurrency=1 \"server/**/*.test.ts\" \"shared/**/*.test.ts\""
   },
   "private": true,

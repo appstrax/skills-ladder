@@ -1,6 +1,8 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 
 import { MESSAGES, type PublicUser, type SignupInput } from '@shared/auth-messages';
+
+import { ApiClient, type ApiReply } from './api-client';
 
 export type AuthUser = PublicUser;
 
@@ -20,6 +22,8 @@ interface AuthBody {
 /** Talks to the Skill Ladder API. The session itself lives in an HttpOnly cookie, never in JS. */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
+  private readonly api = inject(ApiClient);
+
   async signup(input: SignupInput): Promise<SignupResult> {
     const reply = await this.post('/api/auth/signup', input);
     if (!reply) return this.failure('network');
@@ -59,26 +63,8 @@ export class AuthService {
   }
 
   /** POSTs with a fresh CSRF token. Null means the API could not be reached. */
-  private async post(
-    path: string,
-    payload: unknown = {}
-  ): Promise<{ ok: boolean; status: number; body: AuthBody } | null> {
-    try {
-      const csrf = await fetch('/api/auth/csrf', { credentials: 'same-origin' });
-      if (!csrf.ok) return null;
-      const { token } = (await csrf.json()) as { token: string };
-      const response = await fetch(path, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
-        body: JSON.stringify(payload),
-      });
-      // Logout answers 204 with no body.
-      const body = (await response.json().catch(() => ({}))) as AuthBody;
-      return { ok: response.ok, status: response.status, body };
-    } catch {
-      return null;
-    }
+  private post(path: string, payload: unknown = {}): Promise<ApiReply<AuthBody> | null> {
+    return this.api.send<AuthBody>('POST', path, payload);
   }
 
   private failure(kind: SignupFailure): SignupResult {

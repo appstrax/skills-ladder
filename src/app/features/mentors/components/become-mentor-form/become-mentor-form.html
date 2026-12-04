@@ -1,0 +1,107 @@
+<h2 class="section-title">Become a mentor</h2>
+<p class="caption">
+  Help someone climb a path you know, or answer questions on a topic. You'll get a notification for
+  each new request.
+</p>
+
+@if (profiles().length) {
+  <ul class="mine">
+    @for (p of profiles(); track p.id) {
+      <li class="row">
+        <span class="pill pill--ink">{{ p.kind === 'path' ? 'Path' : 'Topic' }}</span>
+        <span class="grow">{{ areaName()(p.kind, p.area) }}</span>
+        <button
+          type="button"
+          class="head-link"
+          [disabled]="busy()"
+          [attr.aria-label]="'Stop mentoring ' + areaName()(p.kind, p.area)"
+          (click)="remove.emit(p)">
+          Stop
+        </button>
+      </li>
+    }
+  </ul>
+}
+
+<form
+  class="stack"
+  (submit)="submit($event)">
+  <div class="row two">
+    <div class="field">
+      <label
+        class="field-label"
+        for="become-kind"
+        >I can mentor</label
+      >
+      <select
+        id="become-kind"
+        class="select"
+        [value]="kind()"
+        (change)="setKind($any($event.target).value)">
+        <option value="path">A career path</option>
+        <option value="topic">A topic</option>
+      </select>
+    </div>
+    <div class="field">
+      <label
+        class="field-label"
+        for="become-area"
+        >{{ kind() === 'path' ? 'Path' : 'Topic' }}</label
+      >
+      <select
+        id="become-area"
+        class="select"
+        [value]="area()"
+        (change)="area.set($any($event.target).value)">
+        @for (a of areas(); track a.id) {
+          <option
+            [value]="a.id"
+            [selected]="a.id === area()">
+            {{ a.name }}
+          </option>
+        }
+      </select>
+      @if (errors()['area']) {
+        <span
+          class="caption error"
+          role="alert"
+          >{{ errors()['area'] }}</span
+        >
+      }
+    </div>
+  </div>
+  <div class="field">
+    <label
+      class="field-label"
+      for="become-bio"
+      >Short bio</label
+    >
+    <textarea
+      id="become-bio"
+      class="textarea"
+      rows="3"
+      [attr.maxlength]="bioMax"
+      placeholder="What you've built, and what people can ask you about."
+      aria-describedby="become-bio-count"
+      [value]="bio()"
+      (input)="bio.set($any($event.target).value)"></textarea>
+    <span
+      id="become-bio-count"
+      class="caption"
+      >{{ bio().length }} / {{ bioMax }} · at least {{ bioMin }} characters</span
+    >
+    @if (errors()['bio'] || errors()['form']) {
+      <span
+        class="caption error"
+        role="alert"
+        >{{ errors()['bio'] || errors()['form'] }}</span
+      >
+    }
+  </div>
+  <button
+    type="submit"
+    class="btn-page"
+    [disabled]="busy() || !valid()">
+    Join as mentor
+  </button>
+</form>
