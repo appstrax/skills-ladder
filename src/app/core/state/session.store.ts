@@ -73,7 +73,7 @@ function weekOf(): string {
 
 interface SessionState {
   user: SessionUser;
-  /** Placeholder role until auth exists; toggled from the top bar. */
+  /** Placeholder role until auth exists; toggled from the navbar. */
   role: UserRole;
   /** Career path; only meaningful once `pathChosen` is true. */
   pathId: string;
@@ -175,6 +175,10 @@ export const SessionStore = signalStore(
       fullName: computed(() => `${store.user().firstName} ${store.user().lastName}`),
       totalXp: computed(() => store.user().lifetimeXp + store.bonusXp()),
       pathPercent: computed(() => pathPercent(path(), store.courseRecords())),
+      /** Courses finished across every path. */
+      finishedCount: computed(
+        () => Object.values(store.courseRecords()).filter((r) => r.progress === 100).length
+      ),
       currentRungIndex: computed(() => currentRungIndex(path(), store.courseRecords())),
       /** Latest milestone signed off on my path; null before the first. */
       currentStage: computed(

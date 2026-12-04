@@ -18,7 +18,10 @@
   // layout
   --container-max: 1280px;
   --page-gutter: 24px;
-  --navbar-height: 64px;
+  // How much of the top of the screen the app shell covers: nothing beside the sidebar, the top bar
+  // on narrow screens. The shell sets it; pages use it for sticky offsets.
+  --shell-top-offset: 0px;
+  --sidebar-width: 244px;
   --drawer-width: 440px;
 
   // controls

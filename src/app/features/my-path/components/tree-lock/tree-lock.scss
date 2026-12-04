@@ -26,7 +26,7 @@
 
 .lock-card {
   position: sticky;
-  top: calc(var(--navbar-height) + var(--sp-8));
+  top: calc(var(--shell-top-offset) + var(--sp-8));
   max-width: 380px;
   display: flex;
   flex-direction: column;

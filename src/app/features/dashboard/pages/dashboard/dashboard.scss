@@ -68,67 +68,8 @@
   color: var(--muted-foreground);
 }
 
-// ---- main column -----------------------------------------------------------------
-.main {
-  gap: var(--sp-8);
-}
-
 .block {
   gap: 12px;
-}
-
-.climb {
-  gap: 16px;
-  padding: 24px;
-}
-
-.climb-head {
-  gap: 12px;
-}
-
-.climb-path {
-  font-size: var(--text-lg);
-  font-weight: var(--fw-bold);
-}
-
-.climb-next {
-  font-size: var(--text-base);
-  color: var(--muted-foreground);
-
-  strong {
-    color: var(--foreground);
-  }
-}
-
-// ---- Donkey Kong floor on the climb card ---------------------------------------------
-// Kong stands at the right end of a girder and rolls barrels along it.
-.dk-floor {
-  position: relative;
-  container-type: inline-size;
-  --kong-w: 54px;
-  height: 56px;
-  border-bottom: 6px solid var(--brand);
-  background: repeating-linear-gradient(90deg, var(--brand) 0 3px, transparent 3px 14px) bottom /
-    100% 3px no-repeat;
-}
-
-.dk-kong {
-  position: absolute;
-  right: 4px;
-  bottom: 0;
-  width: var(--kong-w);
-  height: 50px;
-  transform-origin: bottom;
-  animation: beat 1.4s ease-in-out infinite;
-}
-
-.dk-barrel {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 20px;
-  height: 20px;
-  animation: roll-left 7s linear infinite;
 }
 
 // ---- motion --------------------------------------------------------------------------
@@ -153,30 +94,6 @@
   }
 }
 
-@keyframes roll-left {
-  from {
-    transform: translateX(calc(100cqw - var(--kong-w) - 22px));
-    opacity: 1;
-  }
-  90% {
-    opacity: 1;
-  }
-  to {
-    transform: translateX(-20px);
-    opacity: 0;
-  }
-}
-
-@keyframes beat {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.06, 0.94);
-  }
-}
-
 @keyframes coin-spin {
   0%,
   60%,
@@ -191,9 +108,7 @@
 @media (prefers-reduced-motion: reduce) {
   .rise,
   .stat-icon--coins,
-  .stat-icon--trophy,
-  .dk-kong,
-  .dk-barrel {
+  .stat-icon--trophy {
     animation: none;
   }
 }

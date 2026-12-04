@@ -1,6 +1,7 @@
-<div class="bar container">
+<div class="side">
   <a
     routerLink="/dashboard"
+    class="brand"
     aria-label="Skill Ladder home">
     <app-logo />
   </a>
@@ -12,18 +13,22 @@
       <a
         [routerLink]="item.link"
         routerLinkActive="is-active"
-        ariaCurrentWhenActive="page"
-        >@if (item.link === '/my-path' && !session.careerUnlocked()) {
+        ariaCurrentWhenActive="page">
+        <app-icon
+          [name]="item.icon"
+          [size]="20" />
+        <span class="nav-label">{{ item.label }}</span>
+        @if (item.link === '/my-path' && !session.careerUnlocked()) {
           <app-icon
             class="nav-lock"
             name="lock"
             [size]="13" />
-        }{{ item.label }}</a
-      >
+        }
+      </a>
     }
   </nav>
 
-  <div class="actions">
+  <div class="foot">
     <button
       type="button"
       class="role-toggle"
@@ -33,21 +38,28 @@
       (click)="toggleAdmin()">
       <app-icon
         name="shield"
-        [size]="14" />{{ session.isAdmin() ? 'Admin' : 'Employee' }}
+        [size]="14" /><span class="role-label">{{ session.isAdmin() ? 'Admin' : 'Employee' }}</span>
     </button>
-    <span
-      class="xp-chip tabular"
-      title="Lifetime XP"
-      >{{ session.totalXp().toLocaleString('en-US') }} XP</span
-    >
-    <button
-      type="button"
-      class="btn-icon"
-      [attr.aria-label]="'Switch to ' + theme.next() + ' theme'"
-      (click)="theme.toggle()">
-      <app-icon [name]="themeIcons[theme.next()]" />
-    </button>
-    <app-notification-menu />
+
+    <div class="tools">
+      <button
+        type="button"
+        class="btn-icon"
+        [attr.aria-label]="'Switch to ' + theme.next() + ' theme'"
+        (click)="theme.toggle()">
+        <app-icon [name]="themeIcons[theme.next()]" />
+      </button>
+      <app-notification-menu placement="beside" />
+      <button
+        type="button"
+        class="btn-icon"
+        aria-label="Log out"
+        title="Log out"
+        (click)="logOut()">
+        <app-icon name="logout" />
+      </button>
+    </div>
+
     <a
       routerLink="/profile"
       routerLinkActive="is-active"
@@ -65,14 +77,10 @@
           [ringed]="true"
           [size]="36" />
       }
+      <span class="me-text">
+        <strong>{{ session.fullName() }}</strong>
+        <span class="me-sub">View profile</span>
+      </span>
     </a>
-    <button
-      type="button"
-      class="btn-icon"
-      aria-label="Log out"
-      title="Log out"
-      (click)="logOut()">
-      <app-icon name="logout" />
-    </button>
   </div>
 </div>

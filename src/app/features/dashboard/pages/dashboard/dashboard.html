@@ -1,5 +1,7 @@
 <div class="page stack">
+  @if (theme.mode() === 'retro') {
   <app-dk-backdrop />
+  }
 
   <section
     class="top rise"
@@ -46,59 +48,13 @@
     }
   </section>
 
-  @if (session.pathChosen()) {
   <section
-    class="stack main rise"
+    class="stack block rise"
     style="--i: 6">
-    <div class="stack block">
-      <app-section-head
-        title="Your climb"
-        link="/my-path"
-        linkLabel="Open my path" />
-      <div class="card stack climb">
-        <div class="row climb-head">
-          <span class="climb-path">{{ session.path().name }}</span>
-          <span class="pill pill--outline ml-auto">{{ session.pathPercent() }}% complete</span>
-        </div>
-        <app-rung-progress
-          [path]="session.path()"
-          [records]="session.courseRecords()" />
-        @if (session.nextStage(); as stage) {
-        <p class="climb-next">
-          Next stage: <strong>{{ stage.title }}</strong> · +{{ stage.xp }} XP
-        </p>
-        } @else {
-        <p class="climb-next">You have reached every stage on this path.</p>
-        }
-        <div
-          class="dk-floor"
-          aria-hidden="true">
-          @for (delay of [-2, -5.5]; track delay) {
-          <span
-            class="dk-barrel"
-            [style.animation-delay.s]="delay"
-            ><app-dk-sprite kind="barrel"
-          /></span>
-          }
-          <app-dk-sprite
-            class="dk-kong"
-            kind="kong" />
-        </div>
-      </div>
-    </div>
-
-    <div class="stack block">
-      <app-section-head
-        title="Continue learning"
-        [count]="inProgressCount() + ' in progress'"
-        link="/courses"
-        linkLabel="All courses" />
-      <div class="grid-cards">
-        @for (c of continueCourses(); track c.id) {
-        <app-course-card [course]="c" />
-        }
-      </div>
-    </div>
+    <app-section-head title="Leaderboard" />
+    @if (theme.mode() === 'retro') {
+    <app-dk-floor />
+    }
+    <app-leaderboard-card />
   </section>
-  }
 </div>

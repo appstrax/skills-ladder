@@ -1,3 +1,5 @@
+@use '../shell';
+
 :host {
   position: relative;
   display: inline-flex;
@@ -91,4 +93,16 @@
   flex: none;
   border-radius: var(--radius-full);
   background: var(--brand);
+}
+
+// In the sidebar the bell is near the bottom, so the menu is pinned beside the sidebar. Fixed, so
+// the sidebar can scroll without clipping it.
+@media (min-width: shell.$sidebar-min) {
+  :host(.beside) .menu {
+    position: fixed;
+    top: auto;
+    right: auto;
+    bottom: var(--sp-4);
+    left: calc(var(--sidebar-width) + 12px);
+  }
 }

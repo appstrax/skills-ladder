@@ -35,7 +35,7 @@
 
 .edit-bar {
   position: sticky;
-  top: calc(var(--navbar-height) + var(--sp-2));
+  top: calc(var(--shell-top-offset) + var(--sp-2));
   z-index: 10;
   gap: var(--sp-2);
   border: 2px solid var(--brand);

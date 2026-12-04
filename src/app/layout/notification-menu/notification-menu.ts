@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { AppNotification } from '../../core/models';
@@ -13,6 +13,7 @@ import { Icon } from '../../shared/components/icon/icon';
   host: {
     '(document:click)': 'onDocumentClick($event)',
     '(document:keydown.escape)': 'open.set(false)',
+    '[class.beside]': "placement() === 'beside'",
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -21,6 +22,8 @@ export class NotificationMenu {
   private readonly router = inject(Router);
   private readonly host = inject(ElementRef<HTMLElement>);
 
+  /** Where the menu opens: under the bell, or beside it when the bell is low in a sidebar. */
+  readonly placement = input<'below' | 'beside'>('below');
   readonly open = signal(false);
 
   toggle(): void {
