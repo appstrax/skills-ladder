@@ -34,14 +34,24 @@ describe('route table', () => {
     expect(await visit(page)).toBe(page);
   });
 
-  it('keeps guests out of the app and remembers where they were going', async () => {
+  it('shows the landing page at / to guests', async () => {
     signedIn(false);
-    expect(await visit('/courses')).toBe('/signin?returnUrl=%2Fcourses');
+    expect(await visit('/')).toBe('/');
+  });
+
+  it('sends signed-in users from / on to the app', async () => {
+    signedIn(true);
+    expect(await visit('/')).not.toBe('/');
+  });
+
+  it('keeps guests out of the app', async () => {
+    signedIn(false);
+    expect(await visit('/courses')).toBe('/signin');
   });
 
   it('keeps guests out of onboarding too', async () => {
     signedIn(false);
-    expect(await visit('/onboarding')).toMatch(/^\/signin\?returnUrl=%2Fonboarding/);
+    expect(await visit('/onboarding')).toBe('/signin');
   });
 
   it.each(['/signin', '/signup'])('sends signed-in users away from %s', async (page) => {
