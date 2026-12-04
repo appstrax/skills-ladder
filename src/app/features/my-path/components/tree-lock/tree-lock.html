@@ -1,0 +1,43 @@
+@if (locked()) {
+  <app-onboarding-checklist
+    layout="grid"
+    heading="Finish company onboarding first" />
+}
+
+<div class="gate">
+  <div
+    class="gate-content"
+    [class.is-locked]="locked()"
+    [attr.inert]="locked() ? '' : null"
+    [attr.aria-hidden]="locked() || null">
+    <ng-content />
+  </div>
+
+  @if (locked()) {
+    <div class="overlay">
+      <div class="lock-card">
+        <span class="lock-mark"
+          ><app-icon
+            name="lock"
+            [size]="28"
+            [strokeWidth]="2.4"
+        /></span>
+        @if (session.careerUnlocked()) {
+          <strong class="lock-title">Choose your career path</strong>
+          <span class="muted">Onboarding is done. Pick a path to open its tree.</span>
+          <a
+            class="btn-page"
+            routerLink="/onboarding/path"
+            [queryParams]="{ change: 1 }"
+            >Choose your career path</a
+          >
+        } @else {
+          <strong class="lock-title">Tree locked</strong>
+          <span class="muted"
+            >Finish the {{ courseCount }} onboarding courses above to unlock your career tree.</span
+          >
+        }
+      </div>
+    </div>
+  }
+</div>

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
@@ -9,7 +10,7 @@ import { NodeDot } from '../node-dot/node-dot';
 
 @Component({
   selector: 'app-node-drawer',
-  imports: [RouterLink, Icon, Avatar, NodeDot],
+  imports: [NgTemplateOutlet, RouterLink, Icon, Avatar, NodeDot],
   templateUrl: './node-drawer.html',
   styleUrl: './node-drawer.scss',
   host: { '(document:keydown.escape)': 'closed.emit()' },

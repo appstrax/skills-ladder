@@ -1,38 +1,50 @@
 import { ProgressState } from '../../../core/models';
+import { CourseRecords } from '../../../core/utils/path-progress.util';
 
-export interface TreeRungRow {
-  type: 'rung';
-  key: string;
-  index: number;
-  name: string;
-  state: ProgressState;
+/** Whose progress the tree shows. */
+export interface TreeContext {
+  records: CourseRecords;
+  signedOff: readonly string[];
+  /** The learner's own path: marks where they are and what to do next. */
+  mine: boolean;
 }
 
-export interface TreeModuleRow {
-  type: 'module';
-  key: string;
-  rungIndex: number;
-  moduleIndex: number;
-  side: 'left' | 'right';
+/** One course as a branch off the trunk. */
+export interface TreeCourseNode {
+  id: string;
   title: string;
   meta: string;
   xp: number;
   state: ProgressState;
-  rungState: ProgressState;
-  /** Tier level (1–5) of the hardest course, drives the accent colour. */
+  /** Tier level (1–5), drives the accent colour. */
   tierLevel: number;
+  side: 'left' | 'right';
+  /** On a rung above the learner's: they can start it, they're just skipping ahead. */
+  ahead: boolean;
+  /** The recommended next course. */
+  next: boolean;
+  /** Retired from the catalogue: admins see it to remove it, learners only if they finished it. */
+  archived: boolean;
 }
 
-export interface TreeStageRow {
-  type: 'stage';
-  key: string;
-  rungIndex: number;
+/** A career stage reached after a rung. */
+export interface TreeStageNode {
+  id: string;
   title: string;
   xp: number;
   state: ProgressState;
 }
 
-export type TreeRow = TreeRungRow | TreeModuleRow | TreeStageRow;
+/** A rung with its courses and the career stages that follow it. */
+export interface TreeRung {
+  index: number;
+  name: string;
+  state: ProgressState;
+  /** The rung the learner is working on. */
+  here: boolean;
+  courses: TreeCourseNode[];
+  stages: TreeStageNode[];
+}
 
 export interface DrawerListItem {
   chip: string;
@@ -42,6 +54,8 @@ export interface DrawerListItem {
   title: string;
   end: string;
   endDone?: boolean;
+  /** Opens the course. */
+  link?: string;
 }
 
 export interface DrawerFact {
@@ -57,11 +71,13 @@ export interface DrawerAction {
 }
 
 export interface DrawerDetail {
-  kind: 'module' | 'stage';
+  kind: 'course' | 'stage';
   kicker: string;
   title: string;
   state: ProgressState;
   tierLevel?: number;
+  /** Extra label beside the state, e.g. "Ahead of your rung". */
+  note?: string;
   facts: DrawerFact[];
   listTitle: string;
   list: DrawerListItem[];

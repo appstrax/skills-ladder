@@ -13,7 +13,9 @@
         <h1 class="page-title">{{ p.name }}</h1>
         <span class="muted stage-line">
           @if (isMine()) {
-            You are a {{ p.stages[0] }}
+            You are {{ stageTitle() ? 'a ' + stageTitle() : 'an FDE' }}
+          } @else if (session.treeLocked() || editing()) {
+            Starts after FDE Foundation
           } @else {
             Starts after FDE Foundation ·
             <button
@@ -25,6 +27,14 @@
           }
         </span>
       </div>
+      @if (session.isAdmin() && !editing()) {
+        <button
+          type="button"
+          class="btn-page-secondary"
+          (click)="startEditing()">
+          Edit ladder
+        </button>
+      }
       <div class="stack progress">
         <div class="row progress-label">
           <span class="muted">Path progress</span><strong class="ml-auto">{{ pct() }}%</strong>
@@ -35,121 +45,109 @@
       </div>
     </section>
 
-    <section
-      class="tree-panel"
-      [attr.aria-label]="p.name + ' tree'">
-      <div class="tree">
-        @for (r of rows(); track r.key; let first = $first) {
-          @switch (r.type) {
-            @case ('rung') {
-              <div class="rung-row">
-                <span
-                  class="trunk"
-                  [style.height.px]="first ? 0 : 20"
-                  [class.is-lit]="r.state === 'done' || r.state === 'progress'"></span>
-                <div
-                  class="rung-box"
-                  [class]="'is-' + r.state">
-                  <app-node-dot
-                    [state]="r.state"
-                    [size]="44"
-                    >{{ r.index + 1 }}</app-node-dot
-                  >
-                  <div class="stack">
-                    <strong class="rung-name">{{ r.name }}</strong>
-                    <span class="caption">Rung {{ r.index + 1 }} · {{ labels[r.state] }}</span>
-                  </div>
-                </div>
-                <span
-                  class="trunk trunk--out"
-                  [class.is-lit]="r.state === 'done'"></span>
-              </div>
-            }
-            @case ('module') {
-              <div class="module-row">
-                <div class="side side--left">
-                  @if (r.side === 'left') {
-                    <ng-container
-                      *ngTemplateOutlet="moduleCard; context: { $implicit: r }" />
-                    <span
-                      class="branch"
-                      [class.is-lit]="r.state === 'done'"></span>
-                  }
-                </div>
-                <div class="center">
-                  <span
-                    class="trunk trunk--full"
-                    [class.is-lit]="r.rungState === 'done'"></span>
-                </div>
-                <div class="side">
-                  @if (r.side === 'right') {
-                    <span
-                      class="branch"
-                      [class.is-lit]="r.state === 'done'"></span>
-                    <ng-container
-                      *ngTemplateOutlet="moduleCard; context: { $implicit: r }" />
-                  }
-                </div>
-              </div>
-            }
-            @case ('stage') {
-              <div class="stage-row">
-                <span
-                  class="trunk trunk--out"
-                  [class.is-lit]="r.state === 'done'"></span>
-                <button
-                  type="button"
-                  class="stage-card lift"
-                  [class]="'is-' + r.state"
-                  (click)="openStage(r.rungIndex)">
-                  <app-node-dot
-                    [state]="r.state"
-                    [size]="26"
-                    [diamond]="true" />
-                  <span class="stack">
-                    <span class="stage-kicker">Career stage · {{ labels[r.state] }}</span>
-                    <span class="stage-title">{{ r.title }}</span>
-                  </span>
-                  <span class="stage-xp">+{{ r.xp }}</span>
-                </button>
-              </div>
-            }
+    @if (editing()) {
+      <section
+        class="card stack edit-bar"
+        aria-label="Editing the ladder">
+        <div class="row wrap edit-bar-row">
+          <span class="stack edit-bar-text">
+            <strong>Editing the ladder</strong>
+            <span class="caption"
+              >Drag courses to move them. Click a course or career stage to change it.</span
+            >
+          </span>
+          @if (dirty()) {
+            <span class="pill pill--brand">Unsaved changes</span>
           }
-        }
-      </div>
-    </section>
-
-    <section class="stack others">
-      <span class="label-caps">Explore other paths</span>
-      <div class="row wrap">
-        @for (o of otherPaths(); track o.id) {
-          <a
+          <button
+            type="button"
             class="btn-chip"
-            [routerLink]="['/my-path', o.id]"
-            >{{ o.name }}</a
-          >
+            (click)="panel.set({ kind: 'categories' })">
+            Categories
+          </button>
+          <button
+            type="button"
+            class="btn-chip"
+            (click)="addStage()">
+            <app-icon
+              name="plus"
+              [size]="14" />Add career stage
+          </button>
+          <button
+            type="button"
+            class="btn-page-secondary"
+            (click)="cancel()">
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="btn-page"
+            [disabled]="!dirty() || errors().length > 0"
+            (click)="save()">
+            Save ladder
+          </button>
+        </div>
+        @if (errors().length) {
+          <ul
+            class="edit-errors"
+            role="alert">
+            @for (e of errors(); track $index) {
+              <li>{{ e }}</li>
+            }
+          </ul>
         }
-      </div>
-    </section>
+      </section>
+      <ng-container *ngTemplateOutlet="tree" />
+    } @else {
+      @if (session.isAdmin() && !session.treeLocked()) {
+        <section
+          class="row wrap preview-bar"
+          aria-label="Preview completion animations">
+          <span class="caption">Preview a finished course</span>
+          @for (option of previewOptions; track option.label) {
+            <button
+              type="button"
+              class="btn-chip"
+              (click)="previewCelebration(option.kind)">
+              {{ option.label }}
+            </button>
+          }
+        </section>
+      }
+      <app-tree-lock>
+        <ng-container *ngTemplateOutlet="tree" />
+      </app-tree-lock>
+
+      <section class="stack others">
+        <span class="label-caps">Explore other paths</span>
+        <div class="row wrap">
+          @for (o of otherPaths(); track o.id) {
+            <a
+              class="btn-chip"
+              [routerLink]="['/my-path', o.id]"
+              >{{ o.name }}</a
+            >
+          }
+        </div>
+      </section>
+    }
   </div>
 
-  <ng-template
-    #moduleCard
-    let-r>
-    <button
-      type="button"
-      class="module-card lift"
-      [class]="'tier-' + r.tierLevel + ' is-' + r.state"
-      (click)="openModule(r.rungIndex, r.moduleIndex)">
-      <app-node-dot
-        [state]="r.state"
-        [size]="14" />
-      <span class="stack module-text">
-        <span class="module-title">{{ r.title }}</span>
-        <span class="caption">{{ r.meta }}</span>
-      </span>
-      <span class="module-xp tabular">+{{ r.xp }}</span>
-    </button>
+  <ng-template #tree>
+    @if (shown(); as s) {
+      <app-path-tree-view
+        [path]="s"
+        [context]="context()"
+        [editable]="editing()"
+        [selectedId]="selectedId()"
+        [celebrating]="session.pendingCelebrations()"
+        [paused]="detail() !== null"
+        (courseSelected)="openCourse($event)"
+        (stageSelected)="openStage($event)"
+        (courseDropped)="dropCourse($event)"
+        (addCourse)="panel.set({ kind: 'add', rungIndex: $event })"
+        (moveRung)="moveRung($event.rungIndex, $event.by)" />
+    }
   </ng-template>
 
   @if (detail(); as d) {
@@ -157,6 +155,14 @@
       [detail]="d"
       (closed)="close()"
       (action)="onAction($event)" />
+  }
+
+  @if (editing() && draft() && panel(); as target) {
+    <app-ladder-panel
+      [path]="draft()!"
+      [target]="target"
+      (changed)="update($event)"
+      (closed)="panel.set(null)" />
   }
 } @else {
   <div class="empty-state">

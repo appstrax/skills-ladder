@@ -1,99 +1,177 @@
-import { CareerPath, Course, ProgressState } from '../models';
+import {
+  CareerPath,
+  CatalogueCourse,
+  Course,
+  CourseRecord,
+  Milestone,
+  PathCourse,
+  ProgressState,
+  Rung,
+} from '../models';
 import { xpFor } from './tier.util';
 
-// Placeholder progress model.
-// On the learner's own path: rungs 1–2 done, rung 3 in progress, rung 4 open, the rest locked.
-// Other paths are shown as "open" so they can be explored.
-// Replace with real progress from the API when it exists.
+// Progress comes from the learner's course records, so courses can be finished in any order.
+// Nothing is locked: rungs only guide the order, and milestones still need every course up to
+// them plus manager sign-off.
+
+/** Course id → the learner's record of it. */
+export type CourseRecords = Readonly<Record<string, CourseRecord>>;
 
 export const PROGRESS_LABEL: Record<ProgressState, string> = {
   done: 'Completed',
   progress: 'In progress',
   open: 'Not started',
-  locked: 'Locked',
 };
 
-/** Rung index after which a career stage is reached → stage index. */
-export const STAGE_AFTER_RUNG: Record<number, number> = { 1: 0, 3: 1, 5: 2 };
-export const STAGE_REWARD_XP = [250, 500, 1000];
+export const AHEAD_LABEL = 'Ahead of your rung';
 
-const COURSE_HOURS = ['1h 30m', '2h', '3h', '3h 30m', '4h', '5h', '6h', '7h', '9h', '14h'];
-const COURSE_LESSONS = [6, 7, 9, 10, 12, 13, 14, 15, 17, 22];
-const IN_PROGRESS_PCT = [0, 45, 10];
-
-export function rungState(isMine: boolean, ri: number): ProgressState {
-  if (!isMine) return 'open';
-  if (ri < 2) return 'done';
-  if (ri === 2) return 'progress';
-  if (ri === 3) return 'open';
-  return 'locked';
+/** Unfinished work above the learner's rung: open to start, just ahead of where they are. */
+export function isAhead(currentRung: number, ri: number, state: ProgressState): boolean {
+  return currentRung >= 0 && ri > currentRung && state !== 'done';
 }
 
-export function moduleState(isMine: boolean, ri: number, mi: number): ProgressState {
-  const r = rungState(isMine, ri);
-  if (r !== 'progress') return r;
-  return mi === 0 ? 'done' : 'progress';
+export function courseProgress(records: CourseRecords, course: PathCourse): number {
+  return records[course.id]?.progress ?? 0;
 }
 
-export function courseState(isMine: boolean, ri: number, mi: number, ci: number): ProgressState {
-  const m = moduleState(isMine, ri, mi);
-  if (m !== 'progress') return m;
-  return ci === 0 ? 'done' : 'progress';
+export function courseState(records: CourseRecords, course: PathCourse): ProgressState {
+  const record = records[course.id];
+  if (!record) return 'open';
+  return record.progress >= 100 ? 'done' : 'progress';
 }
 
-export function courseProgress(isMine: boolean, ri: number, mi: number, ci: number): number {
-  const s = courseState(isMine, ri, mi, ci);
-  if (s === 'done') return 100;
-  if (s === 'progress') return IN_PROGRESS_PCT[ci] ?? 0;
-  return 0;
+/** Done once every course is done; in progress as soon as any is started. */
+function combine(states: ProgressState[]): ProgressState {
+  if (!states.length) return 'open';
+  if (states.every((s) => s === 'done')) return 'done';
+  return states.some((s) => s !== 'open') ? 'progress' : 'open';
 }
 
-export function pathPercent(path: CareerPath, isMine: boolean): number {
-  let total = 0;
-  let done = 0;
-  path.rungs.forEach((r, ri) =>
-    r.modules.forEach((m, mi) =>
-      m.courses.forEach((_, ci) => {
-        total++;
-        if (courseState(isMine, ri, mi, ci) === 'done') done++;
-      })
-    )
+/**
+ * The path as a learner sees it. An archived course drops out, so it no longer counts towards
+ * rungs or milestones, unless the learner already finished it: that stays theirs.
+ */
+export function forLearner(path: CareerPath, records: CourseRecords): CareerPath {
+  return {
+    ...path,
+    rungs: path.rungs.map((r) => ({
+      ...r,
+      courses: r.courses.filter((c) => !c.archived || courseState(records, c) === 'done'),
+    })),
+  };
+}
+
+/** Every course on a path, in ladder order. */
+export function pathCourses(path: CareerPath): PathCourse[] {
+  return path.rungs.flatMap((r) => r.courses);
+}
+
+/** Share of the courses that are finished, 0–100. */
+export function percentDone(records: CourseRecords, courses: PathCourse[]): number {
+  const done = courses.filter((c) => courseState(records, c) === 'done').length;
+  return courses.length ? Math.round((done / courses.length) * 100) : 0;
+}
+
+export function rungState(records: CourseRecords, rung: Rung): ProgressState {
+  return combine(rung.courses.map((c) => courseState(records, c)));
+}
+
+export function rungPercent(records: CourseRecords, rung: Rung): number {
+  return percentDone(records, rung.courses);
+}
+
+/** The rung the learner is working on: the first one with unfinished courses; -1 once all done. */
+export function currentRungIndex(path: CareerPath, records: CourseRecords): number {
+  return path.rungs.findIndex((r) => r.courses.length > 0 && rungState(records, r) !== 'done');
+}
+
+/** Recommended next course: the first one in progress, else the first not started. */
+export function nextCourse(path: CareerPath, records: CourseRecords): PathCourse | null {
+  const all = pathCourses(path);
+  return (
+    all.find((c) => courseState(records, c) === 'progress') ??
+    all.find((c) => courseState(records, c) === 'open') ??
+    null
   );
-  return total ? Math.round((done / total) * 100) : 0;
 }
 
-export function moduleXp(path: CareerPath, ri: number, mi: number): number {
-  return path.rungs[ri].modules[mi].courses.reduce((sum, c) => sum + xpFor(c.weight), 0);
+export function pathPercent(path: CareerPath, records: CourseRecords): number {
+  return percentDone(records, pathCourses(path));
 }
 
-export function courseId(pathId: string, ri: number, mi: number, ci: number): string {
-  return `${pathId}.${ri}.${mi}.${ci}`;
+/** Milestones in ladder order. */
+export function sortedMilestones(path: CareerPath): Milestone[] {
+  return [...path.milestones].sort((a, b) => a.afterRung - b.afterRung);
 }
 
-/** Flattens a path into catalogue courses with placeholder status/progress. */
-export function coursesForPath(path: CareerPath, isMine: boolean): Course[] {
-  const out: Course[] = [];
-  path.rungs.forEach((r, ri) =>
-    r.modules.forEach((m, mi) =>
-      m.courses.forEach((c, ci) => {
-        out.push({
-          id: courseId(path.id, ri, mi, ci),
-          pathId: path.id,
-          pathName: path.name,
-          rungIndex: ri,
-          rungName: r.name,
-          moduleIndex: mi,
-          module: m.title,
-          title: c.title,
-          weight: c.weight,
-          xp: xpFor(c.weight),
-          hours: COURSE_HOURS[c.weight - 1],
-          lessons: COURSE_LESSONS[c.weight - 1],
-          status: courseState(isMine, ri, mi, ci),
-          progress: courseProgress(isMine, ri, mi, ci),
-        });
-      })
-    )
+/** Every course up to and including the milestone's rung is finished. */
+export function milestoneReady(path: CareerPath, records: CourseRecords, m: Milestone): boolean {
+  return path.rungs
+    .slice(0, m.afterRung + 1)
+    .flatMap((r) => r.courses)
+    .every((c) => courseState(records, c) === 'done');
+}
+
+/** Done once signed off; in progress while it waits for sign-off; open until then. */
+export function milestoneState(
+  path: CareerPath,
+  records: CourseRecords,
+  signedOff: readonly string[],
+  m: Milestone
+): ProgressState {
+  if (signedOff.includes(m.id)) return 'done';
+  return milestoneReady(path, records, m) ? 'progress' : 'open';
+}
+
+/**
+ * Placeholder starting progress for a newly chosen path: rungs 1–2 done, rung 3 under way.
+ * Replace with real progress from the API when it exists.
+ */
+export function seedRecords(path: CareerPath): Record<string, CourseRecord> {
+  const records: Record<string, CourseRecord> = {};
+  const rung3Pct = [100, 100, 100, 100, 45, 10];
+  path.rungs.slice(0, 3).forEach((r, ri) =>
+    r.courses.forEach((c, ci) => {
+      const progress = ri < 2 ? 100 : (rung3Pct[ci] ?? 0);
+      if (!progress) return;
+      records[c.id] = { title: c.title, xp: xpFor(c.weight), progress, finishedOn: null };
+    })
   );
-  return out;
+  return records;
+}
+
+/** A catalogue course with the learner's progress, and its place on a path if it has one. */
+export function toCourse(
+  c: CatalogueCourse,
+  records: CourseRecords,
+  category: string,
+  place: { path: CareerPath; rungIndex: number } | null
+): Course {
+  return {
+    id: c.id,
+    pathId: place?.path.id ?? null,
+    pathName: place?.path.name ?? null,
+    rungIndex: place?.rungIndex ?? null,
+    rungName: place ? place.path.rungs[place.rungIndex].name : null,
+    categoryId: c.categoryId,
+    category,
+    title: c.title,
+    weight: c.weight,
+    xp: xpFor(c.weight),
+    hours: c.hours,
+    lessons: c.lessons,
+    status: courseState(records, c),
+    progress: courseProgress(records, c),
+  };
+}
+
+/** A path's courses, in ladder order, with the learner's status and progress. */
+export function coursesForPath(
+  path: CareerPath,
+  records: CourseRecords,
+  categoryName: (id: string) => string
+): Course[] {
+  return path.rungs.flatMap((r, rungIndex) =>
+    r.courses.map((c) => toCourse(c, records, categoryName(c.categoryId), { path, rungIndex }))
+  );
 }

@@ -3,62 +3,84 @@ import { Location } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
 import { CareerPathsService } from '../../../../core/services/career-paths.service';
+import { CourseCatalogueService } from '../../../../core/services/course-catalogue.service';
 import { SessionStore } from '../../../../core/state/session.store';
 import { courseOverview } from '../../../../core/utils/course-overview.util';
 import { formatRand } from '../../../../core/utils/format.util';
-import { PROGRESS_LABEL } from '../../../../core/utils/path-progress.util';
+import { AHEAD_LABEL, isAhead, PROGRESS_LABEL } from '../../../../core/utils/path-progress.util';
 import { padWeight, tierClass, tierFor } from '../../../../core/utils/tier.util';
 import { Icon } from '../../../../shared/components/icon/icon';
 import { ProgressBar } from '../../../../shared/components/progress-bar/progress-bar';
 import { ToastService } from '../../../../shared/components/toast/toast.service';
 import { WeightPips } from '../../../../shared/components/weight-pips/weight-pips';
+import { CourseForm } from '../../components/course-form/course-form';
 
-/** Placeholder course page: overview, enrolment request, outline and module siblings. */
+/**
+ * A catalogue course: overview, enrolment request, outline and the other courses on its rung.
+ * Placed on the learner's own path when it's there. Admins can edit or archive it.
+ */
 @Component({
   selector: 'app-course-details',
-  imports: [RouterLink, Icon, ProgressBar, WeightPips],
+  imports: [RouterLink, Icon, ProgressBar, WeightPips, CourseForm],
   templateUrl: './course-details.html',
   styleUrl: './course-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseDetails {
   private readonly paths = inject(CareerPathsService);
-  private readonly session = inject(SessionStore);
+  private readonly catalogue = inject(CourseCatalogueService);
+  protected readonly session = inject(SessionStore);
   private readonly toast = inject(ToastService);
   private readonly location = inject(Location);
 
-  /** Route param `:id` — `<pathId>.<rung>.<module>.<course>` */
+  /** Route param `:id` — a catalogue course id. */
   readonly id = input.required<string>();
 
-  readonly pathId = computed(() => this.id().split('.')[0]);
-  readonly isMine = computed(() => this.pathId() === this.session.pathId());
-  readonly all = computed(() => this.paths.coursesFor(this.pathId(), this.isMine()));
-  readonly course = computed(() => this.all().find((c) => c.id === this.id()) ?? null);
-
-  readonly siblings = computed(() => {
+  /** The catalogue entry itself. */
+  readonly entry = computed(() => this.catalogue.byId(this.id()));
+  /** The course with the learner's progress, placed on their own path when it's there. */
+  readonly course = computed(() =>
+    this.paths.course(this.id(), this.session.courseRecords(), this.session.pathId())
+  );
+  readonly isMine = computed(() => this.course()?.pathId === this.session.pathId());
+  /** Above the learner's current rung: they can start it, they're just skipping ahead. */
+  readonly ahead = computed(() => {
     const c = this.course();
-    if (!c) return [];
-    return this.all().filter(
-      (s) => s.rungIndex === c.rungIndex && s.moduleIndex === c.moduleIndex
+    return (
+      !!c &&
+      c.rungIndex !== null &&
+      this.isMine() &&
+      isAhead(this.session.currentRungIndex(), c.rungIndex, c.status)
     );
   });
+  readonly aheadLabel = AHEAD_LABEL;
+
+  /** The other courses on the same rung, when the course is on a path. */
+  readonly siblings = computed(() => {
+    const c = this.course();
+    if (!c?.pathId || c.rungIndex === null) return [];
+    return this.paths
+      .coursesFor(c.pathId, this.session.courseRecords())
+      .filter((s) => s.rungIndex === c.rungIndex);
+  });
+
+  // Admin
+  readonly editing = signal(false);
+  readonly confirmingArchive = signal(false);
 
   readonly tier = computed(() => tierFor(this.course()?.weight ?? 1));
   readonly tierCls = computed(() => tierClass(this.course()?.weight ?? 1));
   readonly weightPad = computed(() => padWeight(this.course()?.weight ?? 1));
   readonly statusLabel = computed(() => PROGRESS_LABEL[this.course()?.status ?? 'open']);
-  readonly moduleLink = computed(() => {
+  /** The course on its path tree, with its details open. */
+  readonly treeLink = computed(() => {
     const c = this.course();
-    return c
-      ? { path: ['/my-path', c.pathId], query: { module: `${c.rungIndex}-${c.moduleIndex}` } }
-      : null;
+    return c?.pathId ? { path: ['/my-path', c.pathId], query: { course: c.id } } : null;
   });
 
   readonly overview = computed(() => {
-    const c = this.course();
-    if (!c) return null;
-    const module = this.paths.byId(c.pathId)?.rungs[c.rungIndex]?.modules[c.moduleIndex];
-    return courseOverview(c, module?.description ?? '');
+    const e = this.entry();
+    return e ? courseOverview(e, this.catalogue.categoryName(e.categoryId)) : null;
   });
   readonly priceLabel = computed(() => formatRand(this.overview()?.price ?? 0));
 
@@ -66,8 +88,13 @@ export class CourseDetails {
   readonly request = computed(
     () => this.session.enrolmentRequests().find((r) => r.courseId === this.id()) ?? null
   );
-  /** Not-started courses are joined by request; started or finished ones already are. */
-  readonly needsEnrolment = computed(() => this.course()?.status === 'open');
+  /**
+   * Paid courses need manager approval before they start; free ones start straight away.
+   * Either way the learner's rung never blocks a course.
+   */
+  readonly needsEnrolment = computed(
+    () => this.course()?.status === 'open' && (this.overview()?.price ?? 0) > 0
+  );
 
   readonly startOptions = ['As soon as possible', 'Next week', 'Next month', 'Next quarter'];
   readonly formOpen = signal(false);
@@ -81,10 +108,8 @@ export class CourseDetails {
         return 'Review this course';
       case 'progress':
         return 'Continue course';
-      case 'locked':
-        return 'See what unlocks it';
       default:
-        return 'Request enrolment';
+        return this.needsEnrolment() ? 'Request enrolment' : 'Start course';
     }
   });
 
@@ -104,19 +129,32 @@ export class CourseDetails {
 
   primary(): void {
     const c = this.course();
-    if (!c) return;
+    if (!c || this.session.treeLocked()) return;
     if (this.needsEnrolment()) {
-      this.formOpen.set(true);
-      // Let the form render, then bring it into view.
-      setTimeout(() => document.getElementById('enrol')?.scrollIntoView({ behavior: 'smooth' }));
-    } else if (c.status === 'locked') {
-      this.toast.show(`Finish ${c.rungIndex > 0 ? 'the rung before' : 'Foundations'} to unlock this`, 'info');
+      this.openRequest();
+    } else if (c.status === 'open') {
+      this.session.startCourse(this.entry()!);
+      this.toast.show(`Started ${c.title}`);
     } else if (c.status === 'done') {
       this.toast.show('Head to the team feed on your dashboard to review it', 'info');
     } else {
       // Placeholder: the course player will open here.
       this.toast.show('Course player coming soon', 'info');
     }
+  }
+
+  /** Placeholder for the course player reporting completion. */
+  finish(): void {
+    const c = this.course();
+    if (c && !this.session.treeLocked() && this.session.finishCourse(this.entry()!)) {
+      this.toast.show(`Course finished · +${c.xp} XP`);
+    }
+  }
+
+  openRequest(): void {
+    this.formOpen.set(true);
+    // Let the form render, then bring it into view.
+    setTimeout(() => document.getElementById('enrol')?.scrollIntoView({ behavior: 'smooth' }));
   }
 
   sendRequest(): void {
@@ -129,6 +167,23 @@ export class CourseDetails {
     this.formOpen.set(false);
     this.formError.set('');
     this.toast.show('Enrolment request sent to your manager');
+  }
+
+  /** Placeholder for a manager approving the request: the course starts. */
+  approveRequest(): void {
+    const c = this.course();
+    if (!c || !this.session.isAdmin()) return;
+    this.session.cancelEnrolment(c.id);
+    this.session.startCourse(this.entry()!);
+    this.toast.show(`Enrolment approved · ${c.title} started`);
+  }
+
+  /** Archived courses leave the catalogue and the path picker, but stay on paths using them. */
+  setArchived(archived: boolean): void {
+    if (!this.session.isAdmin()) return;
+    this.catalogue.setArchived(this.id(), archived);
+    this.confirmingArchive.set(false);
+    this.toast.show(archived ? 'Course archived' : 'Course restored', 'info');
   }
 
   cancelRequest(): void {

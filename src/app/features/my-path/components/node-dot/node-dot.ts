@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import { ProgressState } from '../../../../core/models';
 
-/** Status circle: filled = done, ringed = in progress, outline = open/locked. */
+/** Status circle: filled = done, ringed = in progress, outline = open. */
 @Component({
   selector: 'app-node-dot',
   template: `<ng-content />`,

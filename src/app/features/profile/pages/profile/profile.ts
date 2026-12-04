@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { CareerPathsService } from '../../../../core/services/career-paths.service';
 import { SessionStore } from '../../../../core/state/session.store';
 import { formatNumber } from '../../../../core/utils/format.util';
+import { rungState } from '../../../../core/utils/path-progress.util';
 import { Avatar } from '../../../../shared/components/avatar/avatar';
 import { CharacterSprite } from '../../../../shared/components/character-sprite/character-sprite';
 import { ProgressBar } from '../../../../shared/components/progress-bar/progress-bar';
@@ -38,22 +39,16 @@ export class Profile {
   readonly badges = BADGE_GROUPS;
   readonly week = WEEK_ACTIVITY;
 
-  readonly courses = computed(() => this.paths.coursesFor(this.session.pathId(), true));
-  readonly coursesDone = computed(() => this.courses().filter((c) => c.status === 'done').length);
-  readonly modulesTotal = computed(() =>
-    this.session.path().rungs.reduce((n, r) => n + r.modules.length, 0)
+  readonly courses = computed(() =>
+    this.paths.coursesFor(this.session.pathId(), this.session.courseRecords())
   );
-  readonly modulesDone = computed(() => {
-    const done = new Set<string>();
-    const all = new Map<string, number>();
-    this.courses().forEach((c) => {
-      const key = `${c.rungIndex}-${c.moduleIndex}`;
-      all.set(key, (all.get(key) ?? 0) + 1);
-      if (c.status === 'done') done.add(key + ':' + c.id);
-    });
-    return [...all.entries()].filter(
-      ([key, count]) => [...done].filter((d) => d.startsWith(key + ':')).length === count
-    ).length;
+  readonly coursesDone = computed(() => this.courses().filter((c) => c.status === 'done').length);
+  readonly rungsTotal = computed(() => this.session.path().rungs.length);
+  readonly rungsDone = computed(() => {
+    const records = this.session.courseRecords();
+    return this.session
+      .path()
+      .rungs.filter((r) => r.courses.length && rungState(records, r) === 'done').length;
   });
   readonly coursesToNextRank = computed(() => {
     // Expert starts at 60% of the path.
@@ -67,7 +62,11 @@ export class Profile {
     Math.round((this.session.user().levelXp / this.session.user().levelXpTarget) * 100)
   );
   readonly xpLabel = computed(() => formatNumber(this.session.totalXp()));
-  readonly rung = computed(() => this.session.currentRungIndex() + 1);
+  /** Rung being worked on; the top rung once the whole ladder is done. */
+  readonly rung = computed(() => {
+    const current = this.session.currentRungIndex();
+    return current < 0 ? this.session.path().rungs.length : current + 1;
+  });
 
   readonly format = formatNumber;
 }

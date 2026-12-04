@@ -1,22 +1,50 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  viewChild,
+} from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 
+import { CareerPath } from '../../../../core/models';
 import { CareerPathsService } from '../../../../core/services/career-paths.service';
 import { SessionStore } from '../../../../core/state/session.store';
-import { pathPercent, PROGRESS_LABEL } from '../../../../core/utils/path-progress.util';
+import { forLearner, pathPercent } from '../../../../core/utils/path-progress.util';
 import { Icon } from '../../../../shared/components/icon/icon';
 import { ProgressBar } from '../../../../shared/components/progress-bar/progress-bar';
 import { ToastService } from '../../../../shared/components/toast/toast.service';
-import { NodeDot } from '../../components/node-dot/node-dot';
+import { LadderPanel, PanelTarget } from '../../components/ladder-panel/ladder-panel';
 import { NodeDrawer } from '../../components/node-drawer/node-drawer';
-import { DrawerAction } from '../../models/path-tree.model';
-import { buildTreeRows, moduleDetail, stageDetail } from '../../utils/path-tree.util';
+import { CourseDrop, PathTreeView } from '../../components/path-tree-view/path-tree-view';
+import { TreeLock } from '../../components/tree-lock/tree-lock';
+import { Celebration } from '../../models/celebration.model';
+import { DrawerAction, TreeContext } from '../../models/path-tree.model';
+import { CELEBRATION_LABEL, CELEBRATIONS, pickCelebration } from '../../utils/celebration.util';
+import { addMilestone, ladderErrors, moveCourse, moveRung } from '../../utils/ladder-edit.util';
+import { courseDetail, stageDetail } from '../../utils/path-tree.util';
 
-/** One path as a branching tree. Selection lives in the URL so it can be shared/back-navigated. */
+/**
+ * One path as a branching tree, one course per branch. Selection lives in the URL so it can be
+ * shared and back-navigated. Admins can switch to edit mode and change the ladder in place.
+ */
 @Component({
   selector: 'app-path-tree',
-  imports: [NgTemplateOutlet, RouterLink, Icon, ProgressBar, NodeDot, NodeDrawer],
+  imports: [
+    NgTemplateOutlet,
+    RouterLink,
+    Icon,
+    ProgressBar,
+    LadderPanel,
+    NodeDrawer,
+    PathTreeView,
+    TreeLock,
+  ],
   templateUrl: './path-tree.html',
   styleUrl: './path-tree.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,41 +56,107 @@ export class PathTree {
   protected readonly session = inject(SessionStore);
 
   readonly pathId = input.required<string>();
-  /** ?module=<rung>-<module> */
-  readonly module = input<string>();
-  /** ?stage=<rung> */
+  /** ?course=<course id> */
+  readonly course = input<string>();
+  /** ?stage=<milestone id> */
   readonly stage = input<string>();
+  /** ?module=<rung>-<group>: older links, before each branch was one course. */
+  readonly module = input<string>();
 
-  readonly labels = PROGRESS_LABEL;
-
+  /** The saved ladder, as admins edit it. */
   readonly path = computed(() => this.paths.byId(this.pathId()));
+  /** The ladder as the learner sees it: archived courses only if they finished them. */
+  readonly learnerPath = computed(() => {
+    const p = this.path();
+    return p ? forLearner(p, this.session.courseRecords()) : null;
+  });
   readonly isMine = computed(() => this.pathId() === this.session.pathId());
-  readonly pct = computed(() => (this.path() ? pathPercent(this.path()!, this.isMine()) : 0));
-  readonly rows = computed(() => (this.path() ? buildTreeRows(this.path()!, this.isMine()) : []));
+  readonly context = computed<TreeContext>(() => ({
+    records: this.session.courseRecords(),
+    signedOff: this.session.signedOff(),
+    mine: this.isMine(),
+  }));
+  readonly pct = computed(() =>
+    this.learnerPath() ? pathPercent(this.learnerPath()!, this.session.courseRecords()) : 0
+  );
+  readonly stageTitle = computed(() => this.session.currentStage()?.title ?? null);
 
   readonly detail = computed(() => {
-    const p = this.path();
-    if (!p) return null;
-    if (this.module()) {
-      const [ri, mi] = this.module()!.split('-').map(Number);
-      return moduleDetail(p, this.isMine(), ri, mi);
+    const p = this.learnerPath();
+    if (!p || this.editing() || this.session.treeLocked()) return null;
+    // Older ?module= links open the first course of that group.
+    const courseId =
+      this.course() ?? (this.module() ? `${p.id}.${this.module()!.replace('-', '.')}.0` : null);
+    if (courseId) return courseDetail(p, this.context(), courseId);
+    const stage = this.stage();
+    if (stage) {
+      // Older links used the rung index the stage follows.
+      const legacy = /^\d+$/.test(stage)
+        ? p.milestones.find((m) => m.afterRung === Number(stage))?.id
+        : undefined;
+      return stageDetail(p, this.context(), legacy ?? stage);
     }
-    if (this.stage() != null) return stageDetail(p, this.isMine(), Number(this.stage()));
     return null;
   });
 
-  readonly otherPaths = computed(() => this.paths.paths.filter((p) => p.id !== this.pathId()));
+  private readonly treeView = viewChild(PathTreeView);
+  /** Admin preview of the finished-course scenes; null kind picks one at random. */
+  readonly previewOptions: readonly { label: string; kind: Celebration | null }[] = [
+    { label: 'Random', kind: null },
+    ...CELEBRATIONS.map((kind) => ({ label: CELEBRATION_LABEL[kind], kind })),
+  ];
 
-  openModule(ri: number, mi: number): void {
-    this.router.navigate([], { queryParams: { module: `${ri}-${mi}`, stage: null } });
+  readonly otherPaths = computed(() => this.paths.paths().filter((p) => p.id !== this.pathId()));
+
+  // Editing (admins only)
+
+  /** Edit mode and any open panel end when the page moves to another path. */
+  readonly editing = linkedSignal({ source: this.pathId, computation: () => false });
+  /** Unsaved edits; starts again from the saved ladder whenever that changes. */
+  readonly draft = linkedSignal<CareerPath | null>(() => this.path());
+  readonly shown = computed(() => (this.editing() ? this.draft() : this.learnerPath()));
+  readonly dirty = computed(
+    () => this.editing() && JSON.stringify(this.draft()) !== JSON.stringify(this.path())
+  );
+  readonly errors = computed(() =>
+    this.editing() && this.draft() ? ladderErrors(this.draft()!) : []
+  );
+  readonly panel = linkedSignal<string, PanelTarget | null>({
+    source: this.pathId,
+    computation: () => null,
+  });
+  readonly selectedId = computed(() => {
+    const t = this.panel();
+    return t && (t.kind === 'course' || t.kind === 'stage') ? t.id : null;
+  });
+
+  constructor() {
+    // Lets the top bar warn before switching role away from unsaved edits.
+    effect(() => this.paths.unsavedEdits.set(this.dirty()));
+    inject(DestroyRef).onDestroy(() => this.paths.unsavedEdits.set(false));
+    // Edit mode is for admins only.
+    effect(() => {
+      if (!this.session.isAdmin() && this.editing()) this.stopEditing();
+    });
   }
 
-  openStage(ri: number): void {
-    this.router.navigate([], { queryParams: { stage: ri, module: null } });
+  /** Whether leaving the page would lose ladder edits (checked by the route guard). */
+  hasUnsavedEdits(): boolean {
+    return this.dirty();
+  }
+
+  openCourse(id: string): void {
+    if (this.editing()) this.panel.set({ kind: 'course', id });
+    else this.router.navigate([], { queryParams: { course: id, stage: null } });
+  }
+
+  openStage(id: string): void {
+    if (this.editing()) this.panel.set({ kind: 'stage', id });
+    else this.router.navigate([], { queryParams: { stage: id, course: null } });
   }
 
   close(): void {
-    this.router.navigate([], { queryParams: { module: null, stage: null } });
+    this.router.navigate([], { queryParams: { course: null, stage: null, module: null } });
   }
 
   onAction(action: DrawerAction): void {
@@ -70,10 +164,64 @@ export class PathTree {
     this.close();
   }
 
+  previewCelebration(kind: Celebration | null): void {
+    this.treeView()?.preview(kind ?? pickCelebration());
+  }
+
   makeMine(): void {
     const p = this.path();
-    if (!p) return;
+    if (!p || this.session.treeLocked()) return;
     this.session.choosePath(p.id);
     this.toast.show(`You're now climbing ${p.name}`);
+  }
+
+  startEditing(): void {
+    if (!this.session.isAdmin()) return;
+    this.close();
+    this.draft.set(this.path());
+    this.editing.set(true);
+  }
+
+  private stopEditing(): void {
+    this.panel.set(null);
+    this.editing.set(false);
+    this.draft.set(this.path());
+  }
+
+  cancel(): void {
+    if (this.dirty() && !confirm('Discard your unsaved ladder changes?')) return;
+    this.stopEditing();
+  }
+
+  save(): void {
+    const draft = this.draft();
+    if (!draft || this.errors().length) return;
+    this.paths.save(draft);
+    this.stopEditing();
+    this.toast.show('Ladder saved. Employees see the changes now.');
+  }
+
+  update(path: CareerPath): void {
+    this.draft.set(path);
+  }
+
+  dropCourse(drop: CourseDrop): void {
+    const draft = this.draft();
+    if (draft) this.draft.set(moveCourse(draft, drop.id, drop.toRung, drop.toIndex));
+  }
+
+  moveRung(rungIndex: number, by: number): void {
+    const draft = this.draft();
+    if (!draft) return;
+    this.panel.set(null);
+    this.draft.set(moveRung(draft, rungIndex, by));
+  }
+
+  addStage(): void {
+    const draft = this.draft();
+    if (!draft) return;
+    const next = addMilestone(draft);
+    this.draft.set(next);
+    this.panel.set({ kind: 'stage', id: next.milestones.at(-1)!.id });
   }
 }

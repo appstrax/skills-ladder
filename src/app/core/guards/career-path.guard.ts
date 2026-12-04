@@ -4,7 +4,8 @@ import { CanActivate, Router, UrlTree } from '@angular/router';
 import { SessionStore } from '../state/session.store';
 
 /**
- * Career paths stay locked until company onboarding is finished, then until a path is picked.
+ * Once company onboarding is finished, sends learners to pick a path first. Before that the
+ * path pages render locked, with the onboarding courses shown above the tree.
  */
 @Injectable({ providedIn: 'root' })
 export class CareerPathGuard implements CanActivate {
@@ -12,8 +13,7 @@ export class CareerPathGuard implements CanActivate {
   private readonly session = inject(SessionStore);
 
   canActivate(): boolean | UrlTree {
-    if (!this.session.careerUnlocked()) return this.router.createUrlTree(['/company-onboarding']);
-    if (!this.session.pathChosen()) {
+    if (this.session.careerUnlocked() && !this.session.pathChosen()) {
       return this.router.createUrlTree(['/onboarding/path'], { queryParams: { change: 1 } });
     }
     return true;

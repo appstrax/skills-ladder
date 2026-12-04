@@ -1,26 +1,73 @@
-import { CareerPath, PathModule, Rung } from '../models';
+import { CatalogueCourse, CareerPath, CourseCategory, Milestone, StoredLadder } from '../models';
 
-// Placeholder data lifted from the Skill Ladder designs.
-// Replace with an API call in CareerPathsService when the backend exists.
+// Placeholder data lifted from the Skill Ladder designs: the starting catalogue and ladders.
+// Replace with API calls in CourseCatalogueService and CareerPathsService when the backend
+// exists.
 
-type RawModule = [title: string, description: string, courses: [string, number][]];
-type RawRung = [name: string, tagline: string, modules: RawModule[]];
+type RawGroup = [title: string, description: string, courses: [string, number][]];
+type RawRung = [name: string, tagline: string, groups: RawGroup[]];
 
-function rungs(raw: RawRung[]): Rung[] {
-  return raw.map(([name, tagline, modules]) => ({
-    name,
-    tagline,
-    modules: modules.map(
-      ([title, description, courses]): PathModule => ({
-        title,
-        description,
-        courses: courses.map(([t, weight]) => ({ title: t, weight })),
-      })
-    ),
+interface RawPath extends Omit<CareerPath, 'rungs' | 'milestones' | 'categoryIds'> {
+  /** Career stage titles reached after rungs 2, 4 and 6. */
+  stages: [string, string, string];
+  rungs: RawRung[];
+}
+
+const STAGE_AFTER_RUNG = [1, 3, 5];
+const STAGE_REWARD_XP = [250, 500, 1000];
+
+const PROVIDERS = ['Udemy', 'KodeKloud', 'Pluralsight', 'A Cloud Guru', 'LinkedIn Learning', 'Coursera'];
+const COURSE_HOURS = ['1h 30m', '2h', '3h', '3h 30m', '4h', '5h', '6h', '7h', '9h', '14h'];
+const COURSE_LESSONS = [6, 7, 9, 10, 12, 13, 14, 15, 17, 22];
+
+function hash(text: string): number {
+  let h = 0;
+  for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h;
+}
+
+export function slug(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+/** Placeholder details for a seeded course, until the real catalogue comes from the API. */
+function seedCourse(
+  id: string,
+  title: string,
+  weight: number,
+  categoryId: string,
+  description: string
+): CatalogueCourse {
+  const internal = weight <= 2;
+  return {
+    id,
+    title,
+    categoryId,
+    weight,
+    provider: internal ? 'Appstrax (internal)' : PROVIDERS[hash(title) % PROVIDERS.length],
+    link: '',
+    description,
+    price: internal ? 0 : Math.round((weight * 350) / 50) * 50,
+    hours: COURSE_HOURS[weight - 1],
+    lessons: COURSE_LESSONS[weight - 1],
+    certificate: weight >= 6,
+    archived: false,
+  };
+}
+
+function milestones(pathId: string, stages: string[]): Milestone[] {
+  return stages.map((title, i) => ({
+    id: `${pathId}.stage-${i}`,
+    title,
+    afterRung: STAGE_AFTER_RUNG[i],
+    xp: STAGE_REWARD_XP[i],
   }));
 }
 
-export const CAREER_PATHS: CareerPath[] = [
+const RAW_PATHS: RawPath[] = [
   {
     id: 'customer-rollout',
     name: 'Customer Rollout',
@@ -31,7 +78,7 @@ export const CAREER_PATHS: CareerPath[] = [
     roles: ['Implementation specialist', 'Customer success engineer', 'Rollout programme lead'],
     stages: ['Rollout Engineer', 'Senior Rollout Engineer', 'Rollout Lead'],
     people: [['BM', 'ZN', 'TK'], ['LS', 'RD', 'MK'], ['GN', 'PS'], ['NM', 'TS'], ['NK'], []],
-    rungs: rungs([
+    rungs: [
       ['Foundations', 'Know the platform the way a customer will', [
         ['Platform fundamentals for customer teams', 'The core concepts every rollout depends on, explained the way customers experience them.', [['Product tour and core concepts', 1], ['Capsules, spaces and teams', 1], ["Reading a customer's stack", 2]]],
       ]],
@@ -54,7 +101,7 @@ export const CAREER_PATHS: CareerPath[] = [
       ['Capstone', 'Prove it end to end', [
         ['Lead a full customer rollout', 'Plan, deliver and review a complete rollout for a realistic customer scenario.', [['Capstone: Lead a full customer rollout', 10]]],
       ]],
-    ]),
+    ],
   },
   {
     id: 'platform-engineering',
@@ -65,7 +112,7 @@ export const CAREER_PATHS: CareerPath[] = [
     roles: ['Platform engineer', 'Site reliability engineer', 'Internal developer platform lead'],
     stages: ['Platform Engineer', 'Senior Platform Engineer', 'Platform Lead'],
     people: [['TB', 'AL'], ['LB', 'DM', 'HS'], ['SN', 'FA', 'JD'], ['JP'], ['KR'], []],
-    rungs: rungs([
+    rungs: [
       ['Foundations', 'The tools every platform sits on', [
         ['Linux and networking', 'Command line confidence, core networking and version control.', [['Linux command line', 1], ['Git workflows for teams', 2], ['Networking essentials', 2]]],
       ]],
@@ -88,7 +135,7 @@ export const CAREER_PATHS: CareerPath[] = [
       ['Capstone', 'Prove it end to end', [
         ['Ship a platform capability', 'Design, build and launch a new self-service capability for a realistic engineering team.', [['Capstone: Ship a platform capability', 10]]],
       ]],
-    ]),
+    ],
   },
   {
     id: 'cloud-operations',
@@ -100,7 +147,7 @@ export const CAREER_PATHS: CareerPath[] = [
     roles: ['Cloud operations engineer', 'NOC and on-call lead', 'FinOps analyst'],
     stages: ['Cloud Operations Engineer', 'Senior Cloud Operations Engineer', 'Cloud Operations Lead'],
     people: [['RN', 'OM', 'EK'], ['TM', 'VL'], ['WD', 'CS', 'AN', 'PW'], ['QM'], ['SN'], ['SN']],
-    rungs: rungs([
+    rungs: [
       ['Foundations', 'How the cloud works', [
         ['Cloud fundamentals', 'Service models, regions and how cloud billing works.', [['Cloud service models', 1], ['Regions and availability zones', 2], ['Reading a cloud bill', 2]]],
       ]],
@@ -123,7 +170,7 @@ export const CAREER_PATHS: CareerPath[] = [
       ['Capstone', 'Prove it end to end', [
         ['Run a full DR exercise', 'Plan and run a disaster recovery exercise on a realistic production estate.', [['Capstone: Run a full DR exercise', 10]]],
       ]],
-    ]),
+    ],
   },
   {
     id: 'security',
@@ -134,7 +181,7 @@ export const CAREER_PATHS: CareerPath[] = [
     roles: ['Security engineer', 'Cloud security analyst', 'Security architect'],
     stages: ['Security Engineer', 'Senior Security Engineer', 'Security Lead'],
     people: [['AD', 'YM'], ['IH', 'BK'], ['ZP'], ['KR'], ['AK'], ['AK']],
-    rungs: rungs([
+    rungs: [
       ['Foundations', 'Think like a defender', [
         ['Security foundations', 'The core ideas behind every security decision.', [['The security mindset', 1], ['Passwords, MFA and phishing', 1], ['Threat basics and the CIA triad', 2]]],
       ]],
@@ -157,7 +204,7 @@ export const CAREER_PATHS: CareerPath[] = [
       ['Capstone', 'Prove it end to end', [
         ['Security review of a production platform', 'Assess a realistic platform, report findings and plan the fixes.', [['Capstone: Security review of a production platform', 10]]],
       ]],
-    ]),
+    ],
   },
   {
     id: 'solutions-architecture',
@@ -168,7 +215,7 @@ export const CAREER_PATHS: CareerPath[] = [
     roles: ['Solutions architect', 'Pre-sales engineer', 'Enterprise architect'],
     stages: ['Solutions Architect', 'Senior Solutions Architect', 'Principal Solutions Architect'],
     people: [['QM', 'MB'], ['SB', 'UD'], ['KM'], ['MB'], ['TV'], ['TV']],
-    rungs: rungs([
+    rungs: [
       ['Foundations', 'What architects do', [
         ['Architecture foundations', 'The role, the diagrams and the cloud building blocks.', [['What solutions architects do', 1], ['Reading architecture diagrams', 2], ['Core cloud building blocks', 2]]],
       ]],
@@ -191,8 +238,41 @@ export const CAREER_PATHS: CareerPath[] = [
       ['Capstone', 'Prove it end to end', [
         ['Architect an end-to-end solution', 'Design, cost and present a complete solution for a realistic customer brief.', [['Capstone: Architect an end-to-end solution', 10]]],
       ]],
-    ]),
+    ],
   },
 ];
+
+const categories = new Map<string, CourseCategory>();
+const courses: CatalogueCourse[] = [];
+
+/**
+ * The raw data groups each rung's courses. Each group becomes a catalogue category (its title)
+ * and lends its description to its courses. Course ids keep the original
+ * `<path>.<rung>.<group>.<course>` shape, so old links and progress still work.
+ */
+export const SEED_LADDERS: StoredLadder[] = RAW_PATHS.map(({ stages, rungs: raw, ...path }) => {
+  const categoryIds = new Set<string>();
+  const rungs = raw.map(([name, tagline, groups], ri) => ({
+    name,
+    tagline,
+    courseIds: groups.flatMap(([group, description, list], mi) => {
+      const categoryId = slug(group);
+      categories.set(categoryId, { id: categoryId, name: group });
+      categoryIds.add(categoryId);
+      return list.map(([title, weight], ci) => {
+        const id = `${path.id}.${ri}.${mi}.${ci}`;
+        courses.push(seedCourse(id, title, weight, categoryId, description));
+        return id;
+      });
+    }),
+  }));
+  return { ...path, categoryIds: [...categoryIds], milestones: milestones(path.id, stages), rungs };
+});
+
+export const SEED_CATEGORIES: CourseCategory[] = [...categories.values()].sort((a, b) =>
+  a.name.localeCompare(b.name)
+);
+
+export const SEED_COURSES: CatalogueCourse[] = courses;
 
 export const DEFAULT_PATH_ID = 'platform-engineering';

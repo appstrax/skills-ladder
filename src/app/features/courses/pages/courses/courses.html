@@ -1,8 +1,8 @@
 <div class="page stack">
   <app-page-header
-    [eyebrow]="pathName()"
+    eyebrow="Course catalogue"
     title="Pick your next climb"
-    lead="Every course has a weight from 1 to 10. Heavier courses take longer, earn more XP and count for more on the leaderboard.">
+    lead="Every course has a category and a weight from 1 to 10. Heavier courses take longer, earn more XP and count for more on the leaderboard.">
     <label class="search">
       <app-icon
         name="search"
@@ -10,10 +10,20 @@
       <span class="sr-only">Search courses</span>
       <input
         type="search"
-        placeholder="Search courses"
+        placeholder="Search courses or categories"
         [value]="q() ?? ''"
         (input)="onSearch($any($event.target).value)" />
     </label>
+    @if (session.isAdmin()) {
+      <button
+        type="button"
+        class="btn-page"
+        (click)="adding.set(true)">
+        <app-icon
+          name="plus"
+          [size]="14" />New course
+      </button>
+    }
   </app-page-header>
 
   <app-difficulty-scale />
@@ -24,29 +34,50 @@
       [options]="tierOptions"
       [value]="tierValue()"
       (valueChange)="onTier($event)" />
-    <label class="row path-select">
-      <span class="caption">Path</span>
-      <select
-        class="select"
-        (change)="onPath($any($event.target).value)">
-        @for (p of paths.paths; track p.id) {
+    <div class="row wrap selects">
+      <label class="row path-select">
+        <span class="caption">Category</span>
+        <select
+          class="select"
+          (change)="onCategory($any($event.target).value)">
           <option
-            [value]="p.id"
-            [selected]="p.id === pathId()">
-            {{ p.name }}{{ p.id === pathId() && isMine() ? ' (yours)' : '' }}
+            value=""
+            [selected]="!category()">
+            All categories
           </option>
-        }
-      </select>
-    </label>
+          @for (cat of catalogue.categories(); track cat.id) {
+            <option
+              [value]="cat.id"
+              [selected]="cat.id === category()">
+              {{ cat.name }}
+            </option>
+          }
+        </select>
+      </label>
+      <label class="row path-select">
+        <span class="caption">Path</span>
+        <select
+          class="select"
+          (change)="onPath($any($event.target).value)">
+          <option
+            value=""
+            [selected]="!pathId()">
+            Whole catalogue
+          </option>
+          @for (p of paths.paths(); track p.id) {
+            <option
+              [value]="p.id"
+              [selected]="p.id === pathId()">
+              {{ p.name }}{{ p.id === session.pathId() && session.pathChosen() ? ' (yours)' : '' }}
+            </option>
+          }
+        </select>
+      </label>
+    </div>
   </div>
 
   <div class="row result-line">
-    <span class="caption"
-      >{{ courses().length }} courses
-      @if (isMine()) {
-        · {{ doneCount() }} completed
-      }
-    </span>
+    <span class="caption">{{ courses().length }} courses · {{ doneCount() }} completed</span>
   </div>
 
   @if (courses().length) {
@@ -69,3 +100,9 @@
     </div>
   }
 </div>
+
+@if (adding()) {
+  <app-course-form
+    (saved)="added($event)"
+    (closed)="adding.set(false)" />
+}

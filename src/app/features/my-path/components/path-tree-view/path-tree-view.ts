@@ -1,0 +1,214 @@
+import {
+  CdkDrag,
+  CdkDragDrop,
+  CdkDragRelease,
+  CdkDropList,
+  CdkDropListGroup,
+} from '@angular/cdk/drag-drop';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
+
+import { CareerPath, ProgressState } from '../../../../core/models';
+import { AHEAD_LABEL, PROGRESS_LABEL } from '../../../../core/utils/path-progress.util';
+import { Icon } from '../../../../shared/components/icon/icon';
+import { InView } from '../../../../shared/directives/in-view';
+import { Celebration } from '../../models/celebration.model';
+import { TreeContext, TreeCourseNode } from '../../models/path-tree.model';
+import { CelebrationScheduler } from '../../services/celebration-scheduler';
+import { cardLook, prefersReducedMotion, previewTargetId } from '../../utils/celebration.util';
+import { glideOffsets, Point } from '../../utils/glide.util';
+import { buildTree } from '../../utils/path-tree.util';
+import { CompletionCelebration } from '../completion-celebration/completion-celebration';
+import { NodeDot } from '../node-dot/node-dot';
+
+/** A course dragged to a new place: the rung it landed on and its index there. */
+export interface CourseDrop {
+  id: string;
+  toRung: number;
+  toIndex: number;
+}
+
+/** How long cards take to glide into their new places after a drag. */
+const GLIDE_MS = 260;
+
+/**
+ * A path drawn as a tree: rungs on the trunk, one branch per course. In edit mode (admins)
+ * courses can be dragged within and between rungs, gliding into place on drop, and each rung gets
+ * an add slot. A newly finished course plays a retro scene the first time its card is on screen.
+ */
+@Component({
+  selector: 'app-path-tree-view',
+  imports: [
+    NgTemplateOutlet,
+    CdkDropListGroup,
+    CdkDropList,
+    CdkDrag,
+    Icon,
+    InView,
+    NodeDot,
+    CompletionCelebration,
+  ],
+  providers: [CelebrationScheduler],
+  templateUrl: './path-tree-view.html',
+  styleUrl: './path-tree-view.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class PathTreeView {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  protected readonly scheduler = inject(CelebrationScheduler);
+
+  readonly path = input.required<CareerPath>();
+  readonly context = input.required<TreeContext>();
+  readonly editable = input(false);
+  /** Course or stage id to highlight while it's open in a panel. */
+  readonly selectedId = input<string | null>(null);
+  /** Finished courses still waiting for their scene. */
+  readonly celebrating = input<readonly string[]>([]);
+  /** Something covers the tree (e.g. the course drawer), so scenes would play unseen. */
+  readonly paused = input(false);
+
+  readonly courseSelected = output<string>();
+  readonly stageSelected = output<string>();
+  readonly courseDropped = output<CourseDrop>();
+  readonly addCourse = output<number>();
+  readonly moveRung = output<{ rungIndex: number; by: number }>();
+
+  readonly labels = PROGRESS_LABEL;
+  readonly aheadLabel = AHEAD_LABEL;
+
+  readonly tree = computed(() => buildTree(this.path(), this.context()));
+
+  /** Course cards reported at least half on screen. */
+  private readonly visible = signal<ReadonlySet<string>>(new Set());
+  /** Visible cards still in the tree; a card removed while on screen never reports leaving. */
+  private readonly onScreen = computed(() => {
+    const ids = new Set(this.tree().flatMap((r) => r.courses.map((c) => c.id)));
+    return [...this.visible()].filter((id) => ids.has(id));
+  });
+  /** Where the cards were when a dragged course was let go; used by the drop that follows. */
+  private releasedAt: Map<string, Point> | null = null;
+  /** An admin preview waiting for its card to scroll into view. */
+  private readonly previewing = signal<{ id: string; kind: Celebration } | null>(null);
+
+  constructor() {
+    // The scheduler reads and writes session state; untracked keeps those reads from re-running
+    // these effects before the celebrating input has caught up.
+    effect(() => {
+      if (this.editable() || this.paused()) return;
+      const pending = this.celebrating();
+      const ready = this.onScreen().filter((id) => pending.includes(id));
+      untracked(() => ready.forEach((id) => this.scheduler.celebrate(id)));
+    });
+    effect(() => {
+      const request = this.previewing();
+      if (request && this.onScreen().includes(request.id)) {
+        untracked(() => {
+          this.previewing.set(null);
+          this.scheduler.preview(request.id, request.kind);
+        });
+      }
+    });
+  }
+
+  look(c: TreeCourseNode): ProgressState {
+    const phase = this.scheduler.playing().get(c.id)?.phase ?? null;
+    return cardLook(c.state, phase, this.celebrating().includes(c.id));
+  }
+
+  cardInView(id: string, inView: boolean): void {
+    this.visible.update((v) => {
+      const next = new Set(v);
+      if (inView) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  /** Plays a scene on the next course (or the first unfinished one) without changing progress. */
+  preview(kind: Celebration): void {
+    const id = previewTargetId(this.tree().flatMap((r) => r.courses));
+    if (!id) return;
+    this.host.nativeElement
+      .querySelector(`[data-course-id="${CSS.escape(id)}"]`)
+      ?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
+    this.previewing.set({ id, kind });
+  }
+
+  /**
+   * Notes where every card sits as the course is let go: the dragged one at its placeholder,
+   * the others where the drop list has shifted them. By the drop event the dragged card is back
+   * in its old slot, so this is the last moment its new spot is on screen.
+   */
+  released(event: CdkDragRelease<string>): void {
+    const positions = this.cardPositions();
+    const placeholder = event.source
+      .getPlaceholderElement()
+      .querySelector<HTMLElement>('app-completion-celebration');
+    if (placeholder) positions.set(event.source.data, topLeft(placeholder));
+    this.releasedAt = positions;
+  }
+
+  dropped(event: CdkDragDrop<number, number, string>): void {
+    // Courses alternate sides by position, so a drop can send many cards across the trunk.
+    // Glide each from where it was let go to its new place once the new layout renders.
+    const before = this.releasedAt ?? this.cardPositions();
+    this.releasedAt = null;
+    this.courseDropped.emit({
+      id: event.item.data,
+      toRung: event.container.data,
+      toIndex: event.currentIndex,
+    });
+    if (prefersReducedMotion()) return;
+    afterNextRender(() => this.glide(before), { injector: this.injector });
+  }
+
+  /** Course cards by id, leaving out the drag placeholder's copy. */
+  private cards(): Map<string, HTMLElement> {
+    const cards = new Map<string, HTMLElement>();
+    this.host.nativeElement
+      .querySelectorAll<HTMLElement>('app-completion-celebration')
+      .forEach((el) => {
+        if (el.closest('.cdk-drag-placeholder')) return;
+        const id = el.querySelector<HTMLElement>('[data-course-id]')?.dataset['courseId'];
+        if (id) cards.set(id, el);
+      });
+    return cards;
+  }
+
+  private cardPositions(): Map<string, Point> {
+    const positions = new Map<string, Point>();
+    this.cards().forEach((el, id) => positions.set(id, topLeft(el)));
+    return positions;
+  }
+
+  private glide(before: ReadonlyMap<string, Point>): void {
+    const cards = this.cards();
+    for (const [id, { dx, dy }] of glideOffsets(before, this.cardPositions())) {
+      cards
+        .get(id)
+        ?.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], {
+          duration: GLIDE_MS,
+          easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+        });
+    }
+  }
+}
+
+function topLeft(el: Element): Point {
+  const { left, top } = el.getBoundingClientRect();
+  return { x: left, y: top };
+}

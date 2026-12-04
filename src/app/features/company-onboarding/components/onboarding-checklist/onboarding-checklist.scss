@@ -19,6 +19,11 @@
   gap: var(--sp-2);
 }
 
+.list--grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+
 .item {
   display: flex;
   align-items: center;

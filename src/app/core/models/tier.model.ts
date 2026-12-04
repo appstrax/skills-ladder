@@ -5,4 +5,4 @@ export interface Tier {
   range: string;
 }
 
-export type ProgressState = 'done' | 'progress' | 'open' | 'locked';
+export type ProgressState = 'done' | 'progress' | 'open';

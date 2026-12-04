@@ -62,4 +62,16 @@
   --dur-fast: 0.15s;
   --dur-base: 0.2s;
   --dur-slow: 0.3s;
+
+  // sprite palette: game characters keep their colours in every theme, like on a real cabinet
+  --sprite-ink: #05020c;
+  --sprite-pacman: #ffd21f;
+  --sprite-skin: #f2b48a;
+  --sprite-beard: #7a4a21;
+  --sprite-red: #d8343c;
+  --sprite-denim: #2f5fa8;
+  --sprite-steel: #c9d2dc;
+  --sprite-wood: #9a6634;
+  --sprite-dust: #ece8f6;
+  --sprite-gold: #ffcc33;
 }

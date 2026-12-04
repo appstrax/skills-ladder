@@ -12,7 +12,7 @@
 </section>
 
 <div class="options">
-  @for (p of paths; track p.id) {
+  @for (p of paths(); track p.id) {
     <app-path-option-card
       [path]="p"
       [selected]="p.id === selected()"

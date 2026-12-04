@@ -1,7 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { CareerPath } from '../../../../core/models';
-import { courseState, rungState } from '../../../../core/utils/path-progress.util';
+import {
+  CourseRecords,
+  currentRungIndex,
+  rungPercent,
+} from '../../../../core/utils/path-progress.util';
 
 /** Six-segment bar showing where the learner is on their ladder. */
 @Component({
@@ -51,17 +55,16 @@ import { courseState, rungState } from '../../../../core/utils/path-progress.uti
 })
 export class RungProgress {
   readonly path = input.required<CareerPath>();
+  readonly records = input.required<CourseRecords>();
 
-  readonly segments = computed(() =>
-    this.path().rungs.map((r, ri) => {
-      const state = rungState(true, ri);
-      const courses = r.modules.flatMap((m, mi) =>
-        m.courses.map((_, ci) => courseState(true, ri, mi, ci))
-      );
-      const fill = Math.round((courses.filter((c) => c === 'done').length / courses.length) * 100);
-      return { name: r.name, fill, current: state === 'progress' };
-    })
-  );
+  readonly segments = computed(() => {
+    const current = currentRungIndex(this.path(), this.records());
+    return this.path().rungs.map((r, ri) => ({
+      name: r.name,
+      fill: rungPercent(this.records(), r),
+      current: ri === current,
+    }));
+  });
 
   readonly ariaLabel = computed(() => {
     const done = this.segments().filter((s) => s.fill === 100).length;

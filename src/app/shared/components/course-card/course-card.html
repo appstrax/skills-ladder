@@ -16,16 +16,6 @@
           [strokeWidth]="3" />
       </span>
     }
-    @if (course().status === 'locked') {
-      <span
-        class="done-mark is-locked"
-        role="img"
-        aria-label="Locked">
-        <app-icon
-          name="lock"
-          [size]="14" />
-      </span>
-    }
     <span
       class="big-num"
       [style.font-size.px]="numSize()"
@@ -35,14 +25,14 @@
   </div>
 
   <div class="body">
-    <span class="module">{{ course().module }}</span>
+    <span class="module">{{ course().category }}</span>
     <h3 class="title">{{ course().title }}</h3>
     <app-weight-pips [weight]="course().weight" />
 
     @if (variant() === 'progress') {
       <div class="foot stack">
         <div class="foot-row">
-          <span>{{ course().progress > 0 ? course().progress + '% complete' : 'Not started' }}</span>
+          <span>{{ course().status === 'open' ? 'Not started' : course().progress + '% complete' }}</span>
           <strong>+{{ course().xp }} XP</strong>
         </div>
         <app-progress-bar

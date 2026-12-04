@@ -15,10 +15,8 @@ export class PathOptionCard {
   readonly selected = input(false);
   readonly picked = output<string>();
 
-  readonly moduleCount = computed(() =>
-    this.path().rungs.reduce((n, r) => n + r.modules.length, 0)
-  );
+  readonly rungCount = computed(() => this.path().rungs.length);
   readonly courseCount = computed(() =>
-    this.path().rungs.reduce((n, r) => n + r.modules.reduce((k, m) => k + m.courses.length, 0), 0)
+    this.path().rungs.reduce((n, r) => n + r.courses.length, 0)
   );
 }

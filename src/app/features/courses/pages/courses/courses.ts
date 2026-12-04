@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { CareerPathsService } from '../../../../core/services/career-paths.service';
+import { CourseCatalogueService } from '../../../../core/services/course-catalogue.service';
 import { SessionStore } from '../../../../core/state/session.store';
 import { TIERS, tierFor } from '../../../../core/utils/tier.util';
 import { CourseCard } from '../../../../shared/components/course-card/course-card';
@@ -11,29 +12,36 @@ import {
 } from '../../../../shared/components/filter-chips/filter-chips';
 import { Icon } from '../../../../shared/components/icon/icon';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
+import { ToastService } from '../../../../shared/components/toast/toast.service';
+import { CourseForm } from '../../components/course-form/course-form';
 import { DifficultyScale } from '../../components/difficulty-scale/difficulty-scale';
 
-/** Course catalogue. Filters live in the URL (?path=&tier=&q=) so Back keeps them. */
+/**
+ * The company course catalogue. Filters live in the URL (?category=&path=&tier=&q=) so Back
+ * keeps them. Admins add courses here; paths then pick from them.
+ */
 @Component({
   selector: 'app-courses',
-  imports: [PageHeader, DifficultyScale, FilterChips, CourseCard, Icon],
+  imports: [PageHeader, DifficultyScale, FilterChips, CourseCard, CourseForm, Icon],
   templateUrl: './courses.html',
   styleUrl: './courses.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Courses {
   private readonly router = inject(Router);
-  private readonly session = inject(SessionStore);
+  private readonly toast = inject(ToastService);
+  protected readonly session = inject(SessionStore);
   protected readonly paths = inject(CareerPathsService);
+  protected readonly catalogue = inject(CourseCatalogueService);
 
   // Query params (bound via withComponentInputBinding)
+  readonly category = input<string>();
   readonly path = input<string>();
   readonly tier = input<string>();
   readonly q = input<string>();
 
-  readonly pathId = computed(() => this.paths.byId(this.path())?.id ?? this.session.pathId());
-  readonly pathName = computed(() => this.paths.byId(this.pathId())!.name);
-  readonly isMine = computed(() => this.pathId() === this.session.pathId());
+  /** A path to narrow to; null shows the whole catalogue. */
+  readonly pathId = computed(() => this.paths.byId(this.path())?.id ?? null);
   readonly tierValue = computed(() => Number(this.tier() ?? 0));
   readonly query = computed(() => (this.q() ?? '').trim().toLowerCase());
 
@@ -42,21 +50,33 @@ export class Courses {
     ...TIERS.map((t) => ({ value: t.level, label: t.name, dot: `var(--tier-${t.level}-accent)` })),
   ];
 
+  /** Catalogue courses (or one path's), with the learner's progress, before filtering. */
+  readonly all = computed(() => {
+    const records = this.session.courseRecords();
+    const pathId = this.pathId();
+    if (pathId) return this.paths.coursesFor(pathId, records);
+    return this.catalogue
+      .active()
+      .flatMap((c) => this.paths.course(c.id, records, this.session.pathId()) ?? []);
+  });
+
   readonly courses = computed(() => {
     const q = this.query();
-    return this.paths
-      .coursesFor(this.pathId(), this.isMine())
+    const category = this.category();
+    return this.all()
+      .filter((c) => !category || c.categoryId === category)
       .filter((c) => !this.tierValue() || tierFor(c.weight).level === this.tierValue())
       .filter(
-        (c) => !q || c.title.toLowerCase().includes(q) || c.module.toLowerCase().includes(q)
+        (c) => !q || c.title.toLowerCase().includes(q) || c.category.toLowerCase().includes(q)
       );
   });
 
-  readonly doneCount = computed(
-    () => this.paths.coursesFor(this.pathId(), this.isMine()).filter((c) => c.status === 'done').length
-  );
+  readonly doneCount = computed(() => this.all().filter((c) => c.status === 'done').length);
 
-  setParams(params: { path?: string | null; tier?: number | null; q?: string | null }): void {
+  /** Admin: the new-course panel is open. */
+  readonly adding = signal(false);
+
+  setParams(params: Record<string, string | number | null>): void {
     this.router.navigate([], {
       queryParams: params,
       queryParamsHandling: 'merge',
@@ -69,7 +89,11 @@ export class Courses {
   }
 
   onPath(id: string): void {
-    this.setParams({ path: id === this.session.pathId() ? null : id });
+    this.setParams({ path: id || null });
+  }
+
+  onCategory(id: string): void {
+    this.setParams({ category: id || null });
   }
 
   onSearch(value: string): void {
@@ -77,6 +101,11 @@ export class Courses {
   }
 
   clear(): void {
-    this.setParams({ tier: null, q: null });
+    this.setParams({ tier: null, q: null, category: null, path: null });
+  }
+
+  added(id: string): void {
+    this.adding.set(false);
+    this.toast.show(`Added ${this.catalogue.byId(id)?.title ?? 'the course'} to the catalogue`);
   }
 }

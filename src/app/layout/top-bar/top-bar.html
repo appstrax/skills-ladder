@@ -24,6 +24,17 @@
   </nav>
 
   <div class="actions">
+    <button
+      type="button"
+      class="role-toggle"
+      [class.is-admin]="session.isAdmin()"
+      [attr.aria-pressed]="session.isAdmin()"
+      [title]="session.isAdmin() ? 'Switch to employee' : 'Switch to admin'"
+      (click)="toggleAdmin()">
+      <app-icon
+        name="shield"
+        [size]="14" />{{ session.isAdmin() ? 'Admin' : 'Employee' }}
+    </button>
     <span
       class="xp-chip tabular"
       title="Lifetime XP"

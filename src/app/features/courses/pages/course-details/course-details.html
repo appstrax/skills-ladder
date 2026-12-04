@@ -22,13 +22,9 @@
       </div>
       <div class="hero-body stack">
         <span class="caption crumbs">
-          {{ c.pathName }} · Rung {{ c.rungIndex + 1 }} {{ c.rungName }} ·
-          @if (moduleLink(); as m) {
-            <a
-              [routerLink]="m.path"
-              [queryParams]="m.query"
-              >{{ c.module }}</a
-            >
+          {{ c.category }}
+          @if (c.pathName && c.rungIndex !== null) {
+            · {{ c.pathName }} · Rung {{ c.rungIndex + 1 }} {{ c.rungName }}
           }
         </span>
         <h1 class="page-title">{{ c.title }}</h1>
@@ -50,9 +46,15 @@
               class="pill"
               [class.pill--success]="c.status === 'done'"
               [class.pill--brand-solid]="c.status === 'progress'"
-              [class.pill--outline]="c.status === 'open' || c.status === 'locked'"
+              [class.pill--outline]="c.status === 'open'"
               >{{ statusLabel() }}</span
             >
+          }
+          @if (ahead()) {
+            <span class="pill pill--outline">{{ aheadLabel }}</span>
+          }
+          @if (entry()?.archived) {
+            <span class="pill pill--muted">Archived</span>
           }
         </div>
         @if (c.status === 'progress') {
@@ -67,7 +69,17 @@
           </div>
         }
         <div class="row wrap actions">
-          @if (request()) {
+          @if (session.treeLocked()) {
+            <button
+              type="button"
+              class="btn-page"
+              disabled>
+              <app-icon
+                name="lock"
+                [size]="16" />
+              Finish onboarding first
+            </button>
+          } @else if (request()) {
             <button
               type="button"
               class="btn-page"
@@ -79,19 +91,23 @@
               type="button"
               class="btn-page"
               (click)="primary()">
-              @if (c.status === 'locked') {
-                <app-icon
-                  name="lock"
-                  [size]="16" />
-              } @else if (c.status === 'progress') {
+              @if (c.status === 'progress') {
                 <app-icon
                   name="play"
                   [size]="14" />
               }
               {{ cta() }}
             </button>
+            @if (c.status === 'progress') {
+              <button
+                type="button"
+                class="btn-page-secondary"
+                (click)="finish()">
+                Mark as finished
+              </button>
+            }
           }
-          @if (moduleLink(); as m) {
+          @if (treeLink(); as m) {
             <a
               class="btn-page-secondary"
               [routerLink]="m.path"
@@ -99,7 +115,59 @@
               >See it on the path</a
             >
           }
+          @if (overview()?.link; as link) {
+            <a
+              class="btn-page-secondary"
+              target="_blank"
+              rel="noopener noreferrer"
+              [href]="link"
+              >{{ entry()?.provider ? 'Open on ' + entry()!.provider : 'Open course' }}</a
+            >
+          }
         </div>
+        @if (session.isAdmin()) {
+          <div class="row wrap admin-actions">
+            <span class="label-caps">Admin</span>
+            <button
+              type="button"
+              class="btn-chip"
+              (click)="editing.set(true)">
+              Edit course
+            </button>
+            @if (entry()?.archived) {
+              <button
+                type="button"
+                class="btn-chip"
+                (click)="setArchived(false)">
+                Restore to catalogue
+              </button>
+            } @else if (confirmingArchive()) {
+              <span class="caption"
+                >Archive it? It leaves the catalogue and picker, but stays on paths that use
+                it.</span
+              >
+              <button
+                type="button"
+                class="btn-chip btn-danger"
+                (click)="setArchived(true)">
+                Archive
+              </button>
+              <button
+                type="button"
+                class="btn-chip"
+                (click)="confirmingArchive.set(false)">
+                Cancel
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="btn-chip"
+                (click)="confirmingArchive.set(true)">
+                Archive
+              </button>
+            }
+          </div>
+        }
       </div>
     </section>
 
@@ -115,7 +183,7 @@
             }
           </ul>
           <p class="muted placeholder-note">
-            Placeholder overview. The description will come from the course catalogue.
+            The learning outcomes are placeholders until the catalogue records them.
           </p>
         </div>
         <dl class="card details">
@@ -172,12 +240,23 @@
             <dd>{{ r.reason }}</dd>
           </div>
         </dl>
-        <button
-          type="button"
-          class="btn-chip enrol-cancel"
-          (click)="cancelRequest()">
-          Cancel request
-        </button>
+        <div class="row wrap enrol-actions">
+          <button
+            type="button"
+            class="btn-chip"
+            (click)="cancelRequest()">
+            Cancel request
+          </button>
+          <!-- Admins stand in for the manager until approvals exist; remove before launch. -->
+          @if (session.isAdmin()) {
+            <button
+              type="button"
+              class="btn-chip"
+              (click)="approveRequest()">
+              Approve (testing)
+            </button>
+          }
+        </div>
       </section>
     } @else if (formOpen()) {
       <section
@@ -278,7 +357,9 @@
         </ol>
       </div>
       <aside class="split-aside card stack siblings">
-        <span class="label-caps">In this module</span>
+        <span class="label-caps">{{
+          siblings().length ? 'On this rung' : 'Not on a path yet'
+        }}</span>
         @for (s of siblings(); track s.id) {
           <a
             class="row sibling"
@@ -297,6 +378,12 @@
       </aside>
     </section>
   </div>
+  @if (editing() && entry(); as e) {
+    <app-course-form
+      [course]="e"
+      (saved)="editing.set(false)"
+      (closed)="editing.set(false)" />
+  }
 } @else {
   <div class="empty-state">
     We couldn't find that course.

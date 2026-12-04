@@ -1,57 +1,61 @@
 import { CareerPath } from '../../../core/models';
 import {
-  courseId,
+  AHEAD_LABEL,
   courseState,
-  moduleState,
-  moduleXp,
+  currentRungIndex,
+  isAhead,
+  milestoneState,
+  nextCourse,
   PROGRESS_LABEL,
   rungState,
-  STAGE_AFTER_RUNG,
-  STAGE_REWARD_XP,
+  sortedMilestones,
 } from '../../../core/utils/path-progress.util';
-import { tierFor } from '../../../core/utils/tier.util';
-import { DrawerAction, DrawerDetail, TreeRow } from '../models/path-tree.model';
+import { tierFor, xpFor } from '../../../core/utils/tier.util';
+import { DrawerAction, DrawerDetail, TreeContext, TreeRung } from '../models/path-tree.model';
+import { findCourse } from './ladder-edit.util';
 
-export function buildTreeRows(path: CareerPath, isMine: boolean): TreeRow[] {
-  const rows: TreeRow[] = [];
-  path.rungs.forEach((r, ri) => {
-    const rs = rungState(isMine, ri);
-    rows.push({ type: 'rung', key: `r${ri}`, index: ri, name: r.name, state: rs });
+/** Where the learner is on their own path; nothing on paths they're only exploring. */
+function position(path: CareerPath, ctx: TreeContext) {
+  if (!ctx.mine) return { rung: -1, nextId: null };
+  return {
+    rung: currentRungIndex(path, ctx.records),
+    nextId: nextCourse(path, ctx.records)?.id ?? null,
+  };
+}
 
-    r.modules.forEach((m, mi) => {
-      const weights = m.courses.map((c) => c.weight);
-      const hardest = tierFor(Math.max(...weights));
-      const done = m.courses.filter((_, ci) => courseState(isMine, ri, mi, ci) === 'done').length;
-      rows.push({
-        type: 'module',
-        key: `m${ri}-${mi}`,
-        rungIndex: ri,
-        moduleIndex: mi,
-        side: r.modules.length === 1 || mi % 2 === 0 ? 'left' : 'right',
+export function buildTree(path: CareerPath, ctx: TreeContext): TreeRung[] {
+  const here = position(path, ctx);
+  const milestones = sortedMilestones(path);
+  return path.rungs.map((r, ri) => ({
+    index: ri,
+    name: r.name,
+    state: rungState(ctx.records, r),
+    here: ri === here.rung,
+    courses: r.courses.map((c, ci) => {
+      const state = courseState(ctx.records, c);
+      const tier = tierFor(c.weight);
+      return {
+        id: c.id,
+        title: c.title,
+        meta: `${tier.name} · ${c.weight}/10`,
+        xp: xpFor(c.weight),
+        state,
+        tierLevel: tier.level,
+        side: ci % 2 === 0 ? 'left' : 'right',
+        ahead: isAhead(here.rung, ri, state),
+        next: c.id === here.nextId,
+        archived: c.archived,
+      };
+    }),
+    stages: milestones
+      .filter((m) => m.afterRung === ri)
+      .map((m) => ({
+        id: m.id,
         title: m.title,
-        meta:
-          `${m.courses.length} ${m.courses.length === 1 ? 'course' : 'courses'} · ${hardest.name}` +
-          (done ? ` · ${done} done` : ''),
-        xp: moduleXp(path, ri, mi),
-        state: moduleState(isMine, ri, mi),
-        rungState: rs,
-        tierLevel: hardest.level,
-      });
-    });
-
-    const stage = STAGE_AFTER_RUNG[ri];
-    if (stage != null) {
-      rows.push({
-        type: 'stage',
-        key: `s${ri}`,
-        rungIndex: ri,
-        title: path.stages[stage],
-        xp: STAGE_REWARD_XP[stage],
-        state: rs,
-      });
-    }
-  });
-  return rows;
+        xp: m.xp,
+        state: milestoneState(path, ctx.records, ctx.signedOff, m),
+      })),
+  }));
 }
 
 function peopleFrom(path: CareerPath, fromRung: number): string[] {
@@ -62,92 +66,99 @@ function peopleFrom(path: CareerPath, fromRung: number): string[] {
     .slice(0, 10);
 }
 
-export function moduleDetail(
-  path: CareerPath,
-  isMine: boolean,
-  ri: number,
-  mi: number
-): DrawerDetail | null {
+export function courseDetail(path: CareerPath, ctx: TreeContext, id: string): DrawerDetail | null {
+  const at = findCourse(path, id);
+  if (!at) return null;
+  const { ri, course } = at;
   const rung = path.rungs[ri];
-  const mod = rung?.modules[mi];
-  if (!mod) return null;
-
-  const state = moduleState(isMine, ri, mi);
-  const weights = mod.courses.map((c) => c.weight);
-  const lo = tierFor(Math.min(...weights));
-  const hi = tierFor(Math.max(...weights));
-  const firstOpen = mod.courses.findIndex((_, ci) => courseState(isMine, ri, mi, ci) !== 'done');
-  const targetCourse = courseId(path.id, ri, mi, Math.max(0, firstOpen));
+  const here = position(path, ctx);
+  const state = courseState(ctx.records, course);
+  const tier = tierFor(course.weight);
 
   const action: DrawerAction =
     state === 'done'
       ? { label: 'Write a review', link: '/dashboard', fragment: 'feed' }
-      : state === 'progress'
-        ? { label: 'Continue module', link: `/courses/${targetCourse}` }
-        : state === 'locked'
-          ? { label: 'See what unlocks it', link: `/courses/${targetCourse}` }
-          : { label: 'Start module', link: `/courses/${targetCourse}` };
+      : {
+          label: state === 'progress' ? 'Continue course' : 'Start course',
+          link: `/courses/${id}`,
+        };
 
   return {
-    kind: 'module',
+    kind: 'course',
     kicker: `${path.name} · Rung ${ri + 1} · ${rung.name}`,
-    title: mod.title,
+    title: course.title,
     state,
-    tierLevel: hi.level,
+    note: isAhead(here.rung, ri, state) ? AHEAD_LABEL : undefined,
+    tierLevel: tier.level,
     facts: [
-      { label: 'XP', value: `+${moduleXp(path, ri, mi)}` },
-      { label: 'Courses', value: String(mod.courses.length) },
-      { label: 'Difficulty', value: lo.name === hi.name ? lo.name : `${lo.name}+` },
+      { label: 'XP', value: `+${xpFor(course.weight)}` },
+      { label: 'Points', value: `${course.weight}/10` },
+      { label: 'Difficulty', value: tier.name },
     ],
-    listTitle: 'Courses in this module',
-    list: mod.courses.map((c, ci) => {
-      const done = courseState(isMine, ri, mi, ci) === 'done';
-      return {
-        chip: String(c.weight),
-        tierLevel: tierFor(c.weight).level,
-        title: c.title,
-        end: done ? 'Done' : `+${c.weight * 100} XP`,
-        endDone: done,
-      };
-    }),
+    listTitle: 'Also on this rung',
+    list: rung.courses
+      .filter((c) => c.id !== id)
+      .map((c) => {
+        const done = courseState(ctx.records, c) === 'done';
+        return {
+          chip: String(c.weight),
+          tierLevel: tierFor(c.weight).level,
+          title: c.title,
+          end: done ? 'Done' : c.id === here.nextId ? 'Up next' : `+${xpFor(c.weight)} XP`,
+          endDone: done,
+          link: `/courses/${c.id}`,
+        };
+      }),
     peopleTitle: 'Completed by',
     people: peopleFrom(path, ri),
     action,
   };
 }
 
-export function stageDetail(path: CareerPath, isMine: boolean, ri: number): DrawerDetail | null {
-  const stage = STAGE_AFTER_RUNG[ri];
-  if (stage == null) return null;
-  const state = rungState(isMine, ri);
+export function stageDetail(
+  path: CareerPath,
+  ctx: TreeContext,
+  milestoneId: string
+): DrawerDetail | null {
+  const milestones = sortedMilestones(path);
+  const index = milestones.findIndex((m) => m.id === milestoneId);
+  const milestone = milestones[index];
+  if (!milestone) return null;
+  const state = milestoneState(path, ctx.records, ctx.signedOff, milestone);
 
-  const list = path.rungs.slice(0, ri + 1).flatMap((r, rj) =>
-    r.modules.map((m, mj) => {
-      const s = moduleState(isMine, rj, mj);
-      return { chip: String(rj + 1), chipState: s, title: m.title, end: PROGRESS_LABEL[s] };
-    })
-  );
-  list.push({ chip: '', chipState: 'open', title: 'Manager sign-off', end: 'Pending' });
+  const list = path.rungs.slice(0, milestone.afterRung + 1).map((r, rj) => {
+    const s = rungState(ctx.records, r);
+    return { chip: String(rj + 1), chipState: s, title: r.name, end: PROGRESS_LABEL[s] };
+  });
+  list.push({
+    chip: '',
+    chipState: state === 'done' ? 'done' : 'open',
+    title: 'Manager sign-off',
+    end: state === 'done' ? 'Signed off' : 'Pending',
+  });
 
   return {
     kind: 'stage',
     kicker: `${path.name} · career stage`,
-    title: path.stages[stage],
+    title: milestone.title,
     state,
     facts: [
-      { label: 'Reward', value: `+${STAGE_REWARD_XP[stage]} XP` },
-      { label: 'Badge', value: `Stage ${stage + 1}` },
-      { label: 'Unlocks', value: `Rung ${Math.min(ri + 2, 6)}` },
+      { label: 'Reward', value: `+${milestone.xp} XP` },
+      { label: 'Badge', value: `Stage ${index + 1}` },
+      { label: 'After', value: `Rung ${milestone.afterRung + 1}` },
     ],
     listTitle: 'To reach this stage',
     list,
     peopleTitle: 'Already reached it',
-    people: peopleFrom(path, ri + 1),
+    people: peopleFrom(path, milestone.afterRung + 1),
     action:
       state === 'done'
         ? { label: 'Stage reached', toast: 'You already hold this stage' }
         : state === 'progress'
           ? { label: 'Request sign-off', toast: 'Sign-off request sent to your manager' }
-          : { label: 'View requirements', toast: 'Finish every module above to unlock this stage' },
+          : {
+              label: 'View requirements',
+              toast: 'Finish every course up to this stage, then ask your manager to sign off',
+            },
   };
 }
