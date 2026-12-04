@@ -1,5 +1,14 @@
 import express, { Router } from 'express';
 
+import {
+  addCategory,
+  addCourse,
+  readCatalogue,
+  saveLadder,
+  setArchived,
+  updateCourse,
+} from '../catalogue';
+import { checkCategoryName, checkCourseInput, checkLadder } from '../catalogue-rules';
 import { checkNote } from '../learner-rules';
 import {
   certificate,
@@ -89,6 +98,63 @@ export function adminRouter(): Router {
     requireCsrf,
     decide((id, admin, note) => decideCompletion(id, admin, 'rejected', note), true)
   );
+
+  // ---- catalogue and ladders: each change answers with the whole catalogue ----
+
+  const known = async () => {
+    const catalogue = await readCatalogue();
+    const courses = new Set(catalogue.courses.map((c) => c.id));
+    const categories = new Set(catalogue.categories.map((c) => c.id));
+    return {
+      catalogue,
+      course: (id: string) => courses.has(id),
+      category: (id: string) => categories.has(id),
+    };
+  };
+  const bad = (res: express.Response, error: string) =>
+    void res.status(400).json({ errors: { form: error } });
+  const missing = (res: express.Response) =>
+    void res.status(404).json({ errors: { form: 'Not found. Refresh the page.' } });
+
+  router.put('/paths/:id', requireCsrf, async (req, res) => {
+    const k = await known();
+    const existing = k.catalogue.paths.find((p) => p.id === req.params['id']);
+    if (!existing) return missing(res);
+    const ladder = checkLadder(req.body, existing, k);
+    if (!ladder.ok) return bad(res, ladder.error);
+    if (!(await saveLadder(ladder.value))) return missing(res);
+    res.json(await readCatalogue());
+  });
+
+  router.post('/categories', requireCsrf, async (req, res) => {
+    const name = checkCategoryName(req.body);
+    if (!name.ok) return bad(res, name.error);
+    const category = await addCategory(name.value);
+    res.status(201).json({ category, catalogue: await readCatalogue() });
+  });
+
+  router.post('/courses', requireCsrf, async (req, res) => {
+    const k = await known();
+    const input = checkCourseInput(req.body, k.category);
+    if (!input.ok) return bad(res, input.error);
+    const course = await addCourse(input.value);
+    res.status(201).json({ course, catalogue: await readCatalogue() });
+  });
+
+  router.put('/courses/:id', requireCsrf, async (req, res) => {
+    const k = await known();
+    const input = checkCourseInput(req.body, k.category);
+    if (!input.ok) return bad(res, input.error);
+    if (!(await updateCourse(String(req.params['id']), input.value))) return missing(res);
+    res.json(await readCatalogue());
+  });
+
+  router.post('/courses/:id/archive', requireCsrf, async (req, res) => {
+    const archived = (req.body as { archived?: unknown })?.archived;
+    if (typeof archived !== 'boolean') return bad(res, 'Invalid request.');
+    if (!(await setArchived(String(req.params['id']), archived))) return missing(res);
+    res.json(await readCatalogue());
+  });
 
   router.get('/completions/:id/certificate', async (req, res) => {
     const file = await certificate(Number(req.params['id']) || 0);
