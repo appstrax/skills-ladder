@@ -4,6 +4,7 @@ import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import type { SignupInput } from '@shared/auth-messages';
 
 import { AuthService, AuthUser, LoginResult, SignupResult } from '../services/auth.service';
+import { NotificationsStore } from './notifications.store';
 import { SessionStore } from './session.store';
 
 /** How long a successful session check is trusted before the guard asks the API again. */
@@ -18,6 +19,7 @@ export const AuthStore = signalStore(
   { providedIn: 'root' },
   withState<AuthState>({ user: null }),
   withMethods((store, auth = inject(AuthService), session = inject(SessionStore)) => {
+    const notifications = inject(NotificationsStore);
     let restore: Promise<void> | null = null;
     let verifiedAt = 0;
     const setUser = (user: AuthUser): void => {
@@ -62,6 +64,7 @@ export const AuthStore = signalStore(
       async logout(): Promise<void> {
         await auth.logout();
         patchState(store, { user: null });
+        notifications.reset();
         restore = Promise.resolve();
       },
     };

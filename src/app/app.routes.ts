@@ -67,6 +67,12 @@ export const routes: Routes = [
           import('./features/my-path/my-path.routes').then((m) => m.myPathRoutes),
       },
       {
+        path: 'mentors',
+        title: 'Mentors · Skill Ladder',
+        loadChildren: () =>
+          import('./features/mentors/mentors.routes').then((m) => m.mentorsRoutes),
+      },
+      {
         path: 'challenge',
         loadChildren: () =>
           import('./features/challenge/challenge.routes').then((m) => m.challengeRoutes),

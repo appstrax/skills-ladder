@@ -10,7 +10,17 @@ describe('database and migrations', () => {
     // Never touch a real database from tests.
     assert.match(config.db.name, /_test$/);
     await pool.query('SET FOREIGN_KEY_CHECKS = 0');
-    for (const table of ['sessions', 'users', 'schema_migrations']) {
+    for (const table of [
+      'notifications',
+      'mentor_recommendations',
+      'mentor_questions',
+      'builds',
+      'mentor_choices',
+      'mentor_profiles',
+      'sessions',
+      'users',
+      'schema_migrations',
+    ]) {
       await pool.query(`DROP TABLE IF EXISTS \`${table}\``);
     }
     await pool.query('SET FOREIGN_KEY_CHECKS = 1');
@@ -26,6 +36,12 @@ describe('database and migrations', () => {
       '0001_create_users.sql',
       '0002_create_sessions.sql',
       '0003_add_username.sql',
+      '0004_create_mentor_profiles.sql',
+      '0005_create_mentor_choices.sql',
+      '0006_create_builds.sql',
+      '0007_create_mentor_questions.sql',
+      '0008_create_mentor_recommendations.sql',
+      '0009_create_notifications.sql',
     ]);
     assert.deepEqual(await migrate(), []);
   });

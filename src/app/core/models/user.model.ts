@@ -16,9 +16,11 @@ export interface SessionUser {
 
 export interface AppNotification {
   id: string;
-  icon: 'clock' | 'calendar' | 'message';
+  icon: 'clock' | 'calendar' | 'message' | 'people';
   title: string;
   detail: string;
   link: string;
   unread: boolean;
+  /** Set for notifications that come from the API (read state is kept on the server). */
+  serverId?: number;
 }
