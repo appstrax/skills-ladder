@@ -78,10 +78,8 @@ export function courseDetail(path: CareerPath, ctx: TreeContext, id: string): Dr
   const action: DrawerAction =
     state === 'done'
       ? { label: 'Write a review', link: '/dashboard', fragment: 'feed' }
-      : {
-          label: state === 'progress' ? 'Continue course' : 'Start course',
-          link: `/courses/${id}`,
-        };
+      : // The course page decides between start, continue and request enrolment.
+        { label: 'Open course', link: `/courses/${id}` };
 
   return {
     kind: 'course',

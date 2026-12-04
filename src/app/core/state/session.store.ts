@@ -163,6 +163,8 @@ export const SessionStore = signalStore(
     return {
       path,
       isAdmin: computed(() => store.role() === 'admin'),
+      /** The path the learner chose; null until they pick one (pathId alone is just a default). */
+      myPathId: computed(() => (store.pathChosen() ? store.pathId() : null)),
       character: computed(() => CHARACTERS.find((c) => c.id === store.characterId()) ?? null),
       companyDoneCount: computed(
         () => COMPANY_COURSES.filter((c) => store.companyDone().includes(c.id)).length
@@ -236,13 +238,23 @@ export const SessionStore = signalStore(
         enrolmentRequests: store.enrolmentRequests().filter((r) => r.courseId !== courseId),
       });
     },
-    completeCompanyCourse(courseId: string): void {
-      if (store.companyDone().includes(courseId)) return;
-      patchState(store, { companyDone: [...store.companyDone(), courseId] });
+    /** Completes an onboarding course and awards its XP once. */
+    completeCompanyCourse(courseId: string): boolean {
+      const course = COMPANY_COURSES.find((c) => c.id === courseId);
+      if (!course || store.companyDone().includes(courseId)) return false;
+      patchState(store, {
+        companyDone: [...store.companyDone(), courseId],
+        bonusXp: store.bonusXp() + course.xp,
+      });
+      return true;
     },
-    /** Testing shortcut: marks every company course done. Remove before launch. */
+    /** Testing shortcut: marks every company course done, with its XP. Remove before launch. */
     skipCompanyOnboarding(): void {
-      patchState(store, { companyDone: COMPANY_COURSES.map((c) => c.id) });
+      const todo = COMPANY_COURSES.filter((c) => !store.companyDone().includes(c.id));
+      patchState(store, {
+        companyDone: COMPANY_COURSES.map((c) => c.id),
+        bonusXp: store.bonusXp() + todo.reduce((sum, c) => sum + c.xp, 0),
+      });
     },
     savePersonality(personality: PersonalityResult | null): void {
       patchState(store, { personality });

@@ -1,5 +1,8 @@
 import { CompanyCourse } from '../models';
 
+/** Each onboarding course is worth the same: they're all required. */
+const COMPANY_COURSE_XP = 100;
+
 // Placeholder: company onboarding courses. Lesson titles are stand-ins until the real
 // course content exists.
 export const COMPANY_COURSES: CompanyCourse[] = [
@@ -9,6 +12,7 @@ export const COMPANY_COURSES: CompanyCourse[] = [
     icon: 'clock',
     summary: 'Log your hours against the right client and project, every day.',
     minutes: 20,
+    xp: COMPANY_COURSE_XP,
     lessons: [
       'Why we track time',
       'Logging a day',
@@ -22,6 +26,7 @@ export const COMPANY_COURSES: CompanyCourse[] = [
     icon: 'servers',
     summary: 'Deploy and run apps on Code Capsules, the platform we build and use.',
     minutes: 45,
+    xp: COMPANY_COURSE_XP,
     lessons: [
       'Spaces, capsules and teams',
       'Deploying your first capsule',
@@ -35,6 +40,7 @@ export const COMPANY_COURSES: CompanyCourse[] = [
     icon: 'calendar',
     summary: 'Work with sprints, tickets and the board the way the team does.',
     minutes: 30,
+    xp: COMPANY_COURSE_XP,
     lessons: [
       'Projects, sprints and swimlanes',
       'Writing a ticket from the template',
@@ -48,6 +54,7 @@ export const COMPANY_COURSES: CompanyCourse[] = [
     icon: 'shield',
     summary: 'The company policies everyone at Appstrax agrees to follow.',
     minutes: 25,
+    xp: COMPANY_COURSE_XP,
     lessons: [
       'Code of conduct',
       'Security and acceptable use',

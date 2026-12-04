@@ -44,11 +44,11 @@ export class CompanyCoursePage {
   complete(): void {
     const course = this.course();
     if (!course || !this.allTicked()) return;
-    this.session.completeCompanyCourse(course.id);
+    const xp = this.session.completeCompanyCourse(course.id) ? ` · +${course.xp} XP` : '';
     if (this.session.careerUnlocked()) {
-      this.toast.show('Onboarding done. Career paths are unlocked.');
+      this.toast.show(`Onboarding done. Career paths are unlocked.${xp}`);
     } else {
-      this.toast.show(`${course.title} completed`);
+      this.toast.show(`${course.title} completed${xp}`);
     }
     this.router.navigateByUrl('/company-onboarding');
   }
