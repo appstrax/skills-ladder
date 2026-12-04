@@ -1,0 +1,184 @@
+<ul class="threads">
+  @for (t of threads(); track t.comment.id) {
+  <li class="thread">
+    <ng-container
+      *ngTemplateOutlet="item; context: { $implicit: t.comment, reply: false }" />
+    @if (t.replies.length) {
+    <ul class="replies">
+      @for (r of t.replies; track r.id) {
+      <li>
+        <ng-container *ngTemplateOutlet="item; context: { $implicit: r, reply: true }" />
+      </li>
+      }
+    </ul>
+    }
+    @if (replyingTo() === t.comment.id) {
+    <form
+      class="replies"
+      (submit)="$event.preventDefault(); sendReply(t.comment.id)">
+      <textarea
+        class="field-box"
+        rows="2"
+        aria-label="Write a reply"
+        [attr.maxlength]="max"
+        [value]="text()"
+        (input)="text.set(value($event))"></textarea>
+      @if (error()) {
+      <p class="err" role="alert">{{ error() }}</p>
+      }
+      <div class="row">
+        <button
+          type="submit"
+          class="act">
+          Reply
+        </button>
+        <button
+          type="button"
+          class="act"
+          (click)="replyingTo.set(null)">
+          Cancel
+        </button>
+      </div>
+    </form>
+    }
+  </li>
+  }
+</ul>
+
+<form
+  class="new"
+  (submit)="$event.preventDefault(); send()">
+  <textarea
+    class="field-box"
+    rows="2"
+    aria-label="Write a comment"
+    placeholder="Write a comment"
+    [attr.maxlength]="max"
+    [value]="draft()"
+    (input)="draft.set(value($event))"></textarea>
+      @if (error()) {
+      <p class="err" role="alert">{{ error() }}</p>
+      }
+  <div class="row">
+    <button
+      type="submit"
+      class="send">
+      Comment
+    </button>
+  </div>
+</form>
+
+<ng-template
+  #item
+  let-c
+  let-reply="reply">
+  <div
+    class="comment"
+    [class.accepted]="post().acceptedCommentId === c.id">
+    <span class="av"
+      ><app-avatar
+        [initials]="c.author.initials"
+        [seed]="c.author.name"
+        [size]="28"
+    /></span>
+    <div class="body">
+      <div class="meta">
+        <strong>{{ c.author.name }}</strong>
+        <span class="dim">{{ ago(c) }}{{ c.editedAt ? ' · edited' : '' }}</span>
+        @if (post().acceptedCommentId === c.id) {
+        <span class="flair good">Accepted</span>
+        }
+      </div>
+      @if (editing() === c.id) {
+      <form
+        class="edit"
+        (submit)="$event.preventDefault(); saveEdit(c.id)">
+        <textarea
+          class="field-box"
+          rows="2"
+          aria-label="Edit comment"
+          [attr.maxlength]="max"
+          [value]="text()"
+          (input)="text.set(value($event))"></textarea>
+      @if (error()) {
+      <p class="err" role="alert">{{ error() }}</p>
+      }
+        <div class="row">
+          <button
+            type="submit"
+            class="act">
+            Save
+          </button>
+          <button
+            type="button"
+            class="act"
+            (click)="editing.set(null)">
+            Cancel
+          </button>
+        </div>
+      </form>
+      } @else {
+      <p class="text">{{ c.text }}</p>
+      }
+      <div class="actions">
+        <button
+          type="button"
+          class="act"
+          [attr.aria-label]="'Like comment by ' + c.author.name"
+          [attr.aria-pressed]="c.likes.includes(store.meId())"
+          (click)="store.toggleCommentLike(post().id, c.id)">
+          <app-icon
+            name="arrow-up"
+            [size]="14" />
+          {{ c.likes.length }}
+        </button>
+        @if (!reply) {
+        <button
+          type="button"
+          class="act"
+          [attr.aria-label]="'Reply to ' + c.author.name"
+          (click)="openReply(c.id)">
+          Reply
+        </button>
+        } @if (canAccept()) {
+        <button
+          type="button"
+          class="act"
+          [attr.aria-label]="(post().acceptedCommentId === c.id ? 'Unaccept answer by ' : 'Accept answer by ') + c.author.name"
+          (click)="store.acceptAnswer(post().id, c.id)">
+          {{ post().acceptedCommentId === c.id ? 'Unaccept' : 'Accept answer' }}
+        </button>
+        } @if (store.canEdit(c.author)) {
+        <button
+          type="button"
+          class="act"
+          [attr.aria-label]="'Edit comment by ' + c.author.name"
+          (click)="openEdit(c)">
+          Edit
+        </button>
+        } @if (store.canDelete(c.author)) { @if (deleting() === c.id) {
+        <button
+          type="button"
+          class="act danger"
+          (click)="remove(c.id)">
+          Delete for good
+        </button>
+        <button
+          type="button"
+          class="act"
+          (click)="deleting.set(null)">
+          Keep
+        </button>
+        } @else {
+        <button
+          type="button"
+          class="act"
+          [attr.aria-label]="'Delete comment by ' + c.author.name"
+          (click)="deleting.set(c.id)">
+          Delete
+        </button>
+        } }
+      </div>
+    </div>
+  </div>
+</ng-template>

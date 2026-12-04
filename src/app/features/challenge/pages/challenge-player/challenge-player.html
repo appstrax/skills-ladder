@@ -9,7 +9,7 @@
 
   <header class="hud">
     <div class="stack hud-title">
-      <span class="eyebrow">Daily challenge</span>
+      <span class="eyebrow">Weekly challenge</span>
       <h1 class="page-title">{{ challenge.title }}</h1>
     </div>
     <div class="hud-stats">
@@ -157,7 +157,7 @@
       @if (awarded()) {
         <span class="pill pill--brand-solid">+{{ challenge.xp }} XP · streak kept</span>
       } @else {
-        <span class="pill pill--muted">Already completed today. No extra XP.</span>
+        <span class="pill pill--muted">Already completed this week. No extra XP.</span>
       }
       <div class="row wrap result-actions">
         <a

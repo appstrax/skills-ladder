@@ -13,7 +13,7 @@ import { RouterLink } from '@angular/router';
 import { SessionStore } from '../../../../core/state/session.store';
 import { Icon } from '../../../../shared/components/icon/icon';
 import { ToastService } from '../../../../shared/components/toast/toast.service';
-import { DAILY_CHALLENGE } from '../../data/daily-challenge.data';
+import { WEEKLY_CHALLENGE } from '../../data/weekly-challenge.data';
 import { ChallengeFix, StageState } from '../../models/challenge.model';
 
 type Phase = 'running' | 'fault' | 'won' | 'lost';
@@ -33,8 +33,8 @@ export class ChallengePlayer implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly challenge = DAILY_CHALLENGE;
-  readonly hearts = Array.from({ length: DAILY_CHALLENGE.lives }, (_, i) => i);
+  readonly challenge = WEEKLY_CHALLENGE;
+  readonly hearts = Array.from({ length: WEEKLY_CHALLENGE.lives }, (_, i) => i);
 
   readonly phase = signal<Phase>('running');
   readonly stages = signal<StageState[]>(this.challenge.stages.map(() => 'idle'));
@@ -45,7 +45,7 @@ export class ChallengePlayer implements OnInit {
   readonly tried = signal<number[]>([]);
   readonly fixed = signal(false);
   readonly lastPick = signal<ChallengeFix | null>(null);
-  /** Whether finishing awarded XP (false when today's challenge was already done). */
+  /** Whether finishing awarded XP (false when this week's challenge was already done). */
   readonly awarded = signal(false);
   readonly timedOut = signal(false);
 
@@ -143,7 +143,7 @@ export class ChallengePlayer implements OnInit {
     this.stopAll();
     this.phase.set(result);
     if (result === 'won') {
-      const awarded = this.session.completeDailyChallenge(this.challenge.xp);
+      const awarded = this.session.completeWeeklyChallenge(this.challenge.xp);
       this.awarded.set(awarded);
       if (awarded) this.toast.show(`Pipeline green. +${this.challenge.xp} XP`);
     }

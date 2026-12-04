@@ -36,6 +36,7 @@ export class TopBar {
     { label: 'Dashboard', link: '/dashboard' },
     { label: 'Courses', link: '/courses' },
     { label: 'My path', link: '/my-path' },
+    { label: 'Community', link: '/community' },
     { label: 'Leaderboard', link: '/leaderboard' },
   ];
 

@@ -1,0 +1,122 @@
+<h1 class="sr-only">Community</h1>
+
+<div class="layout">
+  <aside class="side">
+    <section class="card profile">
+      <div
+        class="banner"
+        aria-hidden="true"></div>
+      <a
+        routerLink="/profile"
+        class="profile-link">
+        <span class="av"
+          ><app-avatar
+            [initials]="session.user().initials"
+            [me]="true"
+            [size]="64"
+        /></span>
+        <strong>{{ session.fullName() }}</strong>
+        <span class="dim">{{ byline() }}</span>
+      </a>
+      <div class="profile-stat">
+        <span class="dim">Your posts</span>
+        <strong>{{ store.myPostCount() }}</strong>
+      </div>
+    </section>
+
+    <section
+      class="card filters"
+      aria-label="Filters">
+      <h2>Show</h2>
+      <div
+        class="tabs"
+        role="group"
+        aria-label="Post type">
+        @for (t of tabs; track t.id) {
+        <button
+          type="button"
+          class="tab"
+          [attr.aria-pressed]="store.tab() === t.id"
+          (click)="store.setTab(t.id)">
+          <app-icon
+            [name]="t.icon"
+            [size]="18" />
+          <span class="tab-name">{{ tabLabel[t.id] }}</span>
+          <span class="n">{{ store.tabCounts()[t.id] }}</span>
+        </button>
+        }
+      </div>
+
+      @if (store.tagCounts().length) {
+      <h2>Labels</h2>
+      <div
+        class="labels"
+        role="group"
+        aria-label="Filter by label">
+        @for (l of store.tagCounts(); track l.tag) {
+        <button
+          type="button"
+          class="label"
+          [attr.aria-pressed]="isActiveTag(l.tag)"
+          (click)="store.setTag(l.tag)">
+          #{{ l.tag }}
+          <span class="n">{{ l.count }}</span>
+        </button>
+        }
+      </div>
+      } @if (filtered()) {
+      <button
+        type="button"
+        class="clear"
+        (click)="store.clearFilters()">
+        Clear filters
+      </button>
+      }
+    </section>
+  </aside>
+
+  <main class="feed">
+    <app-post-composer />
+
+    <div class="sort-row">
+      <span class="rule"></span>
+      <label class="sort">
+        <span class="dim">Sort by:</span>
+        <select
+          [value]="store.sort()"
+          (change)="setSort($event)">
+          @for (s of sorts; track s.id) {
+          <option
+            [value]="s.id">
+            {{ s.label }}
+          </option>
+          }
+        </select>
+      </label>
+    </div>
+
+    @if (store.tag(); as tag) {
+    <p class="active">
+      Showing posts labelled <strong>#{{ tag }}</strong>
+    </p>
+    }
+
+    @for (post of store.visible(); track post.id) {
+    <app-post-card [post]="post" />
+    } @empty {
+    <div class="empty">
+      <app-icon
+        name="message"
+        [size]="32" />
+      <strong>{{
+        store.posts().length ? 'Nothing matches these filters' : 'Nothing here yet'
+      }}</strong>
+      <span class="dim">{{
+        store.posts().length
+          ? 'Try another type or label.'
+          : 'Share a win, ask a question or start a discussion.'
+      }}</span>
+    </div>
+    }
+  </main>
+</div>

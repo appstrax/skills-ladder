@@ -29,6 +29,7 @@ import {
   seedRecords,
   sortedMilestones,
 } from '../utils/path-progress.util';
+import { startOfWeek, toIsoDate } from '../utils/date.util';
 import { xpFor } from '../utils/tier.util';
 import { PersonalityResult } from '../utils/personality.util';
 
@@ -65,10 +66,9 @@ function progressOf(store: { [K in keyof ProgressSlice]: () => ProgressSlice[K] 
   };
 }
 
-/** Local calendar date as YYYY-MM-DD, used to tell whether today's challenge is done. */
-function today(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** The Monday of the current week, used to tell whether this week's challenge is done. */
+function weekOf(): string {
+  return toIsoDate(startOfWeek());
 }
 
 interface SessionState {
@@ -96,8 +96,8 @@ interface SessionState {
   personality: PersonalityResult | null;
   /** Character picked during onboarding; null until chosen. */
   characterId: string | null;
-  /** Date (YYYY-MM-DD) the daily challenge was last completed. */
-  dailyDoneOn: string | null;
+  /** The week (its Monday, YYYY-MM-DD) the weekly challenge was last completed. */
+  weeklyDoneOn: string | null;
   /** XP earned this session (reviews, comments …) on top of lifetime XP. */
   bonusXp: number;
   notifications: AppNotification[];
@@ -116,7 +116,7 @@ interface PersistedSession {
   onboarded: boolean;
   personality: PersonalityResult | null;
   characterId: string | null;
-  dailyDoneOn: string | null;
+  weeklyDoneOn: string | null;
   bonusXp: number;
 }
 
@@ -145,7 +145,7 @@ const initialState: SessionState = {
   onboarded: persisted.onboarded ?? false,
   personality: persisted.personality ?? null,
   characterId: persisted.characterId ?? null,
-  dailyDoneOn: persisted.dailyDoneOn ?? null,
+  weeklyDoneOn: persisted.weeklyDoneOn ?? null,
   bonusXp: persisted.bonusXp ?? 0,
   notifications: MOCK_NOTIFICATIONS,
 };
@@ -172,7 +172,6 @@ export const SessionStore = signalStore(
       careerUnlocked,
       /** Path trees stay locked until onboarding is done and a path is picked. */
       treeLocked: computed(() => !careerUnlocked() || !store.pathChosen()),
-      dailyDone: computed(() => store.dailyDoneOn() === today()),
       fullName: computed(() => `${store.user().firstName} ${store.user().lastName}`),
       totalXp: computed(() => store.user().lifetimeXp + store.bonusXp()),
       pathPercent: computed(() => pathPercent(path(), store.courseRecords())),
@@ -215,7 +214,7 @@ export const SessionStore = signalStore(
       const existing = store.courseRecords()[course.id];
       if (store.treeLocked() || (existing && existing.progress >= 100)) return false;
       const xp = xpFor(course.weight);
-      const record: CourseRecord = { title: course.title, xp, progress: 100, finishedOn: today() };
+      const record: CourseRecord = { title: course.title, xp, progress: 100, finishedOn: toIsoDate(new Date()) };
       patchState(store, {
         courseRecords: { ...store.courseRecords(), [course.id]: record },
         bonusXp: store.bonusXp() + xp,
@@ -231,7 +230,7 @@ export const SessionStore = signalStore(
     },
     requestEnrolment(request: Omit<EnrolmentRequest, 'requestedOn'>): void {
       const others = store.enrolmentRequests().filter((r) => r.courseId !== request.courseId);
-      patchState(store, { enrolmentRequests: [...others, { ...request, requestedOn: today() }] });
+      patchState(store, { enrolmentRequests: [...others, { ...request, requestedOn: toIsoDate(new Date()) }] });
     },
     cancelEnrolment(courseId: string): void {
       patchState(store, {
@@ -292,14 +291,14 @@ export const SessionStore = signalStore(
         onboarded: false,
         personality: null,
         characterId: null,
-        dailyDoneOn: null,
+        weeklyDoneOn: null,
         bonusXp: 0,
       });
     },
-    /** Records today's daily challenge; XP is only awarded the first time each day. */
-    completeDailyChallenge(xp: number): boolean {
-      if (store.dailyDoneOn() === today()) return false;
-      patchState(store, { dailyDoneOn: today(), bonusXp: store.bonusXp() + xp });
+    /** Records this week's challenge; XP is only awarded the first time each week. */
+    completeWeeklyChallenge(xp: number): boolean {
+      if (store.weeklyDoneOn() === weekOf()) return false;
+      patchState(store, { weeklyDoneOn: weekOf(), bonusXp: store.bonusXp() + xp });
       return true;
     },
     restartOnboarding(): void {
@@ -336,7 +335,7 @@ export const SessionStore = signalStore(
           onboarded: store.onboarded(),
           personality: store.personality(),
           characterId: store.characterId(),
-          dailyDoneOn: store.dailyDoneOn(),
+          weeklyDoneOn: store.weeklyDoneOn(),
           bonusXp: store.bonusXp(),
         };
         try {

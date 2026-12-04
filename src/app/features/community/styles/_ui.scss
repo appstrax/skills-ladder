@@ -1,0 +1,113 @@
+// A plain, modern look for the community page, in every theme. The retro theme squares every
+// corner and swaps in pixel type, so radii here use !important and the font is set on the page.
+$font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+$accent: var(--cc-yellow-deep, var(--brand));
+
+@mixin surface {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px !important;
+  box-shadow: none;
+}
+
+@mixin controls {
+  // Text buttons under a post or comment.
+  .act {
+    all: unset;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 999px !important;
+    font: 600 13px/1 $font;
+    color: var(--muted-foreground);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--muted);
+      color: var(--foreground);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+    &[aria-pressed='true'] {
+      color: $accent;
+    }
+    &.danger:hover {
+      color: var(--destructive);
+    }
+  }
+
+  // Small label next to a name: post type, accepted answer.
+  .flair {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px !important;
+    font: 700 11px/1.2 $font;
+    letter-spacing: 0.02em;
+    background: var(--muted);
+    color: var(--muted-foreground);
+
+    &.good {
+      background: var(--success-muted);
+      color: var(--success-ink);
+    }
+    &.brand {
+      background: var(--brand-muted);
+      color: var(--foreground);
+    }
+  }
+
+  .field-box {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px !important;
+    background: var(--background);
+    color: var(--foreground);
+    font: 400 15px/1.4 $font;
+
+    &:focus {
+      outline: 2px solid var(--ring);
+      outline-offset: 0;
+    }
+  }
+
+  .send {
+    all: unset;
+    box-sizing: border-box;
+    padding: 8px 18px;
+    border-radius: 999px !important;
+    background: var(--brand);
+    color: var(--brand-foreground);
+    font: 700 14px/1 $font;
+    cursor: pointer;
+
+    &:hover {
+      filter: brightness(0.95);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+  }
+}
+
+// Shared entrance motion for the page. Transform and opacity only.
+@keyframes ui-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes ui-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}

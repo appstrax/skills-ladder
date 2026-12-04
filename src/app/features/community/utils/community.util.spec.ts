@@ -1,0 +1,106 @@
+import { CommunityPost, PostDraft } from '../models/community.model';
+import {
+  applyFeed,
+  draftError,
+  isImageUrl,
+  parseTags,
+  readSavedPosts,
+  tabCounts,
+  tagCounts,
+} from './community.util';
+
+const author = { id: '1', name: 'Ada Lovelace', initials: 'AL', pathName: null, level: 2 };
+
+function post(over: Partial<CommunityPost>): CommunityPost {
+  return {
+    id: 'p',
+    kind: 'discussion',
+    author,
+    createdAt: 1000,
+    editedAt: null,
+    title: 'A title',
+    body: 'Some body text',
+    tags: [],
+    courseId: null,
+    courseTitle: null,
+    certificateUrl: null,
+    targetDate: null,
+    likes: [],
+    congrats: [],
+    comments: [],
+    acceptedCommentId: null,
+    rating: null,
+    ...over,
+  };
+}
+
+const draft = (over: Partial<PostDraft>): PostDraft => ({
+  kind: 'discussion',
+  title: 'A fine title',
+  body: 'A body that is long enough',
+  tags: '',
+  courseId: '',
+  certificateUrl: '',
+  targetDate: '',
+  ...over,
+});
+
+describe('community util', () => {
+  it('parses labels: tidy, capitalised, one of each, capped', () => {
+    expect(parseTags('angular, #Testing, Angular,  ')).toEqual(['Angular', 'Testing']);
+    expect(parseTags('cyber   security,\nCloud & DevOps')).toEqual(['Cyber security', 'Cloud & DevOps']);
+    expect(parseTags('a,b,c,d,e,f,g')).toHaveLength(5);
+  });
+
+  it('recognises image links', () => {
+    expect(isImageUrl('https://x.test/cert.PNG')).toBe(true);
+    expect(isImageUrl('https://x.test/cert')).toBe(false);
+    expect(isImageUrl('javascript:alert(1).png')).toBe(false);
+  });
+
+  it('validates drafts per type', () => {
+    expect(draftError(draft({}), () => true)).toBeNull();
+    expect(draftError(draft({ title: '' }), () => true)).toBeTruthy();
+    expect(draftError(draft({ kind: 'completed', body: '' }), () => true)).toMatch(/course/i);
+    expect(draftError(draft({ kind: 'completed', body: '', courseId: 'c' }), () => false)).toMatch(/course/i);
+    expect(draftError(draft({ kind: 'completed', body: '', courseId: 'c' }), () => true)).toBeNull();
+    expect(
+      draftError(
+        draft({ kind: 'completed', body: '', courseId: 'c', certificateUrl: 'javascript:alert(1)' }),
+        () => true
+      )
+    ).toMatch(/http/);
+  });
+
+  it('filters by tab and tag, and sorts newest or top', () => {
+    const posts = [
+      post({ id: 'a', kind: 'question', createdAt: 1, tags: ['x'], likes: ['1', '2'] }),
+      post({ id: 'b', kind: 'completed', createdAt: 3, title: '', congrats: ['1'] }),
+      post({ id: 'c', kind: 'discussion', createdAt: 2, tags: ['x'] }),
+    ];
+    expect(applyFeed(posts, 'all', null, 'newest').map((p) => p.id)).toEqual(['b', 'c', 'a']);
+    expect(applyFeed(posts, 'all', null, 'top').map((p) => p.id)).toEqual(['a', 'b', 'c']);
+    expect(applyFeed(posts, 'questions', null, 'newest').map((p) => p.id)).toEqual(['a']);
+    expect(applyFeed(posts, 'achievements', null, 'newest').map((p) => p.id)).toEqual(['b']);
+    expect(applyFeed(posts, 'all', 'x', 'newest').map((p) => p.id)).toEqual(['c', 'a']);
+    expect(tagCounts(posts)).toEqual([{ tag: 'x', count: 2 }]);
+    expect(applyFeed(posts, 'all', 'X', 'newest').map((p) => p.id)).toEqual(['c', 'a']);
+    expect(tabCounts(posts)).toEqual({ all: 3, achievements: 1, questions: 1, discussions: 1, reviews: 0 });
+  });
+
+  it('drops malformed saved posts', () => {
+    expect(readSavedPosts([post({ id: 'ok' }), { id: 'bad' }, null])).toHaveLength(1);
+    expect(readSavedPosts('nope')).toEqual([]);
+  });
+
+  it('rejects tampered saved posts', () => {
+    expect(readSavedPosts([post({ kind: 'constructor' as never })])).toEqual([]);
+    expect(readSavedPosts([post({ certificateUrl: 'javascript:alert(1)' })])).toEqual([]);
+    expect(readSavedPosts([post({ rating: 9 })])).toEqual([]);
+  });
+
+  it('counts tabs within the active label', () => {
+    const posts = [post({ id: 'a', kind: 'question', tags: ['x'] }), post({ id: 'b', kind: 'question', tags: ['y'] })];
+    expect(tabCounts(posts, 'X')).toMatchObject({ all: 1, questions: 1 });
+  });
+});
