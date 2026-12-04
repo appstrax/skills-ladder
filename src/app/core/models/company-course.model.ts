@@ -7,5 +7,7 @@ export interface CompanyCourse {
   icon: IconName;
   summary: string;
   minutes: number;
+  /** Awarded once, when the course is completed. */
+  xp: number;
   lessons: string[];
 }

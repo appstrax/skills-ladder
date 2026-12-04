@@ -6,6 +6,7 @@ import { SessionStore } from '../../../../core/state/session.store';
 import { ToastService } from '../../../../shared/components/toast/toast.service';
 import { PathOptionCard } from '../../components/path-option-card/path-option-card';
 import { StepIndicator } from '../../components/step-indicator/step-indicator';
+import { choosePathAction } from '../../utils/choose-path.util';
 
 @Component({
   selector: 'app-choose-path',
@@ -24,16 +25,32 @@ export class ChoosePath {
   readonly change = input<string>();
   readonly isChange = computed(() => !!this.change() && this.session.onboarded());
 
-  readonly selected = signal(this.session.pathId());
+  /**
+   * The learner's path when the page opened. Read once, so choosing doesn't flip the wording
+   * ("Switch to", "Change path", Back to Profile) while the next page loads.
+   */
+  readonly current = this.session.myPathId();
+  /** Starts on the learner's current path when changing; nothing on a first choice. */
+  readonly selected = signal<string | null>(this.current);
   readonly selectedName = computed(
     () => this.paths().find((p) => p.id === this.selected())?.name ?? ''
   );
+  readonly action = computed(() =>
+    choosePathAction({
+      selected: this.selected(),
+      selectedName: this.selectedName(),
+      current: this.current,
+      isChange: this.isChange(),
+    })
+  );
 
   continue(): void {
-    this.session.choosePath(this.selected());
+    const id = this.selected();
+    if (!id || this.action().disabled) return;
+    this.session.choosePath(id);
     if (this.isChange()) {
       this.toast.show(`You're now climbing ${this.selectedName()}`);
-      this.router.navigateByUrl('/my-path/' + this.selected());
+      this.router.navigateByUrl('/my-path/' + id);
     } else {
       this.router.navigateByUrl('/onboarding/character');
     }

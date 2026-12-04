@@ -46,7 +46,7 @@
           @if (done) {
             <span class="pill pill--success">Done</span>
           } @else {
-            <span class="caption nowrap">{{ c.minutes }} min</span>
+            <span class="caption nowrap">{{ c.minutes }} min · +{{ c.xp }} XP</span>
           }
         </span>
       </ng-template>
@@ -73,12 +73,14 @@
         name="lock"
         [size]="14" />Career paths unlock when all {{ courses.length }} are done.</span
     >
-    <!-- Testing shortcut; remove before launch. -->
-    <button
-      type="button"
-      class="btn-chip ml-auto"
-      (click)="session.skipCompanyOnboarding()">
-      Skip
-    </button>
+    <!-- Testing shortcut for admins; remove before launch. -->
+    @if (session.isAdmin()) {
+      <button
+        type="button"
+        class="btn-chip ml-auto"
+        (click)="session.skipCompanyOnboarding()">
+        Skip
+      </button>
+    }
   }
 </div>

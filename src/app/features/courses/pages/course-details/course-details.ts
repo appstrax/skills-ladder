@@ -42,7 +42,7 @@ export class CourseDetails {
   readonly course = computed(() =>
     this.paths.course(this.id(), this.session.courseRecords(), this.session.pathId())
   );
-  readonly isMine = computed(() => this.course()?.pathId === this.session.pathId());
+  readonly isMine = computed(() => this.course()?.pathId === this.session.myPathId());
   /** Above the learner's current rung: they can start it, they're just skipping ahead. */
   readonly ahead = computed(() => {
     const c = this.course();
@@ -117,7 +117,11 @@ export class CourseDetails {
     Array.from({ length: this.course()?.lessons ?? 0 }, (_, i) => {
       const c = this.course()!;
       const doneLessons = Math.round((c.progress / 100) * c.lessons);
-      return { n: i + 1, done: i < doneLessons, current: i === doneLessons && c.status === 'progress' };
+      return {
+        n: i + 1,
+        done: i < doneLessons,
+        current: i === doneLessons && c.status === 'progress',
+      };
     })
   );
 
@@ -160,7 +164,9 @@ export class CourseDetails {
   sendRequest(): void {
     const reason = this.reason().trim();
     if (reason.length < 10) {
-      this.formError.set('Say in a sentence why you want this course, so your manager can approve it.');
+      this.formError.set(
+        'Say in a sentence why you want this course, so your manager can approve it.'
+      );
       return;
     }
     this.session.requestEnrolment({ courseId: this.id(), reason, start: this.start() });

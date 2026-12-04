@@ -11,10 +11,12 @@
   </span>
   <span class="option-name">{{ path().name }}</span>
   <span class="option-blurb">{{ path().blurb }}</span>
-  <span class="option-meta">
-    <span>{{ rungCount() }} rungs</span>
-    <span>{{ courseCount() }} courses</span>
-  </span>
+  @if (stages().length) {
+    <span class="option-meta">
+      <span class="option-meta-label">Grow into</span>
+      <span>{{ stages().join(' → ') }}</span>
+    </span>
+  }
   @if (selected()) {
     <span class="option-check">
       <app-icon

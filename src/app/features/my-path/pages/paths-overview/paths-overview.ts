@@ -30,7 +30,7 @@ export class PathsOverview {
   readonly columns = computed(() =>
     this.paths.paths().map((saved) => {
       const p = forLearner(saved, this.session.courseRecords());
-      const mine = p.id === this.session.pathId();
+      const mine = p.id === this.session.myPathId();
       const records = this.session.courseRecords();
       const here = mine ? currentRungIndex(p, records) : -1;
       return {

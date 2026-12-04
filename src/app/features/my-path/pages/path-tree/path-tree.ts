@@ -70,7 +70,7 @@ export class PathTree {
     const p = this.path();
     return p ? forLearner(p, this.session.courseRecords()) : null;
   });
-  readonly isMine = computed(() => this.pathId() === this.session.pathId());
+  readonly isMine = computed(() => this.pathId() === this.session.myPathId());
   readonly context = computed<TreeContext>(() => ({
     records: this.session.courseRecords(),
     signedOff: this.session.signedOff(),
@@ -147,16 +147,20 @@ export class PathTree {
 
   openCourse(id: string): void {
     if (this.editing()) this.panel.set({ kind: 'course', id });
-    else this.router.navigate([], { queryParams: { course: id, stage: null } });
+    else this.router.navigate([], { queryParams: { course: id, stage: null }, scroll: 'manual' });
   }
 
   openStage(id: string): void {
     if (this.editing()) this.panel.set({ kind: 'stage', id });
-    else this.router.navigate([], { queryParams: { stage: id, course: null } });
+    else this.router.navigate([], { queryParams: { stage: id, course: null }, scroll: 'manual' });
   }
 
   close(): void {
-    this.router.navigate([], { queryParams: { course: null, stage: null, module: null } });
+    // Drawers only change the query, so the tree stays where the learner left it.
+    this.router.navigate([], {
+      queryParams: { course: null, stage: null, module: null },
+      scroll: 'manual',
+    });
   }
 
   onAction(action: DrawerAction): void {
