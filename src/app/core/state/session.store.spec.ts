@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { DEFAULT_PATH_ID } from '../data/career-paths.data';
+import { COMPANY_COURSES } from '../data/company-courses.data';
 import { CareerPathsService } from '../services/career-paths.service';
 import { SessionStore } from './session.store';
 
@@ -50,5 +51,43 @@ describe('SessionStore completion celebrations', () => {
     store.finishCourse(unfinishedCourse());
     store.logOut();
     expect(store.pendingCelebrations()).toEqual([]);
+  });
+});
+
+describe('SessionStore company onboarding', () => {
+  let store: InstanceType<typeof SessionStore>;
+
+  beforeEach(() => (store = TestBed.inject(SessionStore)));
+
+  it('awards a company course its XP once', () => {
+    const before = store.totalXp();
+    const xp = COMPANY_COURSES[0].xp;
+    expect(store.completeCompanyCourse(COMPANY_COURSES[0].id)).toBe(true);
+    expect(store.completeCompanyCourse(COMPANY_COURSES[0].id)).toBe(false);
+    expect(store.totalXp()).toBe(before + xp);
+  });
+
+  it('awards the XP of every course still to do when onboarding is skipped', () => {
+    const [first, ...rest] = COMPANY_COURSES;
+    store.completeCompanyCourse(first.id);
+    const before = store.totalXp();
+    store.skipCompanyOnboarding();
+    expect(store.totalXp()).toBe(before + rest.reduce((sum, c) => sum + c.xp, 0));
+    expect(store.careerUnlocked()).toBe(true);
+  });
+});
+
+describe('SessionStore my path', () => {
+  let store: InstanceType<typeof SessionStore>;
+
+  beforeEach(() => (store = TestBed.inject(SessionStore)));
+
+  it('has no path of its own until the learner chooses one', () => {
+    store.logOut();
+    // pathId keeps a default so pages have a path to show; it isn't the learner's yet.
+    expect(store.pathId()).toBe(DEFAULT_PATH_ID);
+    expect(store.myPathId()).toBeNull();
+    store.choosePath(DEFAULT_PATH_ID);
+    expect(store.myPathId()).toBe(DEFAULT_PATH_ID);
   });
 });

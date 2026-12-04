@@ -3,11 +3,14 @@
     eyebrow="My path"
     title="Every path starts as an FDE"
     lead="Pick a branch to see its full tree, with every course and the career stages along the way.">
-    <a
-      class="btn-page"
-      [routerLink]="['/my-path', session.pathId()]"
-      >Open my tree</a
-    >
+    <!-- Before a path is chosen there's no tree of their own; the onboarding courses show below. -->
+    @if (session.myPathId(); as mine) {
+      <a
+        class="btn-page"
+        [routerLink]="['/my-path', mine]"
+        >Open my tree</a
+      >
+    }
   </app-page-header>
 
   <app-tree-lock>

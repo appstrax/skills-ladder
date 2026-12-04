@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { CareerPath } from '../../../../core/models';
+import { sortedMilestones } from '../../../../core/utils/path-progress.util';
 import { Icon } from '../../../../shared/components/icon/icon';
 
 @Component({
@@ -15,8 +16,6 @@ export class PathOptionCard {
   readonly selected = input(false);
   readonly picked = output<string>();
 
-  readonly rungCount = computed(() => this.path().rungs.length);
-  readonly courseCount = computed(() =>
-    this.path().rungs.reduce((n, r) => n + r.courses.length, 0)
-  );
+  /** The career stages the path leads to; every path has the same rung and course counts. */
+  readonly stages = computed(() => sortedMilestones(this.path()).map((m) => m.title));
 }
