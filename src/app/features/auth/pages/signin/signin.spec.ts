@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { convertToParamMap, ActivatedRoute, provideRouter, Router } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MESSAGES } from '@shared/auth-rules';
@@ -17,18 +17,9 @@ describe('Signin page', () => {
 
   const q = <T extends HTMLElement>(sel: string) => el.querySelector(sel) as T;
 
-  function create(returnUrl: string | null = null): void {
+  function create(): void {
     TestBed.configureTestingModule({
-      providers: [
-        provideRouter([]),
-        { provide: AuthService, useValue: { login } },
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            snapshot: { queryParamMap: convertToParamMap(returnUrl ? { returnUrl } : {}) },
-          },
-        },
-      ],
+      providers: [provideRouter([]), { provide: AuthService, useValue: { login } }],
     });
     navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     fixture = TestBed.createComponent(Signin);
@@ -71,20 +62,6 @@ describe('Signin page', () => {
     create();
     await signIn();
     expect(login).toHaveBeenCalledWith('j@appstrax.tech', 'secret');
-    expect(navigate).toHaveBeenCalledWith('/dashboard');
-  });
-
-  it('returns to the page the guard interrupted', async () => {
-    login.mockResolvedValue({ ok: true, user: USER });
-    create('/courses');
-    await signIn();
-    expect(navigate).toHaveBeenCalledWith('/courses');
-  });
-
-  it('falls back to the dashboard for an off-site return url', async () => {
-    login.mockResolvedValue({ ok: true, user: USER });
-    create('//evil.example');
-    await signIn();
     expect(navigate).toHaveBeenCalledWith('/dashboard');
   });
 

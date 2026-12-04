@@ -1,0 +1,47 @@
+<section class="intro fade-in">
+  <span class="player-tag"><span class="blink-dot"></span>Insert coin to start</span>
+  <h1 class="hero-title display-title">Welcome to Skill Ladder</h1>
+</section>
+
+<div
+  class="stage fade-in"
+  aria-hidden="true">
+  <div class="ladder">
+    <span class="rail rail-l"></span>
+    <span class="rail rail-r"></span>
+    @for (n of rungs; track n) {
+    <span
+      class="rung"
+      [style.--i]="n"></span>
+    }
+    <span class="man">
+      <i class="hair"></i>
+      <i class="head"></i>
+      <i class="body"></i>
+      <i class="arm arm-l"></i>
+      <i class="arm arm-r"></i>
+      <i class="leg leg-l"></i>
+      <i class="leg leg-r"></i>
+    </span>
+  </div>
+  <div class="xp-row">
+    <span class="xp-label">XP</span>
+    <span class="xp-track"><span class="xp-fill"></span></span>
+  </div>
+</div>
+
+<div class="cta-row">
+  <a
+    class="btn-page start"
+    routerLink="/signin"
+    ><app-icon
+      name="play"
+      [size]="16" />
+    Sign in</a
+  >
+  <a
+    class="btn-page-secondary"
+    routerLink="/signup"
+    >Create account</a
+  >
+</div>
