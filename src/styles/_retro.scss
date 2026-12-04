@@ -196,6 +196,14 @@
     }
   }
 
+  // Destructive confirms stay red over the pixel button fills above.
+  .btn-danger,
+  .btn-danger:hover {
+    background: var(--destructive);
+    color: #fff;
+    box-shadow: var(--shadow-sm);
+  }
+
   .btn-icon {
     border: var(--px-border) solid var(--px-line);
     box-shadow: var(--shadow-sm);

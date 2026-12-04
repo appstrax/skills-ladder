@@ -7,7 +7,14 @@ import { MESSAGES } from '@shared/auth-rules';
 import { AuthService } from '../../../../core/services/auth.service';
 import { Signin } from './signin';
 
-const USER = { id: 1, firstName: 'Jane', lastName: 'Doe', username: 'jane_d', email: 'j@appstrax.tech' };
+const USER = {
+  id: 1,
+  firstName: 'Jane',
+  lastName: 'Doe',
+  username: 'jane_d',
+  email: 'j@appstrax.tech',
+  role: 'employee' as const,
+};
 
 describe('Signin page', () => {
   let fixture: ComponentFixture<Signin>;

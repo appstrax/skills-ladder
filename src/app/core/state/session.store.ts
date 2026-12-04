@@ -8,6 +8,14 @@ import {
   withState,
 } from '@ngrx/signals';
 
+import type { UserRole } from '@shared/auth-messages';
+import type {
+  LearnerSnapshot,
+  NewCompletionProof,
+  PersonalityResult,
+  ProfileChange,
+} from '@shared/learner-api';
+
 import { DEFAULT_PATH_ID } from '../data/career-paths.data';
 import { CHARACTERS } from '../data/characters.data';
 import { COMPANY_COURSES } from '../data/company-courses.data';
@@ -20,7 +28,11 @@ import {
   PathCourse,
   SessionUser,
 } from '../models';
+import { ApiError } from '../services/api-client';
 import { CareerPathsService } from '../services/career-paths.service';
+import { CourseCatalogueService } from '../services/course-catalogue.service';
+import { LearnerApiService } from '../services/learner-api.service';
+import { latestDecisionAt, newsSince } from '../utils/learner-news.util';
 import {
   currentRungIndex,
   forLearner,
@@ -30,11 +42,18 @@ import {
   sortedMilestones,
 } from '../utils/path-progress.util';
 import { xpFor } from '../utils/tier.util';
-import { PersonalityResult } from '../utils/personality.util';
+import { ToastService } from '../../shared/components/toast/toast.service';
+
+// The learner's progress lives on the API, so admins can review it and their decisions reach the
+// learner. This store holds the signed-in learner's copy: changes show at once and are sent to
+// the API, whose answer then replaces the copy. Only this browser's view choices stay local.
 
 const STORAGE_KEY = 'skills-ladder.session';
 
-export type UserRole = 'employee' | 'admin';
+/** How far back a first visit from a browser announces decisions: a week. */
+const NEWS_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+export type { UserRole };
 
 type ProgressSlice = Pick<SessionState, 'courseRecords' | 'signedOff' | 'seededPaths'>;
 
@@ -43,25 +62,20 @@ type ProgressSlice = Pick<SessionState, 'courseRecords' | 'signedOff' | 'seededP
  * empty. The learner's own records win over the seed. Milestones the seed alone reaches count
  * as signed off.
  */
-function seedPath(path: CareerPath, progress: ProgressSlice): ProgressSlice | null {
+function seedPath(
+  path: CareerPath,
+  progress: ProgressSlice
+): (ProgressSlice & { seed: Record<string, CourseRecord>; reached: string[] }) | null {
   if (progress.seededPaths.includes(path.id)) return null;
   const seed = seedRecords(path);
   // Only the seed counts as signed off; the learner's own work still needs a manager.
   const reached = path.milestones.filter((m) => milestoneReady(path, seed, m)).map((m) => m.id);
-  const courseRecords = { ...seed, ...progress.courseRecords };
   return {
-    courseRecords,
+    seed,
+    reached,
+    courseRecords: { ...seed, ...progress.courseRecords },
     signedOff: [...new Set([...progress.signedOff, ...reached])],
     seededPaths: [...progress.seededPaths, path.id],
-  };
-}
-
-/** Reads the progress slice off the store's signals. */
-function progressOf(store: { [K in keyof ProgressSlice]: () => ProgressSlice[K] }): ProgressSlice {
-  return {
-    courseRecords: store.courseRecords(),
-    signedOff: store.signedOff(),
-    seededPaths: store.seededPaths(),
   };
 }
 
@@ -73,8 +87,14 @@ function today(): string {
 
 interface SessionState {
   user: SessionUser;
-  /** Placeholder role until auth exists; toggled from the top bar. */
+  /** The signed-in account's id; null before sign in. */
+  accountId: number | null;
+  /** The signed-in account's role, from the API. Only admins can switch to the admin view. */
+  accountRole: UserRole;
+  /** The view an admin has chosen in the top bar; ignored for employees. */
   role: UserRole;
+  /** The learner's progress has been loaded from the API. */
+  loaded: boolean;
   /** Career path; only meaningful once `pathChosen` is true. */
   pathId: string;
   /** Career paths stay locked until company onboarding is done and a path is picked. */
@@ -87,9 +107,9 @@ interface SessionState {
   signedOff: string[];
   /** Paths that already got their placeholder starting progress. */
   seededPaths: string[];
-  /** Courses the learner finished that haven't had their path tree animation yet. */
+  /** Courses verified since the learner last looked, waiting for their path tree animation. */
   pendingCelebrations: string[];
-  /** Course enrolment requests waiting for approval. */
+  /** The latest enrolment request per course. */
   enrolmentRequests: EnrolmentRequest[];
   onboarded: boolean;
   /** Result of the onboarding personality test; null when skipped. */
@@ -98,27 +118,18 @@ interface SessionState {
   characterId: string | null;
   /** Date (YYYY-MM-DD) the daily challenge was last completed. */
   dailyDoneOn: string | null;
-  /** XP earned this session (reviews, comments …) on top of lifetime XP. */
+  /** XP earned on top of lifetime XP: onboarding, challenges, reviews and verified courses. */
   bonusXp: number;
+  /**
+   * Per account, the newest decision time (API clock) this browser has seen, so only newer
+   * decisions are announced. Absent before the account's first sync here.
+   */
+  syncedAt: Record<string, string>;
   notifications: AppNotification[];
 }
 
-interface PersistedSession {
-  role: UserRole;
-  pathId: string;
-  pathChosen: boolean;
-  companyDone: string[];
-  courseRecords: Record<string, CourseRecord>;
-  signedOff: string[];
-  seededPaths: string[];
-  pendingCelebrations: string[];
-  enrolmentRequests: EnrolmentRequest[];
-  onboarded: boolean;
-  personality: PersonalityResult | null;
-  characterId: string | null;
-  dailyDoneOn: string | null;
-  bonusXp: number;
-}
+/** What this browser keeps between visits: view choices, never progress. */
+type PersistedSession = Pick<SessionState, 'role' | 'pendingCelebrations' | 'syncedAt'>;
 
 function readPersisted(): Partial<PersistedSession> {
   try {
@@ -128,25 +139,35 @@ function readPersisted(): Partial<PersistedSession> {
   }
 }
 
+/** The learner's progress before anything is loaded, and after signing out. */
+const EMPTY_PROGRESS = {
+  loaded: false,
+  pathId: DEFAULT_PATH_ID,
+  pathChosen: false,
+  companyDone: [],
+  courseRecords: {},
+  signedOff: [],
+  seededPaths: [],
+  enrolmentRequests: [],
+  onboarded: false,
+  personality: null,
+  characterId: null,
+  dailyDoneOn: null,
+  bonusXp: 0,
+} satisfies Partial<SessionState>;
+
 const persisted = readPersisted();
 
 const initialState: SessionState = {
+  ...EMPTY_PROGRESS,
   user: MOCK_USER,
+  accountId: null,
+  accountRole: 'employee',
   role: persisted.role ?? 'employee',
-  pathId: persisted.pathId ?? DEFAULT_PATH_ID,
-  pathChosen: persisted.pathChosen ?? false,
-  companyDone: persisted.companyDone ?? [],
-  courseRecords: persisted.courseRecords ?? {},
-  signedOff: persisted.signedOff ?? [],
-  seededPaths: persisted.seededPaths ?? [],
-  // Older sessions start empty, so courses finished before celebrations existed don't all play.
-  pendingCelebrations: persisted.pendingCelebrations ?? [],
-  enrolmentRequests: persisted.enrolmentRequests ?? [],
-  onboarded: persisted.onboarded ?? false,
-  personality: persisted.personality ?? null,
-  characterId: persisted.characterId ?? null,
-  dailyDoneOn: persisted.dailyDoneOn ?? null,
-  bonusXp: persisted.bonusXp ?? 0,
+  pendingCelebrations: Array.isArray(persisted.pendingCelebrations)
+    ? persisted.pendingCelebrations
+    : [],
+  syncedAt: persisted.syncedAt ?? {},
   notifications: MOCK_NOTIFICATIONS,
 };
 
@@ -160,9 +181,16 @@ export const SessionStore = signalStore(
     const careerUnlocked = computed(() =>
       COMPANY_COURSES.every((c) => store.companyDone().includes(c.id))
     );
+    const canAdmin = computed(() => store.accountRole() === 'admin');
     return {
       path,
-      isAdmin: computed(() => store.role() === 'admin'),
+      /** The account is an admin, whichever view it's using. */
+      canAdmin,
+      /** An admin account using the admin view. */
+      isAdmin: computed(() => canAdmin() && store.role() === 'admin'),
+      pendingRequests: computed(() =>
+        store.enrolmentRequests().filter((r) => r.status === 'pending')
+      ),
       /** The path the learner chose; null until they pick one (pathId alone is just a default). */
       myPathId: computed(() => (store.pathChosen() ? store.pathId() : null)),
       character: computed(() => CHARACTERS.find((c) => c.id === store.characterId()) ?? null),
@@ -179,7 +207,10 @@ export const SessionStore = signalStore(
       currentRungIndex: computed(() => currentRungIndex(path(), store.courseRecords())),
       /** Latest milestone signed off on my path; null before the first. */
       currentStage: computed(
-        () => milestones().filter((m) => store.signedOff().includes(m.id)).at(-1) ?? null
+        () =>
+          milestones()
+            .filter((m) => store.signedOff().includes(m.id))
+            .at(-1) ?? null
       ),
       nextStage: computed(
         () => milestones().find((m) => !store.signedOff().includes(m.id)) ?? null
@@ -187,162 +218,292 @@ export const SessionStore = signalStore(
       unreadCount: computed(() => store.notifications().filter((n) => n.unread).length),
     };
   }),
-  withMethods((store, paths = inject(CareerPathsService)) => ({
-    toggleAdmin(): void {
-      patchState(store, { role: store.role() === 'admin' ? 'employee' : 'admin' });
-    },
-    choosePath(pathId: string): void {
-      const path = paths.byId(pathId);
-      const seeded = path && seedPath(path, progressOf(store));
-      patchState(store, { pathId, pathChosen: true, ...seeded });
-    },
-    /**
-     * Starts a course on the ladder. Any course can be started, whatever rung it's on, once
-     * onboarding is done and a path is chosen.
-     */
-    startCourse(course: PathCourse): void {
-      if (store.treeLocked() || store.courseRecords()[course.id]) return;
-      const record: CourseRecord = {
-        title: course.title,
-        xp: xpFor(course.weight),
-        progress: 0,
-        finishedOn: null,
+  withMethods(
+    (
+      store,
+      paths = inject(CareerPathsService),
+      catalogue = inject(CourseCatalogueService),
+      api = inject(LearnerApiService),
+      toast = inject(ToastService)
+    ) => {
+      const titleOf = (courseId: string): string =>
+        store.courseRecords()[courseId]?.title ?? catalogue.byId(courseId)?.title ?? 'your course';
+
+      /** Takes the API's copy of the learner's progress, and announces decisions made since. */
+      // Replies can arrive out of order (each change is its own request, and focus reloads too).
+      // Every call is numbered when sent; a reply older than one already shown is dropped, so it
+      // can't undo newer changes, and a reply for an account that has since signed out is too.
+      let sent = 0;
+      let shown = 0;
+      const numbered = async (call: () => Promise<LearnerSnapshot>) => {
+        const ticket = { n: ++sent, account: store.accountId() };
+        return { snapshot: await call(), ticket };
       };
-      patchState(store, { courseRecords: { ...store.courseRecords(), [course.id]: record } });
-    },
-    /** Finishes a course and awards its XP once, in whatever order courses are done. */
-    finishCourse(course: PathCourse): boolean {
-      const existing = store.courseRecords()[course.id];
-      if (store.treeLocked() || (existing && existing.progress >= 100)) return false;
-      const xp = xpFor(course.weight);
-      const record: CourseRecord = { title: course.title, xp, progress: 100, finishedOn: today() };
-      patchState(store, {
-        courseRecords: { ...store.courseRecords(), [course.id]: record },
-        bonusXp: store.bonusXp() + xp,
-        pendingCelebrations: [...store.pendingCelebrations(), course.id],
-      });
-      return true;
-    },
-    /** The course's path tree animation has played (or was skipped for reduced motion). */
-    markCelebrated(courseId: string): void {
-      patchState(store, {
-        pendingCelebrations: store.pendingCelebrations().filter((id) => id !== courseId),
-      });
-    },
-    requestEnrolment(request: Omit<EnrolmentRequest, 'requestedOn'>): void {
-      const others = store.enrolmentRequests().filter((r) => r.courseId !== request.courseId);
-      patchState(store, { enrolmentRequests: [...others, { ...request, requestedOn: today() }] });
-    },
-    cancelEnrolment(courseId: string): void {
-      patchState(store, {
-        enrolmentRequests: store.enrolmentRequests().filter((r) => r.courseId !== courseId),
-      });
-    },
-    /** Completes an onboarding course and awards its XP once. */
-    completeCompanyCourse(courseId: string): boolean {
-      const course = COMPANY_COURSES.find((c) => c.id === courseId);
-      if (!course || store.companyDone().includes(courseId)) return false;
-      patchState(store, {
-        companyDone: [...store.companyDone(), courseId],
-        bonusXp: store.bonusXp() + course.xp,
-      });
-      return true;
-    },
-    /** Shows a real account's name instead of the placeholder user. */
-    signIn(account: { firstName: string; lastName: string }): void {
-      const initial = (name: string) => Array.from(name.trim())[0]?.toUpperCase() ?? '';
-      patchState(store, {
-        user: {
-          ...store.user(),
-          firstName: account.firstName,
-          lastName: account.lastName,
-          initials: initial(account.firstName) + initial(account.lastName),
+      const current = (ticket: { n: number; account: number | null }): boolean =>
+        ticket.account === store.accountId() && ticket.n > shown;
+
+      const hydrate = (snapshot: LearnerSnapshot): void => {
+        const key = String(store.accountId() ?? 'guest');
+        const seen = store.syncedAt()[key];
+        // A first visit from this browser still hears about the past week's decisions.
+        const since = seen ?? new Date(Date.now() - NEWS_WINDOW_MS).toISOString();
+        const { notices, celebrate } = newsSince(snapshot, since, titleOf);
+        patchState(store, {
+          loaded: true,
+          pathId: snapshot.pathId ?? DEFAULT_PATH_ID,
+          pathChosen: snapshot.pathChosen,
+          companyDone: snapshot.companyDone,
+          courseRecords: snapshot.courseRecords,
+          signedOff: snapshot.signedOff,
+          seededPaths: snapshot.seededPaths,
+          enrolmentRequests: snapshot.enrolmentRequests,
+          onboarded: snapshot.onboarded,
+          personality: snapshot.personality,
+          characterId: snapshot.characterId,
+          dailyDoneOn: snapshot.dailyDoneOn,
+          bonusXp: snapshot.bonusXp,
+          // Never backwards, or the next sync would announce the same decisions again.
+          syncedAt: {
+            ...store.syncedAt(),
+            [key]: [seen ?? '', latestDecisionAt(snapshot)].sort().at(-1)!,
+          },
+          pendingCelebrations: [...new Set([...store.pendingCelebrations(), ...celebrate])],
+          notifications: [
+            ...notices.map((n, i) => ({
+              ...n,
+              id: `notice-${Date.now().toString(36)}-${i}`,
+              icon: 'message' as const,
+              unread: true,
+            })),
+            ...store.notifications(),
+          ],
+        });
+      };
+
+      /**
+       * Sends a change the store already shows. If the API refuses it, the learner is told and
+       * the store goes back to what the API holds.
+       */
+      const apply = ({ snapshot, ticket }: Awaited<ReturnType<typeof numbered>>): void => {
+        if (!current(ticket)) return;
+        shown = ticket.n;
+        hydrate(snapshot);
+      };
+      const reload = (): Promise<void> => numbered(() => api.snapshot()).then(apply);
+
+      const send = (call: () => Promise<LearnerSnapshot>): void => {
+        const account = store.accountId();
+        numbered(call)
+          .then(apply)
+          .catch((error: unknown) => {
+            if (!account || account !== store.accountId()) return;
+            toast.show(
+              error instanceof ApiError ? error.message : 'Your change couldn’t be saved.',
+              'info'
+            );
+            reload().catch(() => undefined);
+          });
+      };
+      const sendProfile = (change: ProfileChange): void => send(() => api.updateProfile(change));
+
+      /** Sends a change that needs the API's answer first; resolves to an error message or null. */
+      const ask = async (call: () => Promise<LearnerSnapshot>): Promise<string | null> => {
+        try {
+          apply(await numbered(call));
+          return null;
+        } catch (error) {
+          return error instanceof ApiError ? error.message : 'Something went wrong. Try again.';
+        }
+      };
+
+      return {
+        hydrate,
+        /** Loads the signed-in learner's progress. Keeps what's shown if the API can't answer. */
+        async load(): Promise<void> {
+          if (!store.accountId()) return;
+          try {
+            await reload();
+          } catch {
+            // unreachable or signed out – the auth checks deal with that
+          }
         },
-      });
-    },
-    /** Testing shortcut: marks every company course done, with its XP. Remove before launch. */
-    skipCompanyOnboarding(): void {
-      const todo = COMPANY_COURSES.filter((c) => !store.companyDone().includes(c.id));
-      patchState(store, {
-        companyDone: COMPANY_COURSES.map((c) => c.id),
-        bonusXp: store.bonusXp() + todo.reduce((sum, c) => sum + c.xp, 0),
-      });
-    },
-    savePersonality(personality: PersonalityResult | null): void {
-      patchState(store, { personality });
-    },
-    chooseCharacter(characterId: string): void {
-      patchState(store, { characterId });
-    },
-    completeOnboarding(): void {
-      patchState(store, { onboarded: true });
-    },
-    /** Placeholder sign-out: forgets the role and onboarding choices so first-run starts over. */
-    logOut(): void {
-      patchState(store, {
-        role: 'employee',
-        pathId: DEFAULT_PATH_ID,
-        pathChosen: false,
-        companyDone: [],
-        courseRecords: {},
-        signedOff: [],
-        seededPaths: [],
-        pendingCelebrations: [],
-        enrolmentRequests: [],
-        onboarded: false,
-        personality: null,
-        characterId: null,
-        dailyDoneOn: null,
-        bonusXp: 0,
-      });
-    },
-    /** Records today's daily challenge; XP is only awarded the first time each day. */
-    completeDailyChallenge(xp: number): boolean {
-      if (store.dailyDoneOn() === today()) return false;
-      patchState(store, { dailyDoneOn: today(), bonusXp: store.bonusXp() + xp });
-      return true;
-    },
-    restartOnboarding(): void {
-      patchState(store, { onboarded: false });
-    },
-    addXp(amount: number): void {
-      patchState(store, { bonusXp: store.bonusXp() + amount });
-    },
-    markNotificationsRead(): void {
-      patchState(store, {
-        notifications: store.notifications().map((n) => ({ ...n, unread: false })),
-      });
-    },
-  })),
+        /** The account signed out or its session ended: nothing of theirs stays on screen. */
+        forgetAccount(): void {
+          patchState(store, { ...EMPTY_PROGRESS, accountId: null, accountRole: 'employee' });
+        },
+        /** Switches an admin account to the admin view; does nothing for employees. */
+        useAdminView(): void {
+          if (store.canAdmin()) patchState(store, { role: 'admin' });
+        },
+        toggleAdmin(): void {
+          if (!store.canAdmin()) return;
+          patchState(store, { role: store.role() === 'admin' ? 'employee' : 'admin' });
+        },
+        choosePath(pathId: string): void {
+          const path = paths.byId(pathId);
+          const seeded =
+            path &&
+            seedPath(path, {
+              courseRecords: store.courseRecords(),
+              signedOff: store.signedOff(),
+              seededPaths: store.seededPaths(),
+            });
+          if (seeded) {
+            const { seed, reached, ...progress } = seeded;
+            patchState(store, { pathId, pathChosen: true, ...progress });
+            const toSend = Object.fromEntries(
+              Object.entries(seed).map(([id, r]) => [
+                id,
+                { title: r.title, xp: r.xp, progress: r.progress },
+              ])
+            );
+            send(() => api.choosePath({ pathId, seed: toSend, seedSignedOff: reached }));
+          } else {
+            patchState(store, { pathId, pathChosen: true });
+            send(() => api.choosePath({ pathId, seed: {}, seedSignedOff: [] }));
+          }
+        },
+        /**
+         * Starts a course on the ladder. Any course can be started, whatever rung it's on, once
+         * onboarding is done and a path is chosen.
+         */
+        startCourse(course: PathCourse): void {
+          if (store.treeLocked() || store.courseRecords()[course.id]) return;
+          const record: CourseRecord = {
+            title: course.title,
+            xp: xpFor(course.weight),
+            progress: 0,
+            finishedOn: null,
+          };
+          patchState(store, { courseRecords: { ...store.courseRecords(), [course.id]: record } });
+          send(() => api.startCourse(course.id, { title: record.title, xp: record.xp }));
+        },
+        /**
+         * Sends proof that a started course is finished. It stays in progress, without XP, until
+         * an admin verifies it. Resolves to an error message, or null when it was sent.
+         */
+        submitCompletion(courseId: string, proof: NewCompletionProof): Promise<string | null> {
+          return ask(() => api.submitCompletion(courseId, proof));
+        },
+        /** The course's path tree animation has played (or was skipped for reduced motion). */
+        markCelebrated(courseId: string): void {
+          patchState(store, {
+            pendingCelebrations: store.pendingCelebrations().filter((id) => id !== courseId),
+          });
+        },
+        /** Asks an admin for a course. Resolves to an error message, or null when it was sent. */
+        requestEnrolment(request: {
+          courseId: string;
+          reason: string;
+          start: string;
+        }): Promise<string | null> {
+          const course = catalogue.byId(request.courseId);
+          if (!course) return Promise.resolve('That course is no longer in the catalogue.');
+          return ask(() =>
+            api.requestEnrolment({ ...request, title: course.title, xp: xpFor(course.weight) })
+          );
+        },
+        /** Withdraws a pending request; earlier decisions stay on record. */
+        cancelEnrolment(courseId: string): Promise<string | null> {
+          return ask(() => api.cancelEnrolment(courseId));
+        },
+        /** Completes an onboarding course and awards its XP once. */
+        completeCompanyCourse(courseId: string): boolean {
+          const course = COMPANY_COURSES.find((c) => c.id === courseId);
+          if (!course || store.companyDone().includes(courseId)) return false;
+          patchState(store, {
+            companyDone: [...store.companyDone(), courseId],
+            bonusXp: store.bonusXp() + course.xp,
+          });
+          // The server adds the course's XP itself, once.
+          sendProfile({ companyDone: [courseId] });
+          return true;
+        },
+        /** Shows a real account's name instead of the placeholder user, and takes its role. */
+        signIn(account: {
+          id?: number;
+          firstName: string;
+          lastName: string;
+          role: UserRole;
+        }): void {
+          const initial = (name: string) => Array.from(name.trim())[0]?.toUpperCase() ?? '';
+          const switched = account.id !== undefined && account.id !== store.accountId();
+          patchState(store, {
+            // Another account's progress never shows for this one, even for a moment.
+            ...(switched ? EMPTY_PROGRESS : {}),
+            accountId: account.id ?? store.accountId(),
+            accountRole: account.role,
+            user: {
+              ...store.user(),
+              firstName: account.firstName,
+              lastName: account.lastName,
+              initials: initial(account.firstName) + initial(account.lastName),
+            },
+          });
+        },
+        /** Testing shortcut: marks every company course done, with its XP. Remove before launch. */
+        skipCompanyOnboarding(): void {
+          const todo = COMPANY_COURSES.filter((c) => !store.companyDone().includes(c.id));
+          if (!todo.length) return;
+          const xp = todo.reduce((sum, c) => sum + c.xp, 0);
+          patchState(store, {
+            companyDone: COMPANY_COURSES.map((c) => c.id),
+            bonusXp: store.bonusXp() + xp,
+          });
+          sendProfile({ companyDone: todo.map((c) => c.id) });
+        },
+        savePersonality(personality: PersonalityResult | null): void {
+          patchState(store, { personality });
+          sendProfile({ personality });
+        },
+        chooseCharacter(characterId: string): void {
+          patchState(store, { characterId });
+          sendProfile({ characterId });
+        },
+        completeOnboarding(): void {
+          patchState(store, { onboarded: true });
+          sendProfile({ onboarded: true });
+        },
+        /** Clears this browser's copy on sign out. The progress itself stays on the API. */
+        logOut(): void {
+          patchState(store, { ...EMPTY_PROGRESS, role: 'employee', pendingCelebrations: [] });
+        },
+        /** Records today's daily challenge; XP is only awarded the first time each day. */
+        completeDailyChallenge(xp: number): boolean {
+          if (store.dailyDoneOn() === today()) return false;
+          patchState(store, { dailyDoneOn: today(), bonusXp: store.bonusXp() + xp });
+          // The server adds the XP itself, once per day.
+          sendProfile({ dailyDone: { on: today(), xp } });
+          return true;
+        },
+        restartOnboarding(): void {
+          patchState(store, { onboarded: false });
+          sendProfile({ onboarded: false });
+        },
+        addXp(amount: number): void {
+          patchState(store, { bonusXp: store.bonusXp() + amount });
+          sendProfile({ addXp: amount });
+        },
+        markNotificationsRead(): void {
+          patchState(store, {
+            notifications: store.notifications().map((n) => ({ ...n, unread: false })),
+          });
+        },
+      };
+    }
+  ),
   withHooks({
-    onInit(store, paths = inject(CareerPathsService)) {
-      // Learners who chose a path before progress was recorded per course get the seed too.
-      if (store.pathChosen()) {
-        const path = paths.byId(store.pathId());
-        const seeded = path && seedPath(path, progressOf(store));
-        if (seeded) patchState(store, seeded);
-      }
+    onInit(store) {
       effect(() => {
         const snapshot: PersistedSession = {
           role: store.role(),
-          pathId: store.pathId(),
-          pathChosen: store.pathChosen(),
-          companyDone: store.companyDone(),
-          courseRecords: store.courseRecords(),
-          signedOff: store.signedOff(),
-          seededPaths: store.seededPaths(),
           pendingCelebrations: store.pendingCelebrations(),
-          enrolmentRequests: store.enrolmentRequests(),
-          onboarded: store.onboarded(),
-          personality: store.personality(),
-          characterId: store.characterId(),
-          dailyDoneOn: store.dailyDoneOn(),
-          bonusXp: store.bonusXp(),
+          syncedAt: store.syncedAt(),
         };
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
         } catch {
-          // storage unavailable (private mode) – state stays in memory
+          // storage unavailable (private mode) – view choices last until reload
         }
       });
     },

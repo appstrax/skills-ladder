@@ -1,0 +1,163 @@
+<section
+  class="stack"
+  aria-labelledby="pending-title">
+  <h1
+    id="pending-title"
+    class="page-title">
+    Course requests
+  </h1>
+  <p class="muted lead-text">
+    Learners ask before starting a paid course. Approving starts the course for them; denying tells
+    them why, and they can ask again.
+  </p>
+
+  @if (review.error(); as e) {
+    <div
+      class="card stack problem"
+      role="alert">
+      <p>{{ e }}</p>
+      <button
+        type="button"
+        class="btn-page-secondary"
+        (click)="review.load()">
+        Try again
+      </button>
+    </div>
+  }
+
+  @for (r of review.queue().requests; track r.id) {
+    <article
+      class="card stack review"
+      [attr.aria-label]="'Request from ' + r.learner.name + ' for ' + r.courseTitle">
+      <div class="row wrap review-head">
+        <span class="stack review-title">
+          <a [routerLink]="['/courses', r.courseId]">{{ r.courseTitle }}</a>
+          <span class="caption muted">
+            <a [routerLink]="['/admin/learners', r.learner.id]">{{ r.learner.name }}</a>, asked
+            {{ r.requestedOn | date: 'd MMM yyyy' }}
+          </span>
+        </span>
+        @if (catalogue.byId(r.courseId); as c) {
+          <span class="pill pill--muted">{{ formatRand(c.price) }}</span>
+        }
+      </div>
+      <dl class="facts">
+        <div>
+          <dt>Why</dt>
+          <dd>{{ r.reason }}</dd>
+        </div>
+        <div>
+          <dt>Preferred start</dt>
+          <dd>{{ r.start }}</dd>
+        </div>
+      </dl>
+      @for (h of r.history; track h.at) {
+        <p class="caption muted earlier">
+          Earlier: {{ outcomeLabel[h.outcome] }} by {{ h.by }}, {{ h.at | date: 'd MMM yyyy' }}
+          @if (h.note) {
+            : {{ h.note }}
+          }
+        </p>
+      }
+
+      @if (denying() === r.id) {
+        <label class="field">
+          <span class="field-label">Reason for {{ r.learner.name }} (optional)</span>
+          <textarea
+            class="textarea"
+            rows="2"
+            maxlength="500"
+            [value]="reason()"
+            (input)="reason.set($any($event.target).value)"></textarea>
+        </label>
+      }
+      @if (failed()?.id === r.id) {
+        <p
+          class="form-error"
+          role="alert">
+          {{ failed()!.message }}
+        </p>
+      }
+      <div class="row wrap actions">
+        @if (denying() === r.id) {
+          <button
+            type="button"
+            class="btn-page btn-danger"
+            [disabled]="busy()"
+            (click)="deny(r)">
+            Deny request
+          </button>
+          <button
+            type="button"
+            class="btn-page-secondary"
+            (click)="denying.set(null)">
+            Cancel
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="btn-page"
+            [disabled]="busy()"
+            (click)="approve(r)">
+            Approve
+          </button>
+          <button
+            type="button"
+            class="btn-page-secondary"
+            (click)="startDeny(r.id)">
+            Deny
+          </button>
+        }
+      </div>
+    </article>
+  } @empty {
+    @if (!review.loading() && !review.error()) {
+      <p class="card empty-state">No course requests are waiting.</p>
+    }
+  }
+</section>
+
+@if (review.queue().decidedRequests.length) {
+  <section
+    class="stack"
+    aria-labelledby="decided-title">
+    <h2
+      id="decided-title"
+      class="section-title">
+      Decided
+    </h2>
+    <ul class="history">
+      @for (r of review.queue().decidedRequests; track r.id) {
+        <li class="history-item">
+          <span
+            class="pill"
+            [class.pill--success]="r.status === 'approved'"
+            [class.pill--outline]="r.status === 'denied'"
+            >{{ r.status === 'approved' ? 'Approved' : 'Denied' }}</span
+          >
+          <span class="stack history-text">
+            <span>
+              <a [routerLink]="['/courses', r.courseId]">{{ r.courseTitle }}</a> for
+              <a [routerLink]="['/admin/learners', r.learner.id]">{{ r.learner.name }}</a>
+            </span>
+            <span class="caption muted"
+              >{{ r.decision!.by }}, {{ r.decision!.at | date: 'd MMM yyyy, HH:mm' }}</span
+            >
+            @if (r.decision!.note) {
+              <span class="caption">{{ r.decision!.note }}</span>
+            }
+            @for (h of r.history; track h.at) {
+              <span class="caption muted earlier"
+                >Earlier: {{ outcomeLabel[h.outcome] }} by {{ h.by }},
+                {{ h.at | date: 'd MMM yyyy, HH:mm' }}
+                @if (h.note) {
+                  : {{ h.note }}
+                }
+              </span>
+            }
+          </span>
+        </li>
+      }
+    </ul>
+  </section>
+}

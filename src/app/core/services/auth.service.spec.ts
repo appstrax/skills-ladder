@@ -20,6 +20,7 @@ const USER = {
   lastName: 'Doe',
   username: 'jane_d',
   email: 'jane@appstrax.tech',
+  role: 'employee' as const,
 };
 
 function reply(status: number, body: unknown): Response {

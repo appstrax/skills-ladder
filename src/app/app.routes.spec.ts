@@ -5,16 +5,51 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { routes } from './app.routes';
 
-const USER = { id: 1, firstName: 'Jane', lastName: 'Doe', username: 'jane_d', email: 'j@appstrax.tech' };
+const USER = {
+  id: 1,
+  firstName: 'Jane',
+  lastName: 'Doe',
+  username: 'jane_d',
+  email: 'j@appstrax.tech',
+  role: 'employee' as const,
+};
+
+/** Every signed-in account's stored progress: past onboarding, so only the admin check decides. */
+const PAST_ONBOARDING = {
+  personality: null,
+  characterId: null,
+  pathId: null,
+  pathChosen: false,
+  onboarded: true,
+  bonusXp: 0,
+  dailyDoneOn: null,
+  companyDone: [],
+  courseRecords: {},
+  enrolmentRequests: [],
+  signedOff: [],
+  seededPaths: [],
+};
 
 /** The real route table with the API stubbed, to check which guard stands in front of which page. */
 describe('route table', () => {
-  function signedIn(isSignedIn: boolean): void {
+  function signedIn(
+    isSignedIn: boolean,
+    role: 'employee' | 'admin' = 'employee',
+    progress: { onboarded?: boolean } = {}
+  ): void {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () =>
         isSignedIn
-          ? new Response(JSON.stringify({ user: USER }), { status: 200 })
+          ? new Response(
+              JSON.stringify({
+                user: { ...USER, role },
+                snapshot: { ...PAST_ONBOARDING, ...progress },
+              }),
+              {
+                status: 200,
+              }
+            )
           : new Response('{}', { status: 401 })
       )
     );
@@ -47,5 +82,25 @@ describe('route table', () => {
   it.each(['/signin', '/signup'])('sends signed-in users away from %s', async (page) => {
     signedIn(true);
     expect(await visit(page)).not.toContain(page);
+  });
+
+  it('keeps guests out of the admin pages', async () => {
+    signedIn(false);
+    expect(await visit('/admin/requests')).toBe('/signin?returnUrl=%2Fadmin%2Frequests');
+  });
+
+  it('sends employees away from the admin pages', async () => {
+    signedIn(true, 'employee');
+    expect(await visit('/admin')).toBe('/dashboard');
+  });
+
+  it('opens the admin pages for admins', async () => {
+    signedIn(true, 'admin');
+    expect(await visit('/admin/completions')).toBe('/admin/completions');
+  });
+
+  it('lets an admin who hasn’t done their own onboarding open the admin pages', async () => {
+    signedIn(true, 'admin', { onboarded: false });
+    expect(await visit('/admin')).toBe('/admin/requests');
   });
 });

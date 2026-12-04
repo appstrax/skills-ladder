@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 
 import { CareerPathsService } from '../../core/services/career-paths.service';
+import { AuthStore } from '../../core/state/auth.store';
 import { SessionStore } from '../../core/state/session.store';
 import { ThemeMode, ThemeService } from '../../core/theme/theme.service';
 import { Avatar } from '../../shared/components/avatar/avatar';
@@ -28,26 +29,45 @@ export class TopBar {
   protected readonly theme = inject(ThemeService);
   private readonly router = inject(Router);
   private readonly paths = inject(CareerPathsService);
+  private readonly auth = inject(AuthStore);
 
   /** Icon for the theme the toggle switches to. */
-  readonly themeIcons: Record<ThemeMode, IconName> = { light: 'sun', dark: 'moon', retro: 'gamepad' };
+  readonly themeIcons: Record<ThemeMode, IconName> = {
+    light: 'sun',
+    dark: 'moon',
+    retro: 'gamepad',
+  };
 
-  readonly nav: NavItem[] = [
+  private readonly baseNav: NavItem[] = [
     { label: 'Dashboard', link: '/dashboard' },
     { label: 'Courses', link: '/courses' },
     { label: 'My path', link: '/my-path' },
     { label: 'Leaderboard', link: '/leaderboard' },
   ];
+  /** Admin accounts also get the admin pages, whichever view they're using. */
+  readonly nav = computed<NavItem[]>(() =>
+    this.session.canAdmin() ? [...this.baseNav, { label: 'Admin', link: '/admin' }] : this.baseNav
+  );
 
-  /** Switching to employee asks first if a ladder has unsaved edits, since they'd be lost. */
+  /**
+   * Admins switch between the admin and learner views. Leaving the admin view asks first if a
+   * ladder has unsaved edits, since they'd be lost.
+   */
   toggleAdmin(): void {
     const leaving = this.session.isAdmin() && this.paths.unsavedEdits();
     if (leaving && !confirm('Discard your unsaved ladder changes?')) return;
     this.session.toggleAdmin();
   }
 
-  /** Leaves the page first, so the editor can still keep unsaved changes by cancelling. */
+  /**
+   * Signs out and clears this browser's copy of the learner's progress (it stays on the API).
+   * Leaves the page first, so the editor can still keep unsaved changes by cancelling.
+   */
   async logOut(): Promise<void> {
-    if (await this.router.navigateByUrl('/onboarding/welcome')) this.session.logOut();
+    // Sign in is for guests, so leave for the dashboard first; that's where unsaved edits ask.
+    if (!(await this.router.navigateByUrl('/dashboard'))) return;
+    await this.auth.logout();
+    this.session.logOut();
+    await this.router.navigateByUrl('/signin');
   }
 }

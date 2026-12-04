@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
+import { SessionStore } from '../core/state/session.store';
 import { TopBar } from './top-bar/top-bar';
 
 /** Signed-in shell: sticky top bar + routed page. */
@@ -9,6 +10,14 @@ import { TopBar } from './top-bar/top-bar';
   imports: [RouterOutlet, TopBar],
   templateUrl: './app-shell.html',
   styleUrl: './app-shell.scss',
+  // Coming back to the tab picks up what admins decided in the meantime.
+  host: { '(window:focus)': 'refresh()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AppShell {}
+export class AppShell {
+  private readonly session = inject(SessionStore);
+
+  refresh(): void {
+    void this.session.load();
+  }
+}

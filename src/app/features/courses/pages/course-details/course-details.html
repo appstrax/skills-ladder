@@ -41,6 +41,8 @@
           <span class="pill pill--brand">+{{ c.xp }} XP</span>
           @if (request()) {
             <span class="pill pill--brand-solid">Awaiting approval</span>
+          } @else if (completion()?.status === 'pending') {
+            <span class="pill pill--brand-solid">Awaiting verification</span>
           } @else {
             <span
               class="pill"
@@ -98,11 +100,11 @@
               }
               {{ cta() }}
             </button>
-            @if (c.status === 'progress') {
+            @if (c.status === 'progress' && completion()?.status !== 'pending') {
               <button
                 type="button"
                 class="btn-page-secondary"
-                (click)="finish()">
+                (click)="openFinish()">
                 Mark as finished
               </button>
             }
@@ -214,7 +216,170 @@
         </dl>
       </section>
     }
-
+    @if (completion(); as claim) {
+      @if (claim.status === 'pending' && !finishOpen()) {
+        <section class="card stack enrol enrol--sent">
+          <div class="row wrap enrol-head">
+            <span class="card-title">Waiting for verification</span>
+            <span class="pill pill--brand-solid">Sent {{ claim.submittedAt | date: 'd MMM' }}</span>
+          </div>
+          <p class="muted">
+            An admin checks your proof. The course counts as finished, with its +{{ c.xp }} XP, once
+            it's verified.
+          </p>
+          <dl class="enrol-summary">
+            <div>
+              <dt>Proof</dt>
+              <dd>
+                @if (claim.proof.kind === 'link') {
+                  {{ claim.proof.url }}
+                } @else {
+                  <a
+                    [href]="certificateUrl(claim.id)"
+                    target="_blank"
+                    rel="noopener"
+                    >{{ claim.proof.name }}</a
+                  >
+                }
+              </dd>
+            </div>
+          </dl>
+          @if (session.canAdmin()) {
+            <div class="row wrap enrol-actions">
+              <a
+                class="btn-chip"
+                routerLink="/admin/completions"
+                >Review in admin</a
+              >
+            </div>
+          }
+        </section>
+      } @else if (claim.status === 'rejected' && !finishOpen()) {
+        <section
+          class="card stack enrol enrol--rejected"
+          role="status">
+          <div class="row wrap enrol-head">
+            <span class="card-title">Completion not verified</span>
+            <span class="pill pill--outline">Needs another look</span>
+          </div>
+          <p>{{ claim.review?.note }}</p>
+          <p class="caption muted">
+            {{ claim.review?.by }} · {{ claim.review?.at | date: 'd MMM, HH:mm' }}
+          </p>
+          <div class="row wrap enrol-actions">
+            <button
+              type="button"
+              class="btn-page"
+              (click)="openFinish()">
+              Send it again
+            </button>
+          </div>
+        </section>
+      } @else if (claim.status === 'verified' && claim.review) {
+        <p class="caption muted verified-line">
+          <app-icon
+            name="check"
+            [size]="14" />Verified by {{ claim.review.by }} on
+          {{ claim.review.at | date: 'd MMM yyyy' }}
+        </p>
+      }
+    }
+    @if (finishOpen()) {
+      <section
+        id="finish"
+        class="card stack enrol">
+        <div class="row wrap enrol-head">
+          <span class="card-title">Mark as finished</span>
+          <span class="caption">An admin verifies your proof before the XP counts.</span>
+        </div>
+        <fieldset class="proof-kind">
+          <legend class="field-label">Proof</legend>
+          <label class="row proof-option">
+            <input
+              type="radio"
+              name="proof-kind"
+              value="link"
+              [checked]="proofKind() === 'link'"
+              (change)="setProofKind('link')" />
+            A link to the certificate or finished course
+          </label>
+          <label class="row proof-option">
+            <input
+              type="radio"
+              name="proof-kind"
+              value="file"
+              [checked]="proofKind() === 'file'"
+              (change)="setProofKind('file')" />
+            Upload the certificate
+          </label>
+        </fieldset>
+        @if (proofKind() === 'link') {
+          <label class="field">
+            <span class="field-label">Link</span>
+            <input
+              class="input"
+              type="url"
+              inputmode="url"
+              placeholder="https://"
+              [value]="proofLink()"
+              (input)="proofLink.set($any($event.target).value)" />
+          </label>
+        } @else {
+          <label class="field">
+            <span class="field-label">Certificate (PDF, PNG or JPEG, up to 1 MB)</span>
+            <input
+              #proofInput
+              class="input"
+              type="file"
+              [accept]="proofTypes"
+              (change)="pickFile(proofInput)" />
+          </label>
+        }
+        @if (finishError(); as e) {
+          <p
+            class="form-error"
+            role="alert">
+            {{ e }}
+          </p>
+        }
+        <div class="row wrap enrol-actions">
+          <button
+            type="button"
+            class="btn-page"
+            [disabled]="sending()"
+            (click)="sendCompletion()">
+            Send for verification
+          </button>
+          <button
+            type="button"
+            class="btn-page-secondary"
+            (click)="finishOpen.set(false)">
+            Cancel
+          </button>
+        </div>
+      </section>
+    }
+    @if (denied(); as d) {
+      <section
+        class="card stack enrol enrol--rejected"
+        role="status">
+        <div class="row wrap enrol-head">
+          <span class="card-title">Enrolment not approved</span>
+          <span class="caption">{{ d.decision?.by }} · {{ d.decision?.at | date: 'd MMM' }}</span>
+        </div>
+        <p>{{ d.decision?.note || 'No reason was given.' }}</p>
+        @if (!formOpen()) {
+          <div class="row wrap enrol-actions">
+            <button
+              type="button"
+              class="btn-page-secondary"
+              (click)="openRequest()">
+              Request again
+            </button>
+          </div>
+        }
+      </section>
+    }
     @if (request(); as r) {
       <section
         id="enrol"
@@ -247,14 +412,12 @@
             (click)="cancelRequest()">
             Cancel request
           </button>
-          <!-- Admins stand in for the manager until approvals exist; remove before launch. -->
-          @if (session.isAdmin()) {
-            <button
-              type="button"
+          @if (session.canAdmin()) {
+            <a
               class="btn-chip"
-              (click)="approveRequest()">
-              Approve (testing)
-            </button>
+              routerLink="/admin/requests"
+              >Review in admin</a
+            >
           }
         </div>
       </section>
@@ -264,7 +427,9 @@
         class="card stack enrol">
         <div class="row wrap enrol-head">
           <span class="card-title">Request enrolment</span>
-          <span class="caption">Your manager approves requests, and the company covers the cost.</span>
+          <span class="caption"
+            >Your manager approves requests, and the company covers the cost.</span
+          >
         </div>
         <dl class="enrol-summary">
           <div>
@@ -314,6 +479,7 @@
           <button
             type="button"
             class="btn-page"
+            [disabled]="sending()"
             (click)="sendRequest()">
             Send request
           </button>

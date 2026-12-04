@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 
+import { adminGuard } from './core/guards/admin.guard';
 import { authGuard, guestGuard } from './core/guards/auth.guard';
 import { CareerPathGuard } from './core/guards/career-path.guard';
 import { OnboardingGuard } from './core/guards/onboarding.guard';
@@ -54,8 +55,7 @@ export const routes: Routes = [
       {
         path: 'my-path',
         canActivate: [CareerPathGuard],
-        loadChildren: () =>
-          import('./features/my-path/my-path.routes').then((m) => m.myPathRoutes),
+        loadChildren: () => import('./features/my-path/my-path.routes').then((m) => m.myPathRoutes),
       },
       {
         path: 'leaderboard',
@@ -75,6 +75,14 @@ export const routes: Routes = [
           import('./features/profile/profile.routes').then((m) => m.profileRoutes),
       },
     ],
+  },
+  {
+    // Admins only, and without learner onboarding: an admin can work before (or without) their
+    // own climb. The API checks the role again on every admin call.
+    path: 'admin',
+    canActivate: [adminGuard],
+    component: AppShell,
+    loadChildren: () => import('./features/admin/admin.routes').then((m) => m.adminRoutes),
   },
   {
     path: '**',

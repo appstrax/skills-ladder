@@ -8,33 +8,36 @@
   <nav
     class="nav"
     aria-label="Main">
-    @for (item of nav; track item.link) {
+    @for (item of nav(); track item.link) {
       <a
         [routerLink]="item.link"
         routerLinkActive="is-active"
-        ariaCurrentWhenActive="page"
-        >@if (item.link === '/my-path' && !session.careerUnlocked()) {
+        ariaCurrentWhenActive="page">
+        @if (item.link === '/my-path' && !session.careerUnlocked()) {
           <app-icon
             class="nav-lock"
             name="lock"
             [size]="13" />
-        }{{ item.label }}</a
+        }
+        {{ item.label }}</a
       >
     }
   </nav>
 
   <div class="actions">
-    <button
-      type="button"
-      class="role-toggle"
-      [class.is-admin]="session.isAdmin()"
-      [attr.aria-pressed]="session.isAdmin()"
-      [title]="session.isAdmin() ? 'Switch to employee' : 'Switch to admin'"
-      (click)="toggleAdmin()">
-      <app-icon
-        name="shield"
-        [size]="14" />{{ session.isAdmin() ? 'Admin' : 'Employee' }}
-    </button>
+    @if (session.canAdmin()) {
+      <button
+        type="button"
+        class="role-toggle"
+        [class.is-admin]="session.isAdmin()"
+        [attr.aria-pressed]="session.isAdmin()"
+        [title]="session.isAdmin() ? 'See the app as a learner' : 'Show admin tools'"
+        (click)="toggleAdmin()">
+        <app-icon
+          name="shield"
+          [size]="14" />{{ session.isAdmin() ? 'Admin' : 'Learner' }}
+      </button>
+    }
     <span
       class="xp-chip tabular"
       title="Lifetime XP"
