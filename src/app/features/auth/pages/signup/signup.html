@@ -34,108 +34,82 @@
     novalidate
     (submit)="submit($event)">
     @switch (stage()) { @case (0) {
-    @if (gamesEnabled) {
-    <app-initials-picker [initials]="initials()" />
-    }
     <div class="names">
-      <div class="field">
-        <label
-          class="field-label"
-          for="firstName"
-          >First name</label
-        >
-        <input
-          id="firstName"
-          class="input"
-          type="text"
-          autocomplete="given-name"
-          [value]="values().firstName"
-          [attr.aria-invalid]="error('firstName') ? 'true' : null"
-          [attr.aria-describedby]="error('firstName') ? 'firstName-error' : null"
-          (input)="set('firstName', $any($event.target).value)"
-          (blur)="touch('firstName')" />
-        @if (error('firstName')) {
-        <p
-          id="firstName-error"
-          class="field-error"
-          role="alert">
-          {{ error('firstName') }}
-        </p>
-        }
-      </div>
-
-      <div class="field">
-        <label
-          class="field-label"
-          for="lastName"
-          >Last name</label
-        >
-        <input
-          id="lastName"
-          class="input"
-          type="text"
-          autocomplete="family-name"
-          [value]="values().lastName"
-          [attr.aria-invalid]="error('lastName') ? 'true' : null"
-          [attr.aria-describedby]="error('lastName') ? 'lastName-error' : null"
-          (input)="set('lastName', $any($event.target).value)"
-          (blur)="touch('lastName')" />
-        @if (error('lastName')) {
-        <p
-          id="lastName-error"
-          class="field-error"
-          role="alert">
-          {{ error('lastName') }}
-        </p>
-        }
-      </div>
-    </div>
-    } @case (1) {
-    <div class="field">
-      <label
-        class="field-label"
-        for="email"
-        >Work email</label
-      >
-      <input
-        id="email"
-        class="input"
-        type="email"
-        autocomplete="email"
-        placeholder="you@appstrax.tech"
-        [value]="values().email"
-        [attr.aria-invalid]="error('email') ? 'true' : null"
-        [attr.aria-describedby]="error('email') ? 'email-error' : null"
-        (input)="set('email', $any($event.target).value)"
-        (blur)="touch('email')" />
-      @if (error('email')) {
-      <p
-        id="email-error"
-        class="field-error"
-        role="alert">
-        @if (duplicateEmail()) { That email is already registered.
-        <a routerLink="/signin">Try signing in.</a>
-        } @else { {{ error('email') }} }
-      </p>
-      }
+      <app-text-field
+        fieldId="firstName"
+        label="First name"
+        autocomplete="given-name"
+        [value]="values().firstName"
+        [error]="error('firstName')"
+        (valueChange)="set('firstName', $event)"
+        (touched)="touch('firstName')" />
+      <app-text-field
+        fieldId="lastName"
+        label="Last name"
+        autocomplete="family-name"
+        [value]="values().lastName"
+        [error]="error('lastName')"
+        (valueChange)="set('lastName', $event)"
+        (touched)="touch('lastName')" />
     </div>
 
-    @if (gamesEnabled && !skipGame() && !error('email') && values().email) {
+    <app-text-field
+      fieldId="username"
+      label="Username"
+      autocomplete="username"
+      autocapitalize="none"
+      hint="3 to 20 letters, numbers or underscores."
+      [value]="values().username"
+      [error]="error('username')"
+      (valueChange)="set('username', $event)"
+      (touched)="touch('username')" />
+
+    @if (showGame('username')) {
     <div class="game">
-      <p class="muted">Catch the letters of your email to lock it in.</p>
+      <p class="muted">
+        Hack the system: steer the hacker through the mainframe to crack the letters of your
+        username. Dodge the Firewall and the Antivirus.
+      </p>
+      <app-pacman-game
+        [username]="values().username"
+        (locked)="onLocked('username', $event)" />
+    </div>
+    } @if (isLocked('username')) {
+    <p
+      id="username-locked"
+      class="locked-badge">
+      USERNAME LOCKED
+    </p>
+    }
+    } @case (1) {
+    <app-text-field
+      fieldId="email"
+      label="Work email"
+      type="email"
+      autocomplete="email"
+      placeholder="you@appstrax.tech"
+      [value]="values().email"
+      [error]="duplicateEmail() ? 'That email is already registered.' : error('email')"
+      [errorLink]="duplicateEmail() ? signInLink : null"
+      (valueChange)="set('email', $event)"
+      (touched)="touch('email')" />
+
+    @if (showGame('email')) {
+    <div class="game">
+      <p class="muted">
+        Catch the keystrokes before the @ with the arrow keys to push your commit. Press space to
+        run. You have 3 retries.
+      </p>
       <app-catch-game
         [email]="values().email"
-        (locked)="emailLocked.set($event)" />
-      <button
-        id="skip-game"
-        type="button"
-        class="btn-form"
-        (click)="skipGame.set(true)">
-        SKIP GAME
-      </button>
+        (locked)="onLocked('email', $event)" />
     </div>
-    } @if (emailLocked()) {
-    <p class="locked-badge">EMAIL LOCKED</p>
+    } @if (isLocked('email')) {
+    <p
+      id="email-locked"
+      class="locked-badge">
+      EMAIL LOCKED
+    </p>
     } } @case (2) {
     <div class="field">
       <label
@@ -177,6 +151,29 @@
       </p>
       }
     </div>
+
+    @if (showGame('password')) {
+    <div class="game">
+      <p class="muted">
+        Squash one bug per character before they reach production. Press space to start, then
+        space to fire. Only a very strong password (20+ characters) stands a chance. Anything
+        weaker is a nightmare.
+      </p>
+      <!-- A new game for every password edit: tracking the version re-creates the component. -->
+      @for (version of [passwordVersion()]; track version) {
+      <app-bug-game
+        [length]="values().password.length"
+        [level]="passwordPower()"
+        (locked)="onLocked('password', $event)" />
+      }
+    </div>
+    } @if (isLocked('password')) {
+    <p
+      id="password-locked"
+      class="locked-badge">
+      PASSWORD LOCKED
+    </p>
+    }
     } @case (3) {
     <p class="muted">All set. Press start to create your account.</p>
     @if (formError()) {

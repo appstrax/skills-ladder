@@ -5,11 +5,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService, SignupResult } from '../../../../core/services/auth.service';
 import { AuthStore } from '../../../../core/state/auth.store';
+import { BugGame } from '../../components/bug-game/bug-game';
 import { CatchGame } from '../../components/catch-game/catch-game';
+import { PacmanGame } from '../../components/pacman-game/pacman-game';
+import { passwordLevel } from '../../components/power-bar/password-level';
 import { Signup } from './signup';
 
-const USER = { id: 1, firstName: 'Jane', lastName: 'Doe', email: 'jane@appstrax.tech' };
-const GROUPS = [['firstName', 'lastName'], ['email'], ['password']];
+const USER = {
+  id: 1,
+  firstName: 'Jane',
+  lastName: 'Doe',
+  username: 'jane_d',
+  email: 'jane@appstrax.tech',
+};
+const GROUPS = [['firstName', 'lastName', 'username'], ['email'], ['password']];
 
 describe('Signup page', () => {
   let fixture: ComponentFixture<Signup>;
@@ -34,6 +43,12 @@ describe('Signup page', () => {
     fixture.detectChanges();
   }
 
+  function fillNames(): void {
+    type('firstName', 'Jane');
+    type('lastName', 'Doe');
+    type('username', 'jane_d');
+  }
+
   function clickNext(): void {
     q<HTMLButtonElement>('#next').click();
     fixture.detectChanges();
@@ -44,6 +59,7 @@ describe('Signup page', () => {
     const v = {
       firstName: 'Jane',
       lastName: 'Doe',
+      username: 'jane_d',
       email: 'jane@appstrax.tech',
       password: 'x7#Qm2!vLp9z',
       ...over,
@@ -58,6 +74,8 @@ describe('Signup page', () => {
     q<HTMLButtonElement>('button[type=submit]').click();
     fixture.detectChanges();
     await fixture.whenStable();
+    // The store wraps the service call, so the result lands a few microtasks after the click.
+    for (let i = 0; i < 5; i++) await Promise.resolve();
     fixture.detectChanges();
   }
 
@@ -80,6 +98,7 @@ describe('Signup page', () => {
   it('shows only the name fields on stage 1', () => {
     expect(q('#firstName')).not.toBeNull();
     expect(q('#lastName')).not.toBeNull();
+    expect(q('#username')).not.toBeNull();
     expect(q('#email')).toBeNull();
     expect(q('#password')).toBeNull();
     expect(q('#start')).toBeNull();
@@ -87,7 +106,7 @@ describe('Signup page', () => {
 
   it('shows inline errors and stays on stage 1 when Next is pressed with empty names', () => {
     clickNext();
-    for (const id of ['firstName', 'lastName']) {
+    for (const id of ['firstName', 'lastName', 'username']) {
       expect(text(`#${id}-error`), id).not.toBe('');
       expect(q(`#${id}`).getAttribute('aria-invalid')).toBe('true');
     }
@@ -95,8 +114,7 @@ describe('Signup page', () => {
   });
 
   it('treats Enter as Next on stages 1 to 3 and never sends the account early', () => {
-    type('firstName', 'Jane');
-    type('lastName', 'Doe');
+    fillNames();
     q('form').dispatchEvent(new Event('submit'));
     fixture.detectChanges();
     expect(q('#email')).not.toBeNull();
@@ -114,8 +132,7 @@ describe('Signup page', () => {
   });
 
   it('moves keyboard focus to the first field of the new stage', () => {
-    type('firstName', 'Jane');
-    type('lastName', 'Doe');
+    fillNames();
     clickNext();
     expect(document.activeElement?.id).toBe('email');
 
@@ -130,20 +147,19 @@ describe('Signup page', () => {
   });
 
   it('keeps what was typed when going back', () => {
-    type('firstName', 'Jane');
-    type('lastName', 'Doe');
+    fillNames();
     clickNext();
     q<HTMLButtonElement>('#back').click();
     fixture.detectChanges();
     expect(q<HTMLInputElement>('#firstName').value).toBe('Jane');
     expect(q<HTMLInputElement>('#lastName').value).toBe('Doe');
+    expect(q<HTMLInputElement>('#username').value).toBe('jane_d');
   });
 
   it('lets the stage indicator jump only to stages already reached', () => {
     const buttons = () => el.querySelectorAll('nav[aria-label=Stages] button');
     expect(buttons()).toHaveLength(1);
-    type('firstName', 'Jane');
-    type('lastName', 'Doe');
+    fillNames();
     clickNext();
     expect(buttons()).toHaveLength(2);
     (buttons()[0] as HTMLButtonElement).click();
@@ -251,6 +267,32 @@ describe('Signup page', () => {
     expect(q<HTMLButtonElement>('button[type=submit]').disabled).toBe(false);
   });
 
+  it('rejects a username with a space and stays on stage 1', () => {
+    fillValid({ username: 'jane d' });
+    expect(text('#username-error')).not.toBe('');
+    expect(q('#email')).toBeNull();
+    expect(signup).not.toHaveBeenCalled();
+  });
+
+  it('returns to stage 1 on a taken username and shows its message without the sign in link', async () => {
+    signup.mockResolvedValue({
+      ok: false,
+      kind: 'duplicate',
+      errors: { username: 'That username is taken. Try another.' },
+    });
+    fillValid();
+    await submit();
+    expect(q('#username')).not.toBeNull();
+    expect(text('#username-error')).toContain('taken');
+    expect(q('#username-error a')).toBeNull();
+  });
+
+  it('sends the chosen username with the account', async () => {
+    fillValid({ username: 'Jane_D' });
+    await submit();
+    expect(signup).toHaveBeenCalledWith(expect.objectContaining({ username: 'Jane_D' }));
+  });
+
   it('links to the sign in page', () => {
     expect(q('a[href="/signin"]')).not.toBeNull();
   });
@@ -269,52 +311,159 @@ describe('Signup page', () => {
       vi.stubGlobal('requestAnimationFrame', () => 0);
       vi.stubGlobal('cancelAnimationFrame', () => undefined);
       create();
-      type('firstName', 'Jane');
-      type('lastName', 'Doe');
+      fillNames();
+    });
+
+    const toEmailStage = () => {
       clickNext();
       type('email', 'jane@appstrax.tech');
+    };
+    const toPasswordStage = () => {
+      toEmailStage();
+      clickNext();
+    };
+    const bugGame = () => fixture.debugElement.query(By.directive(BugGame));
+
+    it('shows the Pac-Man game under the name fields once a valid username is typed', () => {
+      expect(q('app-pacman-game')).not.toBeNull();
+      type('username', 'a b');
+      expect(q('app-pacman-game')).toBeNull();
     });
 
-    it('shows the catch game on the email stage and the initials picker on the name stage', () => {
-      expect(q('app-catch-game')).not.toBeNull();
+    it('shows USERNAME LOCKED when Pac-Man locks it and clears it when the username is edited', () => {
+      fixture.debugElement.query(By.directive(PacmanGame)).componentInstance.locked.emit(true);
+      fixture.detectChanges();
+      expect(text('#username-locked')).toContain('USERNAME LOCKED');
+
+      type('username', 'jane_d2');
+      expect(q('#username-locked')).toBeNull();
+    });
+
+    it('does not show USERNAME LOCKED for a fresh game after leaving and returning to stage 1', () => {
+      fixture.debugElement.query(By.directive(PacmanGame)).componentInstance.locked.emit(true);
+      fixture.detectChanges();
+      clickNext();
       q<HTMLButtonElement>('#back').click();
       fixture.detectChanges();
-      expect(q('app-initials-picker')).not.toBeNull();
+      expect(q('app-pacman-game')).not.toBeNull();
+      expect(q('#username-locked')).toBeNull();
     });
 
-    it('hides the game when SKIP GAME is pressed and still lets the player continue', () => {
-      q<HTMLButtonElement>('#skip-game').click();
-      fixture.detectChanges();
-      expect(q('app-catch-game')).toBeNull();
+    it('shows the catch game on the email stage only once the email is valid', () => {
       clickNext();
-      expect(q('#password')).not.toBeNull();
+      type('email', 'jane');
+      expect(q('app-catch-game')).toBeNull();
+      type('email', 'jane@appstrax.tech');
+      expect(q('app-catch-game')).not.toBeNull();
     });
 
     it('shows EMAIL LOCKED when the game locks and clears it when the email is edited', () => {
+      toEmailStage();
       fixture.debugElement.query(By.directive(CatchGame)).componentInstance.locked.emit(true);
       fixture.detectChanges();
-      expect(text('.locked-badge')).toContain('EMAIL LOCKED');
+      expect(text('#email-locked')).toContain('EMAIL LOCKED');
 
       type('email', 'jane2@appstrax.tech');
-      expect(q('.locked-badge')).toBeNull();
+      expect(q('#email-locked')).toBeNull();
+    });
+
+    it('shows the bug game only once a valid password is typed', () => {
+      toPasswordStage();
+      expect(q('app-bug-game')).toBeNull();
+      type('password', 'short');
+      expect(q('app-bug-game')).toBeNull();
+      type('password', 'x7#Qm2!vLp9z');
+      expect(q('app-bug-game')).not.toBeNull();
+    });
+
+    it('gives the bug game only the password length and strength, never the password', () => {
+      toPasswordStage();
+      type('password', 'x7#Qm2!vLp9z');
+      const game = bugGame().componentInstance as BugGame;
+      expect(game.length()).toBe(12);
+      expect(game.level()).toBe(passwordLevel('x7#Qm2!vLp9z'));
+      expect(q('app-bug-game').textContent).not.toContain('x7#Qm2');
+    });
+
+    it('lets a stronger password start the game at a higher level', () => {
+      toPasswordStage();
+      type('password', 'x7#Qm2!vLp9z');
+      const weak = (bugGame().componentInstance as BugGame).level();
+      type('password', 'x7#Qm2!vLp9zAbCdEf12');
+      expect((bugGame().componentInstance as BugGame).level()).toBeGreaterThan(weak);
+    });
+
+    it('shows PASSWORD LOCKED when the bugs are squashed and clears it when the password is edited', () => {
+      toPasswordStage();
+      type('password', 'x7#Qm2!vLp9z');
+      bugGame().componentInstance.locked.emit(true);
+      fixture.detectChanges();
+      expect(text('#password-locked')).toContain('PASSWORD LOCKED');
+
+      type('password', 'x7#Qm2!vLp9zA');
+      expect(q('#password-locked')).toBeNull();
+    });
+
+    it('starts a fresh bug game whenever the password is edited', () => {
+      toPasswordStage();
+      type('password', 'x7#Qm2!vLp9z');
+      const before = bugGame().componentInstance;
+      type('password', 'x7#Qm2!vLp9y');
+      expect(bugGame().componentInstance).not.toBe(before);
+    });
+
+    it('hides the games when the screen stops being game-sized and brings them back when it does', () => {
+      const listeners: ((e: { matches: boolean }) => void)[] = [];
+      vi.stubGlobal('matchMedia', () => ({
+        matches: true,
+        addEventListener: (_: string, fn: (e: { matches: boolean }) => void) => listeners.push(fn),
+        removeEventListener: () => undefined,
+      }));
+      create();
+      fillNames();
+      expect(q('app-pacman-game')).not.toBeNull();
+
+      listeners.forEach((fn) => fn({ matches: false }));
+      fixture.detectChanges();
+      expect(q('app-pacman-game')).toBeNull();
+
+      listeners.forEach((fn) => fn({ matches: true }));
+      fixture.detectChanges();
+      expect(q('app-pacman-game')).not.toBeNull();
+    });
+
+    it('does not show PASSWORD LOCKED for a fresh game after leaving and returning to the password stage', () => {
+      toPasswordStage();
+      type('password', 'x7#Qm2!vLp9z');
+      bugGame().componentInstance.locked.emit(true);
+      fixture.detectChanges();
+      clickNext();
+      q<HTMLButtonElement>('#back').click();
+      fixture.detectChanges();
+      expect(q('app-bug-game')).not.toBeNull();
+      expect(q('#password-locked')).toBeNull();
     });
 
     it('does not show EMAIL LOCKED for a fresh game after leaving and returning to the email stage', () => {
+      toEmailStage();
       fixture.debugElement.query(By.directive(CatchGame)).componentInstance.locked.emit(true);
       fixture.detectChanges();
       clickNext();
       q<HTMLButtonElement>('#back').click();
       fixture.detectChanges();
       expect(q('app-catch-game')).not.toBeNull();
-      expect(q('.locked-badge')).toBeNull();
+      expect(q('#email-locked')).toBeNull();
     });
   });
 
   it('does not render any game when matchMedia is unavailable', () => {
-    type('firstName', 'Jane');
-    type('lastName', 'Doe');
+    fillNames();
+    expect(q('app-pacman-game')).toBeNull();
     clickNext();
     expect(q('app-catch-game')).toBeNull();
-    expect(q('app-initials-picker')).toBeNull();
+    type('email', 'jane@appstrax.tech');
+    clickNext();
+    type('password', 'x7#Qm2!vLp9z');
+    expect(q('app-bug-game')).toBeNull();
   });
 });

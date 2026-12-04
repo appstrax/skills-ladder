@@ -76,6 +76,7 @@ pnpm-lock.yaml
 .claude/scratch/
 .sync/
 *.tgz
+docs/superpowers/
 
 # Scratch files
 *.local

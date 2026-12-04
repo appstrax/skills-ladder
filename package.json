@@ -6,7 +6,11 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "api": "tsx watch server/main.ts",
+    "api:start": "tsx server/main.ts",
+    "db:migrate": "tsx server/migrate.ts",
+    "test:api": "DB_NAME=skills_ladder_test node --import tsx --test --test-concurrency=1 \"server/**/*.test.ts\" \"shared/**/*.test.ts\""
   },
   "private": true,
   "packageManager": "npm@10.9.9",
@@ -19,15 +23,28 @@
     "@angular/platform-browser": "^21.2.0",
     "@angular/router": "^21.2.0",
     "@ngrx/signals": "^21.1.1",
+    "argon2": "^0.45.2",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0",
+    "mysql2": "^3.26.0",
     "rxjs": "~7.8.0",
-    "tslib": "^2.3.0"
+    "tslib": "^2.3.0",
+    "tsx": "^4.23.15"
   },
   "devDependencies": {
     "@angular/build": "^21.2.31",
     "@angular/cli": "^21.2.31",
     "@angular/compiler-cli": "^21.2.0",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "@types/supertest": "^7.2.1",
     "jsdom": "^27.4.0",
     "prettier": "^3.8.1",
+    "supertest": "^7.3.2",
     "typescript": "~5.9.2",
     "vitest": "^4.1.12"
   }

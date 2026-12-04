@@ -1,0 +1,41 @@
+<section class="card signin-card">
+  <header class="head">
+    <h1 class="page-title">WELCOME BACK, PLAYER</h1>
+    <p class="muted">Sign in to continue your climb.</p>
+  </header>
+
+  <form
+    class="form"
+    novalidate
+    (submit)="submit($event)">
+    <app-text-field
+      fieldId="email"
+      label="Work email"
+      type="email"
+      autocomplete="email"
+      placeholder="you@appstrax.tech"
+      [value]="email()"
+      (valueChange)="edit('email', $event)" />
+    <app-text-field
+      fieldId="password"
+      label="Password"
+      type="password"
+      autocomplete="current-password"
+      [value]="password()"
+      [error]="error()"
+      (valueChange)="edit('password', $event)" />
+
+    <button
+      id="signin"
+      type="submit"
+      class="btn-page start"
+      [disabled]="loading()">
+      {{ loading() ? 'LOADING...' : 'PRESS START' }}
+    </button>
+  </form>
+
+  <p class="signup-link muted">
+    New here?
+    <a routerLink="/signup">Create an account</a>
+  </p>
+</section>
