@@ -22,8 +22,8 @@ export interface Perks {
 }
 
 /**
- * What the password's strength level earns the player. Only a very strong password (level 4,
- * 20+ characters) is comfortable; anything weaker is brutal: fast bugs arriving quickly, a slow
+ * What the password's strength level earns the player. Only a very strong password (level 4) is
+ * comfortable; anything weaker is brutal: fast bugs arriving quickly, a slow
  * weapon and a narrow hit area, so even a perfect player cannot keep up.
  */
 export function perksFor(level: Level): Perks {

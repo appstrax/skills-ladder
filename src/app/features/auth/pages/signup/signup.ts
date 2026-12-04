@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
-import { DEFAULT_EMAIL_DOMAINS, validateSignup } from '@shared/auth-rules';
+import { DEFAULT_EMAIL_DOMAINS, personalWords, validateSignup } from '@shared/auth-rules';
 
 import { SignupFailure } from '../../../../core/services/auth.service';
 import { AuthStore } from '../../../../core/state/auth.store';
@@ -86,7 +86,9 @@ export class Signup {
   /** Games only run on desktop-class pointers with motion allowed; otherwise plain stages. */
   readonly gamesEnabled = signal(false);
 
-  readonly passwordPower = computed(() => passwordLevel(this.values().password));
+  /** The person's own details, which a password must not be built from. */
+  readonly personal = computed(() => personalWords(this.values()));
+  readonly passwordPower = computed(() => passwordLevel(this.values().password, this.personal()));
   readonly reachedStages = computed(() => STAGES.filter((s) => s <= this.reached()));
 
   readonly clientErrors = computed<FieldErrors>(() => {

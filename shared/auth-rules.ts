@@ -1,54 +1,21 @@
-import { COMMON_PASSWORDS } from './common-passwords';
+import {
+  EMAIL_MAX,
+  MESSAGES,
+  NAME_MAX,
+  PASSWORD_MAX,
+  USERNAME_MAX,
+  USERNAME_MIN,
+  type SignupInput,
+} from './auth-messages';
+import { MIN_PASSWORD_SCORE, passwordScore } from './password-strength';
 
-export interface SignupInput {
-  firstName: string;
-  lastName: string;
-  username: string;
-  email: string;
-  password: string;
-}
-
-/** The account details the API sends to the browser (never the password hash). */
-export interface PublicUser {
-  id: number;
-  firstName: string;
-  lastName: string;
-  /** Null only for accounts created before usernames existed. */
-  username: string | null;
-  email: string;
-}
+export * from './auth-messages';
 
 export type SignupValidation =
   { ok: true; value: SignupInput } | { ok: false; errors: Record<string, string> };
 
 /** Email domains allowed to sign up unless the API is configured otherwise. */
 export const DEFAULT_EMAIL_DOMAINS: string[] = ['appstrax.tech'];
-
-export const PASSWORD_MIN = 12;
-export const PASSWORD_MAX = 128;
-export const NAME_MAX = 80;
-export const EMAIL_MAX = 254;
-export const USERNAME_MIN = 3;
-export const USERNAME_MAX = 20;
-
-/** Fixed messages, shared by the API and the sign up form. */
-export const MESSAGES = {
-  generic: 'Something went wrong. Please try again.',
-  firstName: 'Enter your first name using letters, spaces, hyphens or apostrophes.',
-  lastName: 'Enter your last name using letters, spaces, hyphens or apostrophes.',
-  nameTooLong: `Keep it to ${NAME_MAX} characters or fewer.`,
-  username: `Choose a username of ${USERNAME_MIN} to ${USERNAME_MAX} letters, numbers or underscores.`,
-  usernameTaken: 'That username is taken. Try another.',
-  credentialsRequired: 'Enter your email and password.',
-  emailRequired: 'Enter your work email.',
-  emailInvalid: 'That does not look like an email address.',
-  emailDomain: 'Only @appstrax.tech emails can join. Use your work email.',
-  passwordRequired: 'Choose a password.',
-  passwordShort: `Use at least ${PASSWORD_MIN} characters.`,
-  passwordLong: `Use ${PASSWORD_MAX} characters or fewer.`,
-  passwordCommon: 'That password is too common. Try a few random words instead.',
-  passwordPersonal: 'Do not use your name or email in your password.',
-} as const;
 
 // Letters of any script, combining marks, spaces, apostrophes and hyphens.
 const NAME_PATTERN = /^[\p{L}\p{M}][\p{L}\p{M}' ’-]*$/u;
@@ -98,23 +65,38 @@ export function validateName(
   return null;
 }
 
-/** Returns an error message, or null when the password is acceptable. Cheap checks run first. */
-export function validatePassword(
-  password: string,
-  ctx: { email: string; firstName: string; lastName: string }
-): string | null {
+/** What a password must not resemble: the person's own name, email and username. */
+export interface PasswordContext {
+  email: string;
+  firstName: string;
+  lastName: string;
+  username?: string;
+}
+
+/** The words from the person's details that count as guessable, lowercased. */
+export function personalWords(ctx: PasswordContext): string[] {
+  const local = ctx.email.split('@')[0] ?? '';
+  return [local, ctx.firstName, ctx.lastName, ctx.username ?? '']
+    .map((word) => word.trim().toLowerCase())
+    .filter((word) => word.length >= 3);
+}
+
+/**
+ * Returns an error message, or null when the password is acceptable. There is no minimum length:
+ * a password passes when it is hard to guess (see `passwordScore`), so a short random one can pass
+ * and a long predictable one cannot. The maximum only protects the server from hashing huge input.
+ */
+export function validatePassword(password: string, ctx: PasswordContext): string | null {
   if (typeof password !== 'string' || password.length === 0) return MESSAGES.passwordRequired;
   if (password.length > PASSWORD_MAX) return MESSAGES.passwordLong;
   const normalized = password.normalize('NFKC');
-  if (normalized.length < PASSWORD_MIN) return MESSAGES.passwordShort;
 
   const lower = normalized.toLowerCase();
-  if (COMMON_PASSWORDS.has(lower)) return MESSAGES.passwordCommon;
+  if (personalWords(ctx).some((word) => lower.includes(word))) return MESSAGES.passwordPersonal;
 
-  const local = ctx.email.split('@')[0]?.toLowerCase() ?? '';
-  const personal = [local, ctx.firstName.trim().toLowerCase(), ctx.lastName.trim().toLowerCase()];
-  if (personal.some((p) => p.length >= 3 && lower.includes(p))) return MESSAGES.passwordPersonal;
-  return null;
+  return passwordScore(normalized, personalWords(ctx)) >= MIN_PASSWORD_SCORE
+    ? null
+    : MESSAGES.passwordWeak;
 }
 
 function asString(value: unknown): string {
@@ -147,7 +129,7 @@ export function validateSignup(input: unknown, domains: string[]): SignupValidat
   else if (!hasEmailShape(email)) errors['email'] = MESSAGES.emailInvalid;
   else if (!isAllowedEmail(email, domains)) errors['email'] = MESSAGES.emailDomain;
 
-  const passwordError = validatePassword(password, { email, firstName, lastName });
+  const passwordError = validatePassword(password, { email, firstName, lastName, username });
   if (passwordError) errors['password'] = passwordError;
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };

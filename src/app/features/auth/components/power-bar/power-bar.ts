@@ -75,9 +75,11 @@ const LABELS = ['', 'LOW', 'OK', 'GOOD', 'MAX'];
 })
 export class PowerBar {
   readonly password = input('');
+  /** The person's own details (name, email, username); passwords built from them score lower. */
+  readonly userInputs = input<string[]>([]);
   readonly segments = [0, 1, 2, 3];
 
-  readonly score = computed(() => passwordLevel(this.password()));
+  readonly score = computed(() => passwordLevel(this.password(), this.userInputs()));
 
   readonly label = computed(() => LABELS[this.score()]);
 

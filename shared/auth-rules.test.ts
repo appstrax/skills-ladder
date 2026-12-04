@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 
 import {
   isAllowedEmail,
+  MESSAGES,
   normalizeEmail,
   normalizeUsername,
   validateName,
@@ -72,25 +73,53 @@ describe('validateName', () => {
 });
 
 describe('validatePassword', () => {
-  it('enforces 12 to 128 characters', () => {
-    assert.notEqual(validatePassword('a1b2c3d4e5f', ctx), null);
-    assert.equal(validatePassword('correct horse battery', ctx), null);
+  it('accepts strong passwords whatever their length', () => {
     assert.equal(validatePassword('x7#Qm2!vLp9z', ctx), null);
-    assert.notEqual(validatePassword('x'.repeat(129), ctx), null);
+    assert.equal(validatePassword('correct horse battery staple', ctx), null);
+    // Short but random is fine: there is no minimum length.
+    assert.equal(validatePassword('Tr0ub4dor&3', ctx), null);
   });
 
-  it('rejects very long input without further work', () => {
-    assert.notEqual(validatePassword('a'.repeat(10_000), ctx), null);
+  it('rejects guessable passwords even when they are long', () => {
+    for (const weak of [
+      'passwordpassword',
+      'aaaaaaaaaaaaaaaaaaaa',
+      'qwertyuiopasdfghjkl',
+      '123456789012345678',
+      'Password123!',
+      'Summer2026!',
+      'abcdefghijklmnop',
+    ]) {
+      assert.equal(validatePassword(weak, ctx), MESSAGES.passwordWeak, weak);
+    }
   });
 
-  it('rejects common passwords', () => {
+  it('rejects short, simple passwords with the same message', () => {
+    assert.equal(validatePassword('a1b2c3', ctx), MESSAGES.passwordWeak);
+    assert.equal(validatePassword('j7Hq!', ctx), MESSAGES.passwordWeak);
+  });
+
+  it('caps the length so the server never hashes huge input', () => {
+    assert.equal(validatePassword('x'.repeat(129), ctx), MESSAGES.passwordLong);
+    assert.equal(validatePassword('a'.repeat(10_000), ctx), MESSAGES.passwordLong);
+  });
+
+  it('rejects common passwords in any letter case', () => {
     assert.notEqual(validatePassword('password1234', ctx), null);
     assert.notEqual(validatePassword('PASSWORD1234', ctx), null);
   });
 
-  it('rejects passwords containing the email local part or the name', () => {
-    assert.notEqual(validatePassword('my-jane-is-here-1', ctx), null);
-    assert.notEqual(validatePassword('xxDOExxxxxxxxxx', ctx), null);
+  it('rejects passwords containing the email local part, the name or the username', () => {
+    assert.equal(validatePassword('x7#Qm2!jane9zLp', ctx), MESSAGES.passwordPersonal);
+    assert.equal(validatePassword('x7#Qm2!DOE9zLp', ctx), MESSAGES.passwordPersonal);
+    assert.equal(
+      validatePassword('x7#Qm2!jd_cool9zLp', { ...ctx, username: 'jd_cool' }),
+      MESSAGES.passwordPersonal
+    );
+  });
+
+  it('ignores very short names, which would match almost anything', () => {
+    assert.equal(validatePassword('x7#Qm2!vLp9z', { ...ctx, firstName: 'Al', lastName: 'Li' }), null);
   });
 
   it('rejects non-strings', () => {

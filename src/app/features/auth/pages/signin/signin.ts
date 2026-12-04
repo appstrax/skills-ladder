@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
-import { MESSAGES } from '@shared/auth-rules';
+import { MESSAGES } from '@shared/auth-messages';
 
 import { safeReturnUrl } from '../../../../core/guards/return-url';
 import { AuthStore } from '../../../../core/state/auth.store';

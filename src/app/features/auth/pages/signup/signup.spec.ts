@@ -175,9 +175,9 @@ describe('Signup page', () => {
     expect(signup).not.toHaveBeenCalled();
   });
 
-  it('rejects an 11 character password on the password stage', () => {
-    fillValid({ password: 'a1b2c3d4e5f' });
-    expect(text('#password-error')).toContain('12');
+  it('rejects a guessable password on the password stage, however long it is', () => {
+    fillValid({ password: 'passwordpassword' });
+    expect(text('#password-error')).toContain('too easy to guess');
     expect(q('#start')).toBeNull();
     expect(signup).not.toHaveBeenCalled();
   });
@@ -387,7 +387,7 @@ describe('Signup page', () => {
 
     it('lets a stronger password start the game at a higher level', () => {
       toPasswordStage();
-      type('password', 'x7#Qm2!vLp9z');
+      type('password', 'Xk9$mQ2zp');
       const weak = (bugGame().componentInstance as BugGame).level();
       type('password', 'x7#Qm2!vLp9zAbCdEf12');
       expect((bugGame().componentInstance as BugGame).level()).toBeGreaterThan(weak);

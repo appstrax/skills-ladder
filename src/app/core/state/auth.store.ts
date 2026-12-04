@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 
-import type { SignupInput } from '@shared/auth-rules';
+import type { SignupInput } from '@shared/auth-messages';
 
 import { AuthService, AuthUser, LoginResult, SignupResult } from '../services/auth.service';
 import { SessionStore } from './session.store';

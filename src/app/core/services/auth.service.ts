@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 
-import { MESSAGES, type PublicUser, type SignupInput } from '@shared/auth-rules';
+import { MESSAGES, type PublicUser, type SignupInput } from '@shared/auth-messages';
 
 export type AuthUser = PublicUser;
 

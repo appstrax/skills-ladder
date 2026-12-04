@@ -136,11 +136,13 @@
           {{ showPassword() ? 'HIDE' : 'SHOW' }}
         </button>
       </div>
-      <app-power-bar [password]="values().password" />
+      <app-power-bar
+        [password]="values().password"
+        [userInputs]="personal()" />
       <p
         id="password-hint"
         class="hint">
-        12 or more characters. Random words work well.
+        Pick something hard to guess. A few random words work well.
       </p>
       @if (error('password')) {
       <p
@@ -156,8 +158,8 @@
     <div class="game">
       <p class="muted">
         Squash one bug per character before they reach production. Press space to start, then
-        space to fire. Only a very strong password (20+ characters) stands a chance. Anything
-        weaker is a nightmare.
+        space to fire. Only a very strong password stands a chance. Anything weaker is a
+        nightmare.
       </p>
       <!-- A new game for every password edit: tracking the version re-creates the component. -->
       @for (version of [passwordVersion()]; track version) {
