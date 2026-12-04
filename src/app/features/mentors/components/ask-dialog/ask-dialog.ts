@@ -53,7 +53,11 @@ export class AskDialog {
       if (this.target()) {
         this.text.set('');
         // jsdom has no showModal; the open attribute is enough there.
-        if (!el.open) el.showModal ? el.showModal() : el.setAttribute('open', '');
+        if (!el.open) {
+          el.showModal ? el.showModal() : el.setAttribute('open', '');
+          // The fields render after the dialog opens, so its own autofocus finds nothing yet.
+          setTimeout(() => el.querySelector<HTMLElement>('[autofocus]')?.focus());
+        }
       } else if (el.open) {
         el.close();
       }
