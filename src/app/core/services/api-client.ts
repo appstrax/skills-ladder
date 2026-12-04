@@ -20,7 +20,7 @@ const FALLBACK: Record<number, string> = {
   413: 'That is too large to send.',
 };
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /**
  * JSON calls to the Skill Ladder API with the session cookie. Changes carry a fresh CSRF token,

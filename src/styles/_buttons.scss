@@ -106,6 +106,13 @@
   }
 }
 
+// Secondary and chip buttons that can't be used right now.
+.btn-page-secondary:disabled,
+.btn-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 // Destructive confirm step on a page or chip button ("Delete stage", "Deny request").
 .btn-danger,
 .btn-danger:hover {

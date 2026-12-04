@@ -105,3 +105,23 @@ Lee asked for admins to see every learner's data, and for the flow to work betwe
 ### Overview removed (2026-12-04, Lee)
 
 The overview repeated what the section tabs already show (waiting counts) and what Paths and courses manages. It's gone: `/admin` opens Course requests, and the tabs run Course requests, Completions, Paths and courses, Learners.
+
+## Ladders and catalogue on the server, rung editing (2026-12-04, Lee)
+
+- **Migration 0006:** tables for course categories, courses, career paths, path categories, rungs, rung courses and career stages. `npm run db:migrate` fills an empty catalogue with the defaults from `shared/seed-catalogue.ts`; the browser shows the same defaults until the API answers.
+- **API:**
+  - `GET /api/catalogue` for signed-in people.
+  - Admins save a whole ladder with `PUT /api/admin/paths/:id`, add or edit courses, archive them, and add categories.
+  - A ladder has 1 to 12 rungs, each course on it once and in the catalogue; stages follow an existing rung, and a stage id starts with its path's id.
+- **The review's open trust gaps are closed:**
+  - A course's title and XP come from the catalogue.
+  - A paid course starts only once a request is approved.
+  - Starting progress is built on the server.
+  - Choosing an unknown path is refused.
+- **Paths and courses:** each path lists its rungs. Opening a rung shows:
+  - its name and description, editable;
+  - its courses, each removable, with "Add course to <rung>";
+  - the career stage after it: add, edit title and XP, or delete;
+  - move earlier or later, and remove, which only works on an empty rung with no stage after it and says why otherwise.
+  - "Add a rung" is at the bottom of each path. Every change saves for everyone at once.
+- **Empty rungs** are allowed in saved ladders now. Learners' path trees show them, and they don't count towards progress.

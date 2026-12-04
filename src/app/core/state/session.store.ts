@@ -339,29 +339,27 @@ export const SessionStore = signalStore(
           if (!store.canAdmin()) return;
           patchState(store, { role: store.role() === 'admin' ? 'employee' : 'admin' });
         },
+        /**
+         * Picks a path. The first one shows placeholder starting progress at once; the API
+         * builds the same itself and its copy then replaces this one.
+         */
         choosePath(pathId: string): void {
           const path = paths.byId(pathId);
           const seeded =
             path &&
+            store.seededPaths().length === 0 &&
             seedPath(path, {
               courseRecords: store.courseRecords(),
               signedOff: store.signedOff(),
               seededPaths: store.seededPaths(),
             });
           if (seeded) {
-            const { seed, reached, ...progress } = seeded;
+            const { seed: _seed, reached: _reached, ...progress } = seeded;
             patchState(store, { pathId, pathChosen: true, ...progress });
-            const toSend = Object.fromEntries(
-              Object.entries(seed).map(([id, r]) => [
-                id,
-                { title: r.title, xp: r.xp, progress: r.progress },
-              ])
-            );
-            send(() => api.choosePath({ pathId, seed: toSend, seedSignedOff: reached }));
           } else {
             patchState(store, { pathId, pathChosen: true });
-            send(() => api.choosePath({ pathId, seed: {}, seedSignedOff: [] }));
           }
+          send(() => api.choosePath({ pathId }));
         },
         /**
          * Starts a course on the ladder. Any course can be started, whatever rung it's on, once
@@ -376,7 +374,7 @@ export const SessionStore = signalStore(
             finishedOn: null,
           };
           patchState(store, { courseRecords: { ...store.courseRecords(), [course.id]: record } });
-          send(() => api.startCourse(course.id, { title: record.title, xp: record.xp }));
+          send(() => api.startCourse(course.id));
         },
         /**
          * Sends proof that a started course is finished. It stays in progress, without XP, until
@@ -397,11 +395,7 @@ export const SessionStore = signalStore(
           reason: string;
           start: string;
         }): Promise<string | null> {
-          const course = catalogue.byId(request.courseId);
-          if (!course) return Promise.resolve('That course is no longer in the catalogue.');
-          return ask(() =>
-            api.requestEnrolment({ ...request, title: course.title, xp: xpFor(course.weight) })
-          );
+          return ask(() => api.requestEnrolment(request));
         },
         /** Withdraws a pending request; earlier decisions stay on record. */
         cancelEnrolment(courseId: string): Promise<string | null> {
