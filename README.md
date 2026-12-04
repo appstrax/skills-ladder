@@ -58,6 +58,7 @@ The API also serves the built app, so one process and one origin handle everythi
 | `npm test` | Run the Angular unit tests (vitest) |
 | `npm run test:api` | Run the API and validation tests against `skills_ladder_test` |
 | `npm run db:migrate` | Apply new files in `db/migrations/` |
+| `npm run admin:grant -- <email>` | Make an account an admin (`--revoke` makes it an employee again) |
 | `npm run api` | Run the API with reload (`api:start` runs it once) |
 | `npx prettier --check .` | Check formatting (add `--write` to fix) |
 

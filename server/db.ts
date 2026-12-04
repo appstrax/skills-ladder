@@ -24,3 +24,21 @@ export async function query<T = unknown>(sql: string, params: unknown[] = []): P
   const [rows] = await pool.execute(sql, params as (string | number | null)[]);
   return rows as T[];
 }
+
+export type Tx = Pick<mysql.PoolConnection, 'execute'>;
+
+/** Runs `work` in one transaction: all of its statements apply, or none do. */
+export async function transaction<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const result = await work(connection);
+    await connection.commit();
+    return result;
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
