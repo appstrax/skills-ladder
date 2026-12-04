@@ -38,3 +38,8 @@ export function slugify(value: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '');
 }
+
+/** "5 min ago", "Yesterday" for a timestamp in milliseconds. */
+export function timeAgoFrom(timestamp: number, now = Date.now()): string {
+  return timeAgo(Math.max(0, Math.floor((now - timestamp) / 60000)));
+}
