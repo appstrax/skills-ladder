@@ -1,10 +1,10 @@
-import { DailyChallengeDef } from '../models/challenge.model';
+import { WeeklyChallengeDef } from '../models/challenge.model';
 
-// Placeholder: today's challenge. Swap for a challenges API later.
-export const DAILY_CHALLENGE: DailyChallengeDef = {
+// Placeholder: this week's challenge. Swap for a challenges API later.
+export const WEEKLY_CHALLENGE: WeeklyChallengeDef = {
   title: 'Fix a failing build pipeline before it blocks the team',
   minutes: 15,
-  xp: 50,
+  xp: 200,
   lives: 3,
   stages: ['Checkout', 'Install', 'Lint', 'Test', 'Build', 'Deploy'],
   faults: [

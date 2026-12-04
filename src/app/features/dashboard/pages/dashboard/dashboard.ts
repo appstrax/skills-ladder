@@ -1,40 +1,38 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import { CareerPathsService } from '../../../../core/services/career-paths.service';
 import { SessionStore } from '../../../../core/state/session.store';
+import { formatNumber } from '../../../../core/utils/format.util';
 import { CourseCard } from '../../../../shared/components/course-card/course-card';
-import { FilterChips } from '../../../../shared/components/filter-chips/filter-chips';
 import { Icon } from '../../../../shared/components/icon/icon';
+import { IconName } from '../../../../shared/components/icon/icon.registry';
 import { SectionHead } from '../../../../shared/components/section-head/section-head';
-import { SegmentedControl } from '../../../../shared/components/segmented-control/segmented-control';
-import { ToastService } from '../../../../shared/components/toast/toast.service';
-import { BestValueCard } from '../../components/best-value-card/best-value-card';
-import { DailyChallenge } from '../../components/daily-challenge/daily-challenge';
-import { FeedPostCard } from '../../components/feed-post/feed-post';
-import { HeroCard } from '../../components/hero-card/hero-card';
-import { RateCourseForm } from '../../components/rate-course-form/rate-course-form';
-import { WeeklyChallengeCard } from '../../components/weekly-challenge-card/weekly-challenge-card';
 import { OnboardingChecklist } from '../../../company-onboarding/components/onboarding-checklist/onboarding-checklist';
-import { FeedFilter, FeedKindFilter, ReviewDraft } from '../../models/feed.model';
-import { FeedStore } from '../../state/feed.store';
+import { RungProgress } from '../../../profile/components/rung-progress/rung-progress';
+import { WeeklyChallenge } from '../../components/weekly-challenge/weekly-challenge';
+import { DkBackdrop } from '../../components/dk-backdrop/dk-backdrop';
+import { DkSprite } from '../../components/dk-sprite/dk-sprite';
+import { HeroCard } from '../../components/hero-card/hero-card';
+
+interface Stat {
+  icon: IconName;
+  value: string;
+  label: string;
+  note: string;
+}
 
 @Component({
   selector: 'app-dashboard',
   imports: [
-    RouterLink,
     Icon,
     SectionHead,
     CourseCard,
-    SegmentedControl,
-    FilterChips,
     HeroCard,
-    DailyChallenge,
-    RateCourseForm,
-    FeedPostCard,
-    BestValueCard,
-    WeeklyChallengeCard,
+    WeeklyChallenge,
     OnboardingChecklist,
+    RungProgress,
+    DkBackdrop,
+    DkSprite,
   ],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
@@ -42,21 +40,7 @@ import { FeedStore } from '../../state/feed.store';
 })
 export class Dashboard {
   protected readonly session = inject(SessionStore);
-  protected readonly feed = inject(FeedStore);
   private readonly paths = inject(CareerPathsService);
-  private readonly toast = inject(ToastService);
-
-  readonly filterOptions = [
-    { value: 'latest' as FeedFilter, label: 'Latest' },
-    { value: 'path' as FeedFilter, label: 'My path' },
-    { value: 'value' as FeedFilter, label: 'Best value first' },
-  ];
-
-  readonly kindOptions = [
-    { value: 'all' as FeedKindFilter, label: 'Everything' },
-    { value: 'review' as FeedKindFilter, label: 'Course reviews' },
-    { value: 'discussion' as FeedKindFilter, label: 'Discussions' },
-  ];
 
   /** In-progress courses on my path, topped up with the next ones to start. */
   readonly continueCourses = computed(() => {
@@ -73,36 +57,49 @@ export class Dashboard {
     () => this.continueCourses().filter((c) => c.status === 'progress').length
   );
 
-  readonly feedNote = computed(() => {
-    switch (this.feed.filter()) {
-      case 'path':
-        return this.feed.myPaths().join(' and ');
-      case 'value':
-        return 'Reviews ranked by value for money';
-      default:
-        return `${this.feed.visiblePosts().length} posts`;
-    }
+  /** For example "Rung 2 of 6 · Threat modelling". */
+  readonly rungLabel = computed(() => {
+    const rungs = this.session.path().rungs;
+    const i = this.session.currentRungIndex();
+    return `Rung ${i + 1} of ${rungs.length} · ${rungs[i]?.name ?? ''}`;
   });
 
-  constructor() {
-    this.feed.load();
-  }
+  private readonly finishedCount = computed(
+    () => Object.values(this.session.courseRecords()).filter((r) => r.progress === 100).length
+  );
 
-  onFilter(value: FeedFilter): void {
-    this.feed.setFilter(value);
-  }
-
-  onKind(value: FeedKindFilter): void {
-    this.feed.setKind(value);
-  }
-
-  onReview(draft: ReviewDraft): void {
-    this.feed.postReview(draft);
-    this.toast.show('Review posted · +25 XP');
-  }
-
-  onComment(postId: string, text: string): void {
-    this.feed.addComment(postId, text);
-    this.toast.show('Comment added · +5 XP');
-  }
+  readonly stats = computed<Stat[]>(() => {
+    const user = this.session.user();
+    const stats: Stat[] = [
+      {
+        icon: 'trophy',
+        value: formatNumber(this.session.totalXp()),
+        label: 'Total XP',
+        note: `Level ${user.level}`,
+      },
+      {
+        icon: 'coins',
+        value: formatNumber(user.coins),
+        label: 'Coins',
+        note: 'Your balance',
+      },
+    ];
+    if (this.session.pathChosen()) {
+      stats.push(
+        {
+          icon: 'ladder',
+          value: `${this.session.pathPercent()}%`,
+          label: 'Path complete',
+          note: this.session.path().name,
+        },
+        {
+          icon: 'check',
+          value: `${this.finishedCount()}`,
+          label: 'Courses finished',
+          note: `${this.inProgressCount()} in progress`,
+        }
+      );
+    }
+    return stats;
+  });
 }
