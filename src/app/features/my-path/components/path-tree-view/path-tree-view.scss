@@ -3,6 +3,8 @@
 }
 
 .tree-panel {
+  // Celebration sprites walk in from beside a card; keep them from widening the page.
+  overflow-x: clip;
   padding: 36px 24px;
   background: var(--card);
   border: 1px solid var(--border);
@@ -94,9 +96,12 @@
   }
 }
 
+app-completion-celebration {
+  max-width: 360px;
+}
+
 .course-card {
   width: 100%;
-  max-width: 360px;
   padding: 14px;
   display: flex;
   align-items: center;
@@ -116,6 +121,23 @@
     box-shadow: 0 0 0 3px var(--brand);
     background: var(--brand-muted);
   }
+
+  &.is-done {
+    border-color: var(--brand);
+    border-left-color: var(--cc-yellow-deep);
+    background: var(--brand-muted);
+    box-shadow:
+      0 0 0 1px var(--brand),
+      0 0 18px var(--brand-glow);
+
+    // Keep the hover lift's shadow on top of the gold glow.
+    &.lift:hover {
+      box-shadow:
+        var(--shadow-md),
+        0 0 0 1px var(--brand),
+        0 0 18px var(--brand-glow);
+    }
+  }
 }
 
 .course-tags {
@@ -131,6 +153,14 @@
   font-weight: var(--fw-bold);
   background: var(--brand);
   color: var(--brand-foreground);
+}
+
+.tag--done {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--inverse);
+  color: var(--cc-yellow);
 }
 
 .tag--ahead {
@@ -289,7 +319,7 @@
     display: none;
   }
 
-  .course-card {
+  app-completion-celebration {
     max-width: none;
   }
 }

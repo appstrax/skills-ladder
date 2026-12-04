@@ -99,6 +99,21 @@
       </section>
       <ng-container *ngTemplateOutlet="tree" />
     } @else {
+      @if (session.isAdmin() && !session.treeLocked()) {
+        <section
+          class="row wrap preview-bar"
+          aria-label="Preview completion animations">
+          <span class="caption">Preview a finished course</span>
+          @for (option of previewOptions; track option.label) {
+            <button
+              type="button"
+              class="btn-chip"
+              (click)="previewCelebration(option.kind)">
+              {{ option.label }}
+            </button>
+          }
+        </section>
+      }
       <app-tree-lock>
         <ng-container *ngTemplateOutlet="tree" />
       </app-tree-lock>
@@ -125,6 +140,8 @@
         [context]="context()"
         [editable]="editing()"
         [selectedId]="selectedId()"
+        [celebrating]="session.pendingCelebrations()"
+        [paused]="detail() !== null"
         (courseSelected)="openCourse($event)"
         (stageSelected)="openStage($event)"
         (courseDropped)="dropCourse($event)"

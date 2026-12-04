@@ -87,6 +87,8 @@ interface SessionState {
   signedOff: string[];
   /** Paths that already got their placeholder starting progress. */
   seededPaths: string[];
+  /** Courses the learner finished that haven't had their path tree animation yet. */
+  pendingCelebrations: string[];
   /** Course enrolment requests waiting for approval. */
   enrolmentRequests: EnrolmentRequest[];
   onboarded: boolean;
@@ -109,6 +111,7 @@ interface PersistedSession {
   courseRecords: Record<string, CourseRecord>;
   signedOff: string[];
   seededPaths: string[];
+  pendingCelebrations: string[];
   enrolmentRequests: EnrolmentRequest[];
   onboarded: boolean;
   personality: PersonalityResult | null;
@@ -136,6 +139,8 @@ const initialState: SessionState = {
   courseRecords: persisted.courseRecords ?? {},
   signedOff: persisted.signedOff ?? [],
   seededPaths: persisted.seededPaths ?? [],
+  // Older sessions start empty, so courses finished before celebrations existed don't all play.
+  pendingCelebrations: persisted.pendingCelebrations ?? [],
   enrolmentRequests: persisted.enrolmentRequests ?? [],
   onboarded: persisted.onboarded ?? false,
   personality: persisted.personality ?? null,
@@ -212,8 +217,15 @@ export const SessionStore = signalStore(
       patchState(store, {
         courseRecords: { ...store.courseRecords(), [course.id]: record },
         bonusXp: store.bonusXp() + xp,
+        pendingCelebrations: [...store.pendingCelebrations(), course.id],
       });
       return true;
+    },
+    /** The course's path tree animation has played (or was skipped for reduced motion). */
+    markCelebrated(courseId: string): void {
+      patchState(store, {
+        pendingCelebrations: store.pendingCelebrations().filter((id) => id !== courseId),
+      });
     },
     requestEnrolment(request: Omit<EnrolmentRequest, 'requestedOn'>): void {
       const others = store.enrolmentRequests().filter((r) => r.courseId !== request.courseId);
@@ -251,6 +263,7 @@ export const SessionStore = signalStore(
         courseRecords: {},
         signedOff: [],
         seededPaths: [],
+        pendingCelebrations: [],
         enrolmentRequests: [],
         onboarded: false,
         personality: null,
@@ -294,6 +307,7 @@ export const SessionStore = signalStore(
           courseRecords: store.courseRecords(),
           signedOff: store.signedOff(),
           seededPaths: store.seededPaths(),
+          pendingCelebrations: store.pendingCelebrations(),
           enrolmentRequests: store.enrolmentRequests(),
           onboarded: store.onboarded(),
           personality: store.personality(),

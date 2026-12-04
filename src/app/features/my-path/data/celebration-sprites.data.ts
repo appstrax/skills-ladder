@@ -1,0 +1,142 @@
+// Pixel art for the finished-course scenes. One letter per pixel, `.` clear:
+// K outline  Y Pac-Man  W white/dust  S skin  B beard  R red  D denim  A axe steel  H handle
+// G gold. Colours come from the --sprite-* tokens (see completion-celebration.scss).
+
+export const SPRITE_PALETTE = 'KYWSBRDAHG';
+
+export const PACMAN_OPEN = [
+  '....KKKKK....',
+  '..KKYYYYYKK..',
+  '.KYYYYYYYYYK.',
+  '.KYYYYYKYYK..',
+  'KYYYYYYYYK...',
+  'KYYYYYYYK....',
+  'KYYYYYYK.....',
+  'KYYYYYYYK....',
+  'KYYYYYYYYK...',
+  '.KYYYYYYYYK..',
+  '.KYYYYYYYYYK.',
+  '..KKYYYYYKK..',
+  '....KKKKK....',
+];
+
+export const PACMAN_SHUT = [
+  '....KKKKK....',
+  '..KKYYYYYKK..',
+  '.KYYYYYYYYYK.',
+  '.KYYYYYKYYYK.',
+  'KYYYYYYYYYYYK',
+  'KYYYYYYYYYYYK',
+  'KYYYYYYYYYKKK',
+  'KYYYYYYYYYYYK',
+  'KYYYYYYYYYYYK',
+  '.KYYYYYYYYYK.',
+  '.KYYYYYYYYYK.',
+  '..KKYYYYYKK..',
+  '....KKKKK....',
+];
+
+/** Axe up behind the head: walking in, and winding up between chops. */
+export const LUMBERJACK_UP = [
+  '..........KKK...',
+  '....KKKK.KAAAK..',
+  '...KRRRRKKAAAK..',
+  '...KRRRRK.KHKK..',
+  '...KSSSSK.KHK...',
+  '...KSSKSK.KHK...',
+  '...KBBBBK.KHK...',
+  '...KBBBBKKSK....',
+  '..KRRDRRRSSK....',
+  '.KSRRDRRRKK.....',
+  '.KSKRDRRK.......',
+  '..KKRDRRK.......',
+  '...KDDDDK.......',
+  '...KDKKDK.......',
+  '...KDK.KDK......',
+  '...KKK.KKK......',
+];
+
+/** Axe swung down into the card. */
+export const LUMBERJACK_DOWN = [
+  '................',
+  '....KKKK........',
+  '...KRRRRK.......',
+  '...KRRRRK.......',
+  '...KSSSSK.......',
+  '...KSSKSK.......',
+  '...KBBBBK.......',
+  '...KBBBBK..KKK..',
+  '..KRRDRRRKKAAAK.',
+  '.KSRRDRRSSHHAAAK',
+  '.KSKRDRRKKKKAAK.',
+  '..KKRDRRK...KK..',
+  '...KDDDDK.......',
+  '...KDKKDK.......',
+  '...KDK.KDK......',
+  '...KKK.KKK......',
+];
+
+export const DUST_CLOUD = [
+  '......KKKK..........',
+  '....KKWWWWKK.KKK....',
+  '...KWWWWWWWWKWWWK...',
+  '.KKWWWWWWWWWWWWWWK..',
+  'KWWWWWWWWWWWWWWWWWKK',
+  'KWWWWWWWWWWWWWWWWWWK',
+  'KWWWWWWWWWWWWWWWWWWK',
+  '.KWWWWWWWWWWWWWWWWK.',
+  '..KKWWWWWKKWWWWWKK..',
+  '....KKKKK..KKKKK....',
+];
+
+// prettier-ignore
+export const STAR = [
+  '...K...',
+  '..KGK..',
+  'KKGGGKK',
+  'KGGGGGK',
+  '.KGGGK.',
+  '.KGKGK.',
+  '.KK.KK.',
+];
+
+export const FIST = [
+  '.KKKKK..',
+  'KRRRRRK.',
+  'KRWRRRRK',
+  'KRRRRRRK',
+  'KRRRRRRK',
+  '.KRRRRK.',
+  '..KKKK..',
+];
+
+// prettier-ignore
+export const BOOT = [
+  '.KKKK...',
+  '.KDDK...',
+  '.KDDK...',
+  '.KDDKKK.',
+  'KDDDDDDK',
+  'KKKKKKKK',
+];
+
+// prettier-ignore
+export const SPARKLE = [
+  '..G..',
+  '..G..',
+  'GGWGG',
+  '..G..',
+  '..G..',
+];
+
+export const ALL_SPRITES: Record<string, readonly string[]> = {
+  PACMAN_OPEN,
+  PACMAN_SHUT,
+  LUMBERJACK_UP,
+  LUMBERJACK_DOWN,
+  DUST_CLOUD,
+  STAR,
+  FIST,
+  BOOT,
+  SPARKLE,
+};

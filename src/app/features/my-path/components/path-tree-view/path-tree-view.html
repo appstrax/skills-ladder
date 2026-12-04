@@ -69,13 +69,14 @@
             class="course-row"
             cdkDrag
             [cdkDragData]="c.id"
-            [cdkDragDisabled]="!editable()">
+            [cdkDragDisabled]="!editable()"
+            (cdkDragReleased)="released($event)">
             <div class="side side--left">
               @if (c.side === 'left') {
                 <ng-container *ngTemplateOutlet="courseCard; context: { $implicit: c }" />
                 <span
                   class="branch"
-                  [class.is-lit]="c.state === 'done'"></span>
+                  [class.is-lit]="look(c) === 'done'"></span>
               }
             </div>
             <div class="center">
@@ -87,7 +88,7 @@
               @if (c.side === 'right') {
                 <span
                   class="branch"
-                  [class.is-lit]="c.state === 'done'"></span>
+                  [class.is-lit]="look(c) === 'done'"></span>
                 <ng-container *ngTemplateOutlet="courseCard; context: { $implicit: c }" />
               }
             </div>
@@ -146,40 +147,53 @@
 <ng-template
   #courseCard
   let-c>
-  <button
-    type="button"
-    class="course-card lift"
-    [class]="'tier-' + c.tierLevel + ' is-' + c.state"
-    [class.is-next]="c.next"
-    [class.is-selected]="c.id === selectedId()"
-    (click)="courseSelected.emit(c.id)">
-    @if (editable()) {
-      <span
-        class="grip"
-        aria-hidden="true"
-        >⠿</span
-      >
-    }
-    <app-node-dot
-      [state]="c.state"
-      [size]="14" />
-    <span class="stack course-text">
-      <span class="course-title">{{ c.title }}</span>
-      <span class="caption">{{ c.meta }}</span>
-      @if (c.next || c.ahead || c.archived) {
-        <span class="course-tags">
-          @if (c.next) {
-            <span class="tag">Up next</span>
-          }
-          @if (c.ahead) {
-            <span class="tag tag--ahead">{{ aheadLabel }}</span>
-          }
-          @if (c.archived) {
-            <span class="tag tag--ahead">Archived</span>
-          }
-        </span>
+  @let state = look(c);
+  <app-completion-celebration
+    [scene]="scheduler.playing().get(c.id) ?? null"
+    (appInView)="cardInView(c.id, $event)">
+    <button
+      type="button"
+      class="course-card lift"
+      [class]="'tier-' + c.tierLevel + ' is-' + state"
+      [class.is-next]="c.next"
+      [class.is-selected]="c.id === selectedId()"
+      [attr.data-course-id]="c.id"
+      (click)="courseSelected.emit(c.id)">
+      @if (editable()) {
+        <span
+          class="grip"
+          aria-hidden="true"
+          >⠿</span
+        >
       }
-    </span>
-    <span class="course-xp tabular">+{{ c.xp }}</span>
-  </button>
+      <app-node-dot
+        [state]="state"
+        [size]="14" />
+      <span class="stack course-text">
+        <span class="course-title">{{ c.title }}</span>
+        <span class="caption">{{ c.meta }}</span>
+        @if (state === 'done' || c.next || c.ahead || c.archived) {
+          <span class="course-tags">
+            @if (state === 'done') {
+              <span class="tag tag--done">
+                <app-icon
+                  name="check"
+                  [size]="11" />Done
+              </span>
+            }
+            @if (c.next) {
+              <span class="tag">Up next</span>
+            }
+            @if (c.ahead) {
+              <span class="tag tag--ahead">{{ aheadLabel }}</span>
+            }
+            @if (c.archived) {
+              <span class="tag tag--ahead">Archived</span>
+            }
+          </span>
+        }
+      </span>
+      <span class="course-xp tabular">+{{ c.xp }}</span>
+    </button>
+  </app-completion-celebration>
 </ng-template>

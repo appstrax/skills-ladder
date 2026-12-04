@@ -1,0 +1,68 @@
+<ng-content />
+
+@if (scene(); as s) {
+  <div
+    class="stage"
+    aria-hidden="true">
+    @switch (s.kind) {
+      @case ('pacman') {
+        @for (p of pellets; track p) {
+          <span
+            class="pellet"
+            [style.--i]="p"></span>
+        }
+        <span class="eaten"></span>
+        <span class="pacman">
+          <app-pixel-sprite
+            class="frame frame--a"
+            [rows]="sprites.pacmanOpen" />
+          <app-pixel-sprite
+            class="frame frame--b"
+            [rows]="sprites.pacmanShut" />
+        </span>
+      }
+      @case ('lumberjack') {
+        <span class="gold-tint"></span>
+        @for (c of chips; track c) {
+          <span
+            class="chip"
+            [style.--i]="c"></span>
+        }
+        <span class="lumberjack">
+          <app-pixel-sprite
+            class="frame frame--up"
+            [rows]="sprites.jackUp" />
+          <app-pixel-sprite
+            class="frame frame--down"
+            [rows]="sprites.jackDown" />
+        </span>
+      }
+      @case ('brawl') {
+        <span class="dust"></span>
+        <app-pixel-sprite
+          class="cloud cloud--back"
+          [rows]="sprites.cloud" />
+        <app-pixel-sprite
+          class="cloud cloud--front"
+          [rows]="sprites.cloud" />
+        <app-pixel-sprite
+          class="pop pop--fist"
+          [rows]="sprites.fist" />
+        <app-pixel-sprite
+          class="pop pop--boot"
+          [rows]="sprites.boot" />
+        <app-pixel-sprite
+          class="pop pop--star"
+          [rows]="sprites.star" />
+        <app-pixel-sprite
+          class="pop pop--fist-2"
+          [rows]="sprites.fist" />
+      }
+    }
+    @for (k of sparkles; track k) {
+      <app-pixel-sprite
+        class="sparkle"
+        [rows]="sprites.sparkle" />
+    }
+  </div>
+}

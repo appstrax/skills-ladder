@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { Character, Headgear } from '../../../core/models';
+import { toPixelRuns } from '../pixel-sprite/pixel-art.util';
 
 // 16×16 pixel sprite. Each row is 16 cells:
 // . clear  K outline/eyes  S skin  H hair  O outfit  A accent  W white  G gold
@@ -144,18 +145,7 @@ export class CharacterSprite {
       A: c.palette.accent,
     };
     const overrides = HEADGEAR[c.headgear];
-    const runs: PixelRun[] = [];
-    BASE.forEach((baseRow, y) => {
-      const row = overrides[y] ?? baseRow;
-      let x = 0;
-      while (x < row.length) {
-        const cell = row[x];
-        let w = 1;
-        while (row[x + w] === cell) w++;
-        if (cell !== '.') runs.push({ x, y, w, fill: colours[cell] });
-        x += w;
-      }
-    });
-    return runs;
+    const rows = BASE.map((row, y) => overrides[y] ?? row);
+    return toPixelRuns(rows).map(({ cell, ...run }) => ({ ...run, fill: colours[cell] }));
   });
 }

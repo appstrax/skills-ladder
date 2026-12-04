@@ -1,0 +1,681 @@
+// Every scene runs for --celebration-ms (CELEBRATION_MS) and does its final beat at 80%
+// (CELEBRATION_REVEAL_MS), when the card underneath turns gold.
+
+:host {
+  --pixel-K: var(--sprite-ink);
+  --pixel-Y: var(--sprite-pacman);
+  --pixel-W: var(--sprite-dust);
+  --pixel-S: var(--sprite-skin);
+  --pixel-B: var(--sprite-beard);
+  --pixel-R: var(--sprite-red);
+  --pixel-D: var(--sprite-denim);
+  --pixel-A: var(--sprite-steel);
+  --pixel-H: var(--sprite-wood);
+  --pixel-G: var(--sprite-gold);
+
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+:host(.is-lumberjack.is-scene) {
+  animation: chop-shake var(--celebration-ms) linear both;
+}
+
+:host(.is-reveal) {
+  animation: gold-pop 420ms var(--ease-out);
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.frame {
+  position: absolute;
+  inset: 0;
+}
+
+// Pac-Man: chomps left to right, eating the pellets and the card behind him.
+
+.pellet {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--i) * 12.5%);
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  background: var(--sprite-gold);
+  box-shadow: 0 0 0 1px var(--sprite-ink);
+  // Under the eaten strip until Pac-Man passes; any left over go with the reveal.
+  animation: pellets var(--celebration-ms) steps(1) both;
+}
+
+.eaten {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  animation: eat var(--celebration-ms) linear both;
+}
+
+// As tall as the card (and a bit), so he eats the whole box on his way across.
+.pacman {
+  position: absolute;
+  top: -10px;
+  bottom: -10px;
+  left: 0;
+  aspect-ratio: 1;
+  animation: pac-run var(--celebration-ms) linear both;
+
+  .frame--b {
+    animation: chomp 180ms steps(1) infinite;
+  }
+}
+
+@keyframes pac-run {
+  0% {
+    left: 0;
+    translate: -100% 0;
+    opacity: 1;
+  }
+  76% {
+    left: 100%;
+    translate: 0 0;
+    opacity: 1;
+  }
+  80%,
+  100% {
+    left: 100%;
+    translate: 0 0;
+    opacity: 0;
+  }
+}
+
+@keyframes eat {
+  0%,
+  9% {
+    width: 0;
+    opacity: 1;
+  }
+  67%,
+  79.9% {
+    width: 100%;
+    opacity: 1;
+  }
+  80%,
+  100% {
+    width: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes pellets {
+  0% {
+    opacity: 1;
+  }
+  80%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes chomp {
+  0% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+// Lumberjack: walks in, three chops, each one adds gold.
+
+.gold-tint {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+  background: var(--brand);
+  animation: gild var(--celebration-ms) linear both;
+}
+
+.lumberjack {
+  position: absolute;
+  top: -30px;
+  bottom: -6px;
+  left: 0;
+  aspect-ratio: 1;
+  animation: jack-walk var(--celebration-ms) linear both;
+
+  .frame--up {
+    animation: jack-up var(--celebration-ms) linear both;
+  }
+
+  .frame--down {
+    animation: jack-down var(--celebration-ms) linear both;
+  }
+}
+
+.chip {
+  --fly: translate(calc(14px + var(--i) * 14px), calc(-20px - var(--i) * 12px))
+    rotate(calc(var(--i) * 90deg));
+
+  position: absolute;
+  top: 45%;
+  left: 40px;
+  width: 8px;
+  height: 8px;
+  background: var(--sprite-wood);
+  box-shadow: 0 0 0 1px var(--sprite-ink);
+  opacity: 0;
+  animation: chip-fly var(--celebration-ms) linear both;
+}
+
+@keyframes jack-walk {
+  0% {
+    translate: -300% 0;
+    transform: none;
+    opacity: 1;
+  }
+  4% {
+    transform: translateY(-3px);
+  }
+  8% {
+    transform: none;
+  }
+  12% {
+    transform: translateY(-3px);
+  }
+  16% {
+    transform: none;
+  }
+  20% {
+    transform: translateY(-3px);
+  }
+  24% {
+    transform: none;
+  }
+  28%,
+  80% {
+    translate: -55% 0;
+    transform: none;
+    opacity: 1;
+  }
+  86% {
+    translate: -55% 0;
+    transform: translateY(-12px);
+    opacity: 1;
+  }
+  92% {
+    translate: -55% 0;
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    translate: -55% 0;
+    transform: none;
+    opacity: 0;
+  }
+}
+
+// Axe comes down at 36%, 50% and 64%.
+@keyframes jack-down {
+  0%,
+  35.9% {
+    opacity: 0;
+  }
+  36%,
+  41.9% {
+    opacity: 1;
+  }
+  42%,
+  49.9% {
+    opacity: 0;
+  }
+  50%,
+  55.9% {
+    opacity: 1;
+  }
+  56%,
+  63.9% {
+    opacity: 0;
+  }
+  64%,
+  69.9% {
+    opacity: 1;
+  }
+  70%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes jack-up {
+  0%,
+  35.9% {
+    opacity: 1;
+  }
+  36%,
+  41.9% {
+    opacity: 0;
+  }
+  42%,
+  49.9% {
+    opacity: 1;
+  }
+  50%,
+  55.9% {
+    opacity: 0;
+  }
+  56%,
+  63.9% {
+    opacity: 1;
+  }
+  64%,
+  69.9% {
+    opacity: 0;
+  }
+  70%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes gild {
+  0%,
+  35.9% {
+    opacity: 0;
+  }
+  36%,
+  49.9% {
+    opacity: 0.18;
+  }
+  50%,
+  63.9% {
+    opacity: 0.34;
+  }
+  64%,
+  79.9% {
+    opacity: 0.5;
+  }
+  80%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes chip-fly {
+  0%,
+  36% {
+    opacity: 0;
+    transform: none;
+  }
+  37% {
+    opacity: 1;
+    transform: none;
+  }
+  44% {
+    opacity: 0;
+    transform: var(--fly);
+  }
+  44.1%,
+  50% {
+    opacity: 0;
+    transform: none;
+  }
+  51% {
+    opacity: 1;
+    transform: none;
+  }
+  58% {
+    opacity: 0;
+    transform: var(--fly);
+  }
+  58.1%,
+  64% {
+    opacity: 0;
+    transform: none;
+  }
+  65% {
+    opacity: 1;
+    transform: none;
+  }
+  72% {
+    opacity: 0;
+    transform: var(--fly);
+  }
+  72.1%,
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+@keyframes chop-shake {
+  0%,
+  36%,
+  39.5%,
+  50%,
+  53.5%,
+  64%,
+  67.5%,
+  100% {
+    transform: none;
+  }
+  37%,
+  51%,
+  65% {
+    transform: translateX(5px) rotate(1deg);
+  }
+  38%,
+  52%,
+  66% {
+    transform: translateX(-4px) rotate(-1deg);
+  }
+  39%,
+  53%,
+  67% {
+    transform: translateX(2px);
+  }
+}
+
+// Brawl: a dust cloud swallows the card, fists and boots fly out, then it poofs away.
+
+.dust {
+  position: absolute;
+  inset: -6px;
+  border-radius: var(--radius-lg);
+  background: var(--sprite-dust);
+  box-shadow: 0 0 0 3px var(--sprite-ink);
+  animation: brawl-dust var(--celebration-ms) linear both;
+}
+
+.cloud {
+  position: absolute;
+  inset: -45% -9%;
+  animation: brawl-cloud var(--celebration-ms) linear both;
+}
+
+.cloud--front {
+  inset: -25% 8%;
+  transform: scaleX(-1);
+  animation-name: brawl-cloud-front;
+}
+
+.pop {
+  position: absolute;
+  opacity: 0;
+}
+
+.pop--fist {
+  top: 6%;
+  left: -26px;
+  width: 32px;
+  height: 28px;
+  transform: scaleX(-1);
+  animation: pop-a var(--celebration-ms) linear both;
+}
+
+.pop--boot {
+  right: -22px;
+  bottom: -14px;
+  width: 32px;
+  height: 24px;
+  animation: pop-b var(--celebration-ms) linear both;
+}
+
+.pop--star {
+  top: -26px;
+  left: 52%;
+  width: 28px;
+  height: 28px;
+  animation: pop-c var(--celebration-ms) linear both;
+}
+
+.pop--fist-2 {
+  top: -10px;
+  right: -24px;
+  width: 32px;
+  height: 28px;
+  animation: pop-d var(--celebration-ms) linear both;
+}
+
+@keyframes brawl-dust {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  79.9% {
+    opacity: 1;
+  }
+  84%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes brawl-cloud {
+  0% {
+    scale: 0;
+    opacity: 0;
+  }
+  8% {
+    scale: 1.06;
+    opacity: 1;
+  }
+  14%,
+  26%,
+  38%,
+  50%,
+  62%,
+  74% {
+    scale: 1.03 0.96;
+  }
+  20%,
+  32%,
+  44%,
+  56%,
+  68% {
+    scale: 0.97 1.04;
+  }
+  79.9% {
+    scale: 1;
+    opacity: 1;
+  }
+  88%,
+  100% {
+    scale: 1.4;
+    opacity: 0;
+  }
+}
+
+@keyframes brawl-cloud-front {
+  0%,
+  6% {
+    scale: 0;
+    opacity: 0;
+  }
+  12% {
+    scale: 1.05;
+    opacity: 1;
+  }
+  18%,
+  30%,
+  42%,
+  54%,
+  66% {
+    scale: 0.96 1.05;
+  }
+  24%,
+  36%,
+  48%,
+  60%,
+  72% {
+    scale: 1.04 0.95;
+  }
+  79.9% {
+    scale: 1;
+    opacity: 1;
+  }
+  86%,
+  100% {
+    scale: 1.5;
+    opacity: 0;
+  }
+}
+
+@keyframes pop-a {
+  0%,
+  16% {
+    opacity: 0;
+    translate: 16px 0;
+  }
+  20%,
+  30% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  34%,
+  54% {
+    opacity: 0;
+    translate: 16px 0;
+  }
+  58%,
+  66% {
+    opacity: 1;
+    translate: -4px 4px;
+  }
+  70%,
+  100% {
+    opacity: 0;
+    translate: 16px 0;
+  }
+}
+
+@keyframes pop-b {
+  0%,
+  26% {
+    opacity: 0;
+    translate: -14px -8px;
+  }
+  30%,
+  40% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  44%,
+  100% {
+    opacity: 0;
+    translate: -14px -8px;
+  }
+}
+
+@keyframes pop-c {
+  0%,
+  36% {
+    opacity: 0;
+    translate: 0 14px;
+    rotate: 0deg;
+  }
+  42%,
+  50% {
+    opacity: 1;
+    translate: 0 0;
+    rotate: 90deg;
+  }
+  54%,
+  100% {
+    opacity: 0;
+    translate: 0 14px;
+    rotate: 180deg;
+  }
+}
+
+@keyframes pop-d {
+  0%,
+  46% {
+    opacity: 0;
+    translate: -16px 6px;
+  }
+  50%,
+  60% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  64%,
+  100% {
+    opacity: 0;
+    translate: -16px 6px;
+  }
+}
+
+// Shared finish: sparkles at the corners as the gold card appears.
+
+.sparkle {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  opacity: 0;
+  animation: sparkle var(--celebration-ms) linear both;
+
+  &:nth-last-child(4) {
+    top: -12px;
+    left: -12px;
+  }
+  &:nth-last-child(3) {
+    top: -12px;
+    right: -12px;
+  }
+  &:nth-last-child(2) {
+    bottom: -12px;
+    right: -12px;
+  }
+  &:nth-last-child(1) {
+    bottom: -12px;
+    left: -12px;
+  }
+}
+
+@keyframes sparkle {
+  0%,
+  80% {
+    opacity: 0;
+    scale: 0;
+    rotate: 0deg;
+  }
+  87% {
+    opacity: 1;
+    scale: 1.2;
+    rotate: 45deg;
+  }
+  100% {
+    opacity: 0;
+    scale: 0;
+    rotate: 90deg;
+  }
+}
+
+@keyframes gold-pop {
+  0% {
+    transform: none;
+  }
+  40% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+// The scheduler skips scenes for reduced motion; this keeps a stray one from moving.
+@media (prefers-reduced-motion: reduce) {
+  .stage {
+    display: none;
+  }
+
+  :host {
+    animation: none !important;
+  }
+}

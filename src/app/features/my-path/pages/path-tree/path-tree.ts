@@ -7,6 +7,7 @@ import {
   inject,
   input,
   linkedSignal,
+  viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
@@ -22,7 +23,9 @@ import { LadderPanel, PanelTarget } from '../../components/ladder-panel/ladder-p
 import { NodeDrawer } from '../../components/node-drawer/node-drawer';
 import { CourseDrop, PathTreeView } from '../../components/path-tree-view/path-tree-view';
 import { TreeLock } from '../../components/tree-lock/tree-lock';
+import { Celebration } from '../../models/celebration.model';
 import { DrawerAction, TreeContext } from '../../models/path-tree.model';
+import { CELEBRATION_LABEL, CELEBRATIONS, pickCelebration } from '../../utils/celebration.util';
 import { addMilestone, ladderErrors, moveCourse, moveRung } from '../../utils/ladder-edit.util';
 import { courseDetail, stageDetail } from '../../utils/path-tree.util';
 
@@ -96,6 +99,13 @@ export class PathTree {
     return null;
   });
 
+  private readonly treeView = viewChild(PathTreeView);
+  /** Admin preview of the finished-course scenes; null kind picks one at random. */
+  readonly previewOptions: readonly { label: string; kind: Celebration | null }[] = [
+    { label: 'Random', kind: null },
+    ...CELEBRATIONS.map((kind) => ({ label: CELEBRATION_LABEL[kind], kind })),
+  ];
+
   readonly otherPaths = computed(() => this.paths.paths().filter((p) => p.id !== this.pathId()));
 
   // Editing (admins only)
@@ -152,6 +162,10 @@ export class PathTree {
   onAction(action: DrawerAction): void {
     if (action.toast) this.toast.show(action.toast, 'info');
     this.close();
+  }
+
+  previewCelebration(kind: Celebration | null): void {
+    this.treeView()?.preview(kind ?? pickCelebration());
   }
 
   makeMine(): void {
