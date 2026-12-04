@@ -29,15 +29,14 @@ export class LearnerApiService {
     return (await this.api.sendJson<Reply>('POST', `${BASE}/path`, input)).snapshot;
   }
 
-  async startCourse(courseId: string, course: { title: string; xp: number }) {
+  /** The API takes the course's title and XP from the catalogue. */
+  async startCourse(courseId: string): Promise<LearnerSnapshot> {
     const url = `${BASE}/courses/${encodeURIComponent(courseId)}/start`;
-    return (await this.api.sendJson<Reply>('POST', url, course)).snapshot;
+    return (await this.api.sendJson<Reply>('POST', url)).snapshot;
   }
 
   async requestEnrolment(input: {
     courseId: string;
-    title: string;
-    xp: number;
     reason: string;
     start: string;
   }): Promise<LearnerSnapshot> {

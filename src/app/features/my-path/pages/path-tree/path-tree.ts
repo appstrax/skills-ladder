@@ -7,6 +7,7 @@ import {
   inject,
   input,
   linkedSignal,
+  signal,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -115,6 +116,8 @@ export class PathTree {
 
   /** Edit mode and any open panel end when the page moves to another path. */
   readonly editing = linkedSignal({ source: this.pathId, computation: () => false });
+  /** Waiting for the API to save the ladder. */
+  readonly saving = signal(false);
   /** Unsaved edits; starts again from the saved ladder whenever that changes. */
   readonly draft = linkedSignal<CareerPath | null>(() => this.path());
   readonly shown = computed(() => (this.editing() ? this.draft() : this.learnerPath()));
@@ -212,10 +215,14 @@ export class PathTree {
     this.stopEditing();
   }
 
-  save(): void {
+  async save(): Promise<void> {
     const draft = this.draft();
-    if (!draft || this.errors().length) return;
-    this.paths.save(draft);
+    if (!draft || this.errors().length || this.saving()) return;
+    this.saving.set(true);
+    const failed = await this.paths.save(draft);
+    this.saving.set(false);
+    // A refused save keeps the editor open with the changes, so nothing is lost.
+    if (failed) return this.toast.show(failed, 'info');
     this.stopEditing();
     this.toast.show('Ladder saved. Employees see the changes now.');
   }

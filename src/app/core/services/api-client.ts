@@ -26,7 +26,7 @@ const FALLBACK: Record<number, string> = {
   413: 'That is too large to send.',
 };
 
-type ChangeMethod = 'POST' | 'PATCH' | 'DELETE';
+type ChangeMethod = 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /**
  * Talks to the Skill Ladder API with fetch. The session is an HttpOnly cookie; every change

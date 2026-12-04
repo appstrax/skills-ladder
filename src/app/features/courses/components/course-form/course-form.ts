@@ -73,6 +73,8 @@ export class CourseForm {
   readonly value = linkedSignal(() => this.startingValue());
   readonly newCategory = signal('');
   readonly errors = signal<string[]>([]);
+  /** Waiting for the API to save. */
+  readonly saving = signal(false);
 
   readonly addingCategory = computed(() => this.value().categoryId === NEW_CATEGORY);
 
@@ -108,21 +110,33 @@ export class CourseForm {
     return errors;
   }
 
-  submit(): void {
+  async submit(): Promise<void> {
+    if (this.saving()) return;
     const v = this.value();
     const errors = this.validate(v);
     this.errors.set(errors);
     if (errors.length) return;
-    const categoryId = this.addingCategory()
-      ? this.catalogue.addCategory(this.newCategory()).id
-      : v.categoryId;
-    const input = { ...v, categoryId };
-    const existing = this.course();
-    if (existing) {
-      this.catalogue.update(existing.id, input);
-      this.saved.emit(existing.id);
-    } else {
-      this.saved.emit(this.catalogue.add(input).id);
+    this.saving.set(true);
+    try {
+      let categoryId = v.categoryId;
+      if (this.addingCategory()) {
+        const category = await this.catalogue.addCategory(this.newCategory());
+        if (typeof category === 'string') return this.errors.set([category]);
+        categoryId = category.id;
+      }
+      const input = { ...v, categoryId };
+      const existing = this.course();
+      if (existing) {
+        const failed = await this.catalogue.update(existing.id, input);
+        if (failed) return this.errors.set([failed]);
+        this.saved.emit(existing.id);
+      } else {
+        const course = await this.catalogue.add(input);
+        if (typeof course === 'string') return this.errors.set([course]);
+        this.saved.emit(course.id);
+      }
+    } finally {
+      this.saving.set(false);
     }
   }
 }

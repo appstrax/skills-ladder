@@ -4,6 +4,7 @@ import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import type { SignupInput } from '@shared/auth-messages';
 
 import { AuthService, AuthUser, LoginResult, SignupResult } from '../services/auth.service';
+import { CourseCatalogueService } from '../services/course-catalogue.service';
 import { NotificationsStore } from './notifications.store';
 import { SessionStore } from './session.store';
 
@@ -20,9 +21,13 @@ export const AuthStore = signalStore(
   withState<AuthState>({ user: null }),
   withMethods((store, auth = inject(AuthService), session = inject(SessionStore)) => {
     const notifications = inject(NotificationsStore);
+    const catalogue = inject(CourseCatalogueService);
     let restore: Promise<void> | null = null;
     let verifiedAt = 0;
-    /** Takes the account, then loads its progress, so pages and guards see both together. */
+    /**
+     * Takes the account, then loads its progress and the catalogue, so pages and guards see
+     * them together.
+     */
     const setUser = async (user: AuthUser): Promise<void> => {
       verifiedAt = Date.now();
       const changed = store.user()?.id !== user.id;
@@ -33,7 +38,7 @@ export const AuthStore = signalStore(
         notifications.reset();
         void notifications.load();
       }
-      await session.load();
+      await Promise.all([session.load(), catalogue.load()]);
     };
     return {
       /** Restores the signed-in user from the cookie session, if there is one. */

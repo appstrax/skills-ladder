@@ -22,6 +22,10 @@
 .path {
   gap: var(--sp-3);
   scroll-margin-top: calc(var(--navbar-height) + 16px);
+
+  &[aria-busy='true'] {
+    opacity: 0.7;
+  }
 }
 
 .path-head {
@@ -38,11 +42,98 @@
   }
 }
 
-.stages-title {
-  margin: var(--sp-2) 0 0;
+// The ladder reads as one column of numbered rungs; an open rung shows what sits on it.
+.rungs {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
 }
 
-.stages {
+.rung {
+  border-bottom: 1px solid var(--border);
+
+  &[open] .chevron {
+    transform: rotate(90deg);
+  }
+}
+
+.rung-summary {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: center;
+  padding: var(--sp-3) 0;
+  cursor: pointer;
+  list-style: none;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+.rung-number {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.rung-title {
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+
+.chevron {
+  flex: none;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.rung-body {
+  gap: var(--sp-4);
+  padding: 0 0 var(--sp-4) calc(28px + var(--sp-3));
+}
+
+.rung-fields,
+.stage,
+.new-rung {
+  gap: var(--sp-3);
+  align-items: flex-end;
+
+  .field {
+    flex: 0 1 220px;
+  }
+
+  .grow {
+    flex: 1 1 260px;
+  }
+
+  .xp {
+    flex: 0 1 120px;
+  }
+}
+
+.block {
+  gap: var(--sp-2);
+}
+
+.block-title {
+  margin: 0;
+}
+
+.items {
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -50,22 +141,44 @@
   list-style: none;
 }
 
-.stage {
+.item {
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-2) var(--sp-3);
   align-items: center;
-  padding: var(--sp-3) 0;
-  border-top: 1px solid var(--border);
+  padding: var(--sp-2) 0;
+  border-top: 1px dashed var(--border);
 }
 
-.stage-text {
+.item-text {
   flex: 1 1 220px;
   min-width: 0;
   gap: 2px;
 }
 
-.confirm {
+.confirm,
+.rung-actions,
+.actions {
   gap: var(--sp-2);
   align-items: center;
+}
+
+.add {
+  align-self: flex-start;
+}
+
+.new-rung {
+  padding-top: var(--sp-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .rung-body {
+    padding-left: 0;
+  }
 }

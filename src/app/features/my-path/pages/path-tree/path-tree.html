@@ -82,7 +82,7 @@
           <button
             type="button"
             class="btn-page"
-            [disabled]="!dirty() || errors().length > 0"
+            [disabled]="!dirty() || errors().length > 0 || saving()"
             (click)="save()">
             Save ladder
           </button>

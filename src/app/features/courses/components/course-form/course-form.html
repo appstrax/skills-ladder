@@ -171,7 +171,8 @@
     <div class="row actions">
       <button
         type="submit"
-        class="btn-page">
+        class="btn-page"
+        [disabled]="saving()">
         {{ course() ? 'Save course' : 'Add to catalogue' }}
       </button>
       <button
