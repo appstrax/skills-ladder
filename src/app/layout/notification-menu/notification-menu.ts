@@ -1,9 +1,21 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 
 import { AppNotification } from '../../core/models';
+import { NotificationsStore } from '../../core/state/notifications.store';
 import { SessionStore } from '../../core/state/session.store';
 import { Icon } from '../../shared/components/icon/icon';
+
+/** How often the bell asks the API for new notifications. */
+export const NOTIFICATION_POLL_MS = 60_000;
 
 @Component({
   selector: 'app-notification-menu',
@@ -18,19 +30,40 @@ import { Icon } from '../../shared/components/icon/icon';
 })
 export class NotificationMenu {
   protected readonly session = inject(SessionStore);
+  protected readonly server = inject(NotificationsStore);
   private readonly router = inject(Router);
   private readonly host = inject(ElementRef<HTMLElement>);
 
   readonly open = signal(false);
 
+  /** Server notifications (newest first), then the built-in reminders. */
+  readonly items = computed<AppNotification[]>(() => [
+    ...this.server.notifications(),
+    ...this.session.notifications(),
+  ]);
+  readonly unreadCount = computed(() => this.server.unreadCount() + this.session.unreadCount());
+
+  constructor() {
+    this.server.load();
+    const timer = setInterval(() => this.server.load(), NOTIFICATION_POLL_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
   toggle(): void {
     this.open.update((o) => !o);
+    if (this.open()) this.server.load();
   }
 
   go(n: AppNotification): void {
     this.open.set(false);
-    this.session.markNotificationsRead();
+    if (n.serverId) this.server.markRead(n.serverId);
+    else this.session.markNotificationsRead();
     this.router.navigateByUrl(n.link);
+  }
+
+  markAllRead(): void {
+    this.session.markNotificationsRead();
+    this.server.markAllRead();
   }
 
   onDocumentClick(event: MouseEvent): void {

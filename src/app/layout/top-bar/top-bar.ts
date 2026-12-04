@@ -37,6 +37,7 @@ export class TopBar {
     { label: 'Courses', link: '/courses' },
     { label: 'My path', link: '/my-path' },
     { label: 'Leaderboard', link: '/leaderboard' },
+    { label: 'Mentors', link: '/mentors' },
   ];
 
   /** Switching to employee asks first if a ladder has unsaved edits, since they'd be lost. */

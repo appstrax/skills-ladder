@@ -1,0 +1,208 @@
+<div class="page stack">
+  <app-page-header
+    eyebrow="Find your guide"
+    title="Mentors"
+    lead="Pick someone who has already climbed your path, add experts for the topics you're stuck on, or ask a colleague how they built something.">
+    <button
+      type="button"
+      class="btn-page-secondary"
+      (click)="openRecommend()">
+      Recommend a mentor
+    </button>
+    <button
+      type="button"
+      class="btn-page"
+      (click)="scrollToBecome()">
+      Become a mentor
+    </button>
+  </app-page-header>
+
+  @if (store.loadError()) {
+    <div
+      class="card empty-state"
+      role="alert">
+      Couldn't load mentors. Check that the API is running, then refresh.
+    </div>
+  }
+
+  <!-- Your mentors -->
+  <section
+    class="panel stack party"
+    aria-labelledby="party-title">
+    <div class="row party-head">
+      <h2
+        id="party-title"
+        class="section-title">
+        Your mentors
+      </h2>
+      <span class="caption ml-auto">Shown on your profile too</span>
+    </div>
+    <div class="row slots">
+      <div class="stack slot">
+        <span class="label-caps path-label"
+          >Path mentor{{ myPathName() ? ' · ' + myPathName() : '' }}</span
+        >
+        @if (store.pathChoice(); as choice) {
+          <div class="chosen row">
+            <app-avatar
+              [initials]="choice.mentor.initials"
+              [seed]="choice.mentor.firstName + ' ' + choice.mentor.lastName"
+              [size]="44" />
+            <div class="stack grow">
+              <strong>{{ choice.mentor.firstName }} {{ choice.mentor.lastName }}</strong>
+              @if (choice.status === 'accepted') {
+                <span class="caption ok">Mentoring you</span>
+              } @else {
+                <span class="caption ok"
+                  >Request sent · {{ choice.mentor.firstName }} was notified</span
+                >
+              }
+            </div>
+            <button
+              type="button"
+              class="head-link"
+              [disabled]="busy()"
+              [attr.aria-label]="'Remove ' + choice.mentor.firstName + ' as path mentor'"
+              (click)="drop(choice)">
+              Remove
+            </button>
+          </div>
+        } @else if (!session.careerUnlocked() || !session.myPathId()) {
+          <div class="empty">
+            Unlocks with your path. Finish company onboarding and choose a path first.
+          </div>
+        } @else {
+          <div class="empty">
+            No path mentor yet. Choose one from the {{ myPathName() }} mentors below.
+          </div>
+        }
+      </div>
+      <div class="stack slot">
+        <span class="label-caps topic-label"
+          >Topic mentors · {{ store.topicChoices().length }} of {{ maxTopics }}</span
+        >
+        @if (store.topicChoices().length) {
+          <div class="row chips">
+            @for (c of store.topicChoices(); track c.id) {
+              <div class="chip row">
+                <app-avatar
+                  [initials]="c.mentor.initials"
+                  [seed]="c.mentor.firstName + ' ' + c.mentor.lastName"
+                  [size]="32" />
+                <span
+                  >{{ c.mentor.firstName }} · <span class="topic">{{ c.mentor.area }}</span></span
+                >
+                <button
+                  type="button"
+                  class="btn-icon chip-x"
+                  [disabled]="busy()"
+                  [attr.aria-label]="
+                    'Remove ' + c.mentor.firstName + ' as ' + c.mentor.area + ' mentor'
+                  "
+                  (click)="drop(c)">
+                  ×
+                </button>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="empty">
+            Add up to {{ maxTopics }} people for topics like Kubernetes or Terraform.
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+
+  <div class="split">
+    <section
+      class="split-main stack"
+      aria-label="Mentor list">
+      <app-filter-chips
+        aria-label="Filter mentors"
+        [options]="filterOptions()"
+        [value]="store.filter()"
+        (valueChange)="setFilter($event)" />
+
+      @if (store.loaded() && !store.cards().length) {
+        <div class="card empty-state">
+          No mentors here yet. Be the first: use Become a mentor below, or run
+          <code>npm run db:mockdata</code> locally to see sample mentors.
+        </div>
+      }
+      <div class="mentor-grid">
+        @for (card of store.cards(); track card.mentor.profileId) {
+          <app-mentor-card
+            [mentor]="card.mentor"
+            [state]="card.state"
+            [areaName]="areaName(card.mentor.kind, card.mentor.area)"
+            [busy]="busy()"
+            (choose)="choose(card.mentor)"
+            (ask)="askMentor(card.mentor)" />
+        }
+      </div>
+
+      <app-mentor-inbox
+        [inbox]="store.inbox()"
+        [areaName]="requestArea"
+        [busy]="busy()"
+        (respond)="respond($event)"
+        (answer)="answer($event)" />
+
+      <app-become-mentor-form
+        [paths]="pathOptions()"
+        [profiles]="store.mine().profiles"
+        [prefill]="prefill()"
+        [errors]="becomeErrors()"
+        [busy]="busy()"
+        [areaName]="areaName"
+        (save)="saveProfile($event)"
+        (remove)="removeProfile($event)" />
+    </section>
+
+    <aside
+      class="split-aside stack"
+      aria-labelledby="builds-title">
+      <div class="inverse builds stack">
+        <span class="eyebrow">Fresh builds</span>
+        <h2
+          id="builds-title"
+          class="section-title">
+          Ask how they built it
+        </h2>
+        <p class="caption">
+          Colleagues who shipped something recently. Send a question and they get a notification.
+        </p>
+        @for (b of store.builds(); track b.id) {
+          <div class="build stack">
+            <strong>{{ b.title }}</strong>
+            <span class="caption">{{ b.by.firstName }} {{ b.by.lastName }} · {{ b.context }}</span>
+            <button
+              type="button"
+              class="btn-chip"
+              (click)="askBuild(b)">
+              Ask {{ b.by.firstName }}
+            </button>
+          </div>
+        } @empty {
+          <span class="caption">Nothing shipped yet this week.</span>
+        }
+      </div>
+    </aside>
+  </div>
+</div>
+
+<app-ask-dialog
+  [target]="askTarget()"
+  [error]="askError()"
+  [busy]="busy()"
+  (send)="sendQuestion($event)"
+  (closed)="askTarget.set(null)" />
+
+<app-recommend-dialog
+  [open]="recommendOpen()"
+  [paths]="pathOptions()"
+  [error]="recommendError()"
+  [busy]="busy()"
+  (send)="sendRecommendation($event)"
+  (closed)="recommendOpen.set(false)" />

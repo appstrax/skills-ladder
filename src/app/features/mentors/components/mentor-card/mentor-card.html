@@ -1,0 +1,47 @@
+<div class="row head">
+  <app-avatar
+    [initials]="mentor().initials"
+    [seed]="name()"
+    [size]="48" />
+  <div class="stack who">
+    <h3 class="card-title">{{ name() }}</h3>
+    <span class="pill pill--ink kind">{{ kindLabel() }} · {{ areaName() }}</span>
+  </div>
+</div>
+
+<p class="bio">{{ mentor().bio }}</p>
+<span class="caption">{{ meta() }}</span>
+
+<div class="row actions">
+  @switch (state()) {
+    @case ('choose') {
+      <button
+        type="button"
+        class="btn-page grow"
+        [disabled]="busy()"
+        (click)="choose.emit()">
+        {{ chooseLabel() }}
+      </button>
+    }
+    @case ('chosen') {
+      <span class="pill pill--success grow chosen">
+        <app-icon
+          name="check"
+          [size]="14" />
+        {{ chosenLabel() }}
+      </span>
+    }
+    @default {
+      <span class="caption grow">{{ blockedLabel() }}</span>
+    }
+  }
+  @if (state() !== 'self') {
+    <button
+      type="button"
+      class="btn-page-secondary"
+      [attr.aria-label]="'Ask ' + name() + ' a question'"
+      (click)="ask.emit()">
+      Ask
+    </button>
+  }
+</div>
