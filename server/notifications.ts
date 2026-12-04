@@ -1,5 +1,3 @@
-import type { PoolConnection } from 'mysql2/promise';
-
 import { query } from './db';
 
 export type NotificationKind =
@@ -36,8 +34,12 @@ export interface NewNotification {
 const clip = (text: string, max: number) =>
   text.length > max ? `${text.slice(0, max - 1)}…` : text;
 
-/** Adds a notification. Pass `connection` to make it part of an open transaction. */
-export async function notify(input: NewNotification, connection?: PoolConnection): Promise<void> {
+/**
+ * Adds a notification, on its own and after the change it is about has been saved. Not inside a
+ * transaction that locks user rows: its key on the recipient's row would wait on that lock, and
+ * two people acting on each other at once would deadlock.
+ */
+export async function notify(input: NewNotification): Promise<void> {
   const sql =
     'INSERT INTO notifications (user_id, kind, title, detail, link) VALUES (?, ?, ?, ?, ?)';
   const params = [
@@ -47,8 +49,7 @@ export async function notify(input: NewNotification, connection?: PoolConnection
     clip(input.detail ?? '', 200),
     clip(input.link, 200),
   ];
-  if (connection) await connection.execute(sql, params);
-  else await query(sql, params);
+  await query(sql, params);
 }
 
 /** A user's notifications, newest first. */

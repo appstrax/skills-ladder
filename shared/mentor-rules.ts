@@ -22,8 +22,17 @@ export const SUBJECT_MAX = 160;
 export const QUESTION_MIN = 5;
 export const QUESTION_MAX = 2000;
 
-/** Career path ids are lowercase slugs such as platform-engineering. */
-const PATH_ID = /^[a-z0-9][a-z0-9-]{1,59}$/;
+/**
+ * Career paths someone can mentor. Kept in step with SEED_LADDERS in
+ * src/app/core/data/career-paths.data.ts (a spec checks they match).
+ */
+export const MENTOR_PATH_IDS: readonly string[] = [
+  'customer-rollout',
+  'platform-engineering',
+  'cloud-operations',
+  'security',
+  'solutions-architecture',
+];
 
 export const MENTOR_MESSAGES = {
   kind: 'Choose path or topic.',
@@ -38,6 +47,9 @@ export const MENTOR_MESSAGES = {
   topicCap: `You can have up to ${MAX_TOPIC_MENTORS} topic mentors.`,
   duplicate: 'You already chose this mentor.',
   notFound: 'That mentor or request no longer exists.',
+  answered: 'That question already has an answer.',
+  alreadyMentors: 'They already mentor that area.',
+  alreadyRecommended: 'You already suggested that. They can opt in from your notification.',
 } as const;
 
 /** A readable label for an area: platform-engineering becomes Platform Engineering. */
@@ -57,7 +69,7 @@ export function isMentorKind(value: unknown): value is MentorKind {
 /** True when `area` is valid for `kind`: a path id for paths, a known topic for topics. */
 export function isValidArea(kind: MentorKind, area: unknown): area is string {
   if (typeof area !== 'string') return false;
-  return kind === 'path' ? PATH_ID.test(area) : MENTOR_TOPICS.includes(area);
+  return kind === 'path' ? MENTOR_PATH_IDS.includes(area) : MENTOR_TOPICS.includes(area);
 }
 
 /** Trims and checks length; returns the clean text or null. */

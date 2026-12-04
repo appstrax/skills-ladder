@@ -112,6 +112,15 @@ describe('mentors API', () => {
     });
     assert.equal(res.status, 400);
     assert.ok(res.body.errors.area && res.body.errors.bio);
+
+    // Path areas must be real career paths, not just slug-shaped.
+    const fake = await rowan.post('/api/mentors/profile', {
+      kind: 'path',
+      area: 'made-up-path',
+      bio: 'A perfectly fine bio.',
+    });
+    assert.equal(fake.status, 400);
+    assert.ok(fake.body.errors.area);
   });
 
   it('chooses a path mentor on your path only, replaces the old one and notifies the mentor', async () => {
@@ -288,6 +297,113 @@ describe('mentors API', () => {
     const [thanks] = await notificationsOf(rowan);
     assert.equal(thanks.title, 'Lerato Dlamini is now a Kubernetes mentor');
     assert.deepEqual((await lerato.get('/api/mentors/mine')).body.recommendations, []);
+  });
+
+  it('cannot accept a request the mentee already ended', async () => {
+    const rowan = await signUp('Rowan');
+    const johan = await signUp('Johan', 'Pretorius');
+    const p = await offer(johan, 'path', 'platform-engineering');
+    const chose = await rowan.post('/api/mentors/choices', {
+      mentorProfileId: p,
+      pathId: 'platform-engineering',
+    });
+    assert.equal((await rowan.del(`/api/mentors/choices/${chose.body.id}`)).status, 204);
+    const respond = await johan.post(`/api/mentors/choices/${chose.body.id}/respond`, {
+      accept: true,
+    });
+    assert.equal(respond.status, 404);
+    assert.deepEqual((await rowan.get('/api/mentors/mine')).body.choices, []);
+  });
+
+  it('handles two choose requests at once without a server error', async () => {
+    const rowan = await signUp('Rowan');
+    const lerato = await signUp('Lerato');
+    const pieter = await signUp('Pieter');
+    const a = await offer(lerato, 'topic', 'Kubernetes');
+    const b = await offer(pieter, 'topic', 'Terraform');
+    const results = await Promise.all([
+      rowan.post('/api/mentors/choices', { mentorProfileId: a }),
+      rowan.post('/api/mentors/choices', { mentorProfileId: b }),
+      rowan.post('/api/mentors/choices', { mentorProfileId: a }),
+    ]);
+    const statuses = results.map((r) => r.status).sort();
+    assert.deepEqual(statuses, [201, 201, 409]);
+    assert.equal((await rowan.get('/api/mentors/mine')).body.choices.length, 2);
+  });
+
+  it('lets two people pick each other at the same moment', async () => {
+    const lerato = await signUp('Lerato');
+    const pieter = await signUp('Pieter');
+    const a = await offer(lerato, 'topic', 'Kubernetes');
+    const b = await offer(pieter, 'topic', 'Terraform');
+    for (let i = 0; i < 5; i++) {
+      const [one, two] = await Promise.all([
+        pieter.post('/api/mentors/choices', { mentorProfileId: a }),
+        lerato.post('/api/mentors/choices', { mentorProfileId: b }),
+      ]);
+      assert.deepEqual([one.status, two.status], [201, 201]);
+      await query('DELETE FROM mentor_choices');
+    }
+  });
+
+  it('does not let a choice land on a profile that was just removed', async () => {
+    const rowan = await signUp('Rowan');
+    const lerato = await signUp('Lerato');
+    const p = await offer(lerato, 'topic', 'Kubernetes');
+    const [chose] = await Promise.all([
+      rowan.post('/api/mentors/choices', { mentorProfileId: p }),
+      lerato.del(`/api/mentors/profile/${p}`),
+    ]);
+    const active = (await rowan.get('/api/mentors/mine')).body.choices;
+    // Either the choice was refused, or it landed first and the removal ended it.
+    assert.ok(chose.status === 404 || chose.status === 201);
+    assert.deepEqual(active, []);
+  });
+
+  it('keeps answers final, so a second answer is refused and not notified', async () => {
+    const rowan = await signUp('Rowan', 'Strydom');
+    const johan = await signUp('Johan', 'Pretorius');
+    const asked = await rowan.post('/api/mentors/questions', {
+      toUserId: johan.id,
+      body: 'Where should I start?',
+    });
+    const url = `/api/mentors/questions/${asked.body.id}/answer`;
+    assert.equal((await johan.post(url, { answer: 'Start with rung one.' })).status, 204);
+    const again = await johan.post(url, { answer: 'Actually, rung two.' });
+    assert.equal(again.status, 409);
+    const asked2 = (await rowan.get('/api/mentors/inbox')).body.asked[0];
+    assert.equal(asked2.answer, 'Start with rung one.');
+    const answered = (await notificationsOf(rowan)).filter((n) => /answered/.test(n.title));
+    assert.equal(answered.length, 1);
+  });
+
+  it('does not repeat a recommendation or suggest an area they already mentor', async () => {
+    const rowan = await signUp('Rowan', 'Strydom');
+    const lerato = await signUp('Lerato', 'Dlamini');
+    const rec = (area: string) =>
+      rowan.post('/api/mentors/recommendations', {
+        toUserId: lerato.id,
+        kind: 'topic',
+        area,
+        note: '',
+      });
+    const pair = await Promise.all([rec('Kubernetes'), rec('Kubernetes')]);
+    assert.deepEqual(pair.map((r) => r.status).sort(), [201, 409]);
+    assert.equal((await rec('Kubernetes')).status, 409);
+    await offer(lerato, 'topic', 'Terraform');
+    assert.equal((await rec('Terraform')).status, 409);
+
+    const nudges = (await notificationsOf(lerato)).filter((n) => /great/.test(n.title));
+    assert.equal(nudges.length, 1);
+
+    // Opting in and being recommended for the same area at once never leaves an open nudge
+    // (whichever wins, the recommendation ends up accepted or refused).
+    await Promise.all([offer(lerato, 'topic', 'Docker'), rec('Docker')]);
+    const open = (await lerato.get('/api/mentors/mine')).body.recommendations as { area: string }[];
+    assert.deepEqual(
+      open.map((r) => r.area),
+      ['Kubernetes']
+    );
   });
 
   it('marks notifications read one at a time or all at once, only your own', async () => {

@@ -158,27 +158,37 @@ export async function myMentors(userId: number): Promise<MyMentors> {
 
 /** Opts in as a mentor for one area, or updates the bio of an existing offer. */
 export async function saveProfile(userId: number, input: MentorProfileInput): Promise<number> {
-  await query(
-    `INSERT INTO mentor_profiles (user_id, kind, area, bio) VALUES (?, ?, ?, ?)
-     ON DUPLICATE KEY UPDATE bio = VALUES(bio), active = 1`,
-    [userId, input.kind, input.area, input.bio]
-  );
-  const [row] = await query<{ id: number }>(
-    'SELECT id FROM mentor_profiles WHERE user_id = ? AND kind = ? AND area = ?',
-    [userId, input.kind, input.area]
-  );
+  const { profileId, recs } = await inTransaction(async (c) => {
+    // Same lock recommend() takes, so a recommendation can't slip in between this profile going
+    // live and its open recommendations being marked accepted.
+    await c.execute('SELECT id FROM users WHERE id = ? FOR UPDATE', [userId]);
+    await c.execute(
+      `INSERT INTO mentor_profiles (user_id, kind, area, bio) VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE bio = VALUES(bio), active = 1`,
+      [userId, input.kind, input.area, input.bio]
+    );
+    const [rows] = (await c.execute(
+      'SELECT id FROM mentor_profiles WHERE user_id = ? AND kind = ? AND area = ?',
+      [userId, input.kind, input.area]
+    )) as unknown as [{ id: number }[]];
+    const [open] = (await c.execute(
+      `SELECT id, from_user_id FROM mentor_recommendations
+        WHERE to_user_id = ? AND kind = ? AND area = ? AND status = 'open'`,
+      [userId, input.kind, input.area]
+    )) as unknown as [{ id: number; from_user_id: number }[]];
+    for (const rec of open) {
+      await c.execute("UPDATE mentor_recommendations SET status = 'accepted' WHERE id = ?", [
+        rec.id,
+      ]);
+    }
+    return { profileId: Number(rows[0].id), recs: open };
+  });
 
   // Anyone who recommended this person for this area hears that it worked.
-  const recs = await query<{ id: number; from_user_id: number }>(
-    `SELECT id, from_user_id FROM mentor_recommendations
-      WHERE to_user_id = ? AND kind = ? AND area = ? AND status = 'open'`,
-    [userId, input.kind, input.area]
-  );
   if (recs.length) {
     const me = (await getPerson(userId))!;
     for (const rec of recs) {
-      await query("UPDATE mentor_recommendations SET status = 'accepted' WHERE id = ?", [rec.id]);
-      await notify({
+      await tell({
         userId: Number(rec.from_user_id),
         kind: 'mentor_joined',
         title: `${fullName(me)} is now a ${areaLabel(input.kind, input.area)} mentor`,
@@ -187,7 +197,7 @@ export async function saveProfile(userId: number, input: MentorProfileInput): Pr
       });
     }
   }
-  return Number(row.id);
+  return profileId;
 }
 
 /** Stops offering one area. Mentees who chose it are released. */
@@ -197,16 +207,37 @@ export async function removeProfile(userId: number, profileId: number): Promise<
     [profileId, userId]
   );
   if (!rows[0]) throw notFound();
-  await query('UPDATE mentor_profiles SET active = 0 WHERE id = ?', [profileId]);
-  await query(
-    "UPDATE mentor_choices SET status = 'ended' WHERE mentor_profile_id = ? AND status IN ('pending', 'accepted')",
-    [profileId]
-  );
+  // One transaction, so a choice can't land between the profile going inactive and its
+  // choices ending (chooseMentor re-checks the profile under a shared lock).
+  await inTransaction(async (c) => {
+    await c.execute('UPDATE mentor_profiles SET active = 0 WHERE id = ?', [profileId]);
+    await c.execute(
+      "UPDATE mentor_choices SET status = 'ended' WHERE mentor_profile_id = ? AND status IN ('pending', 'accepted')",
+      [profileId]
+    );
+  });
+}
+
+/**
+ * Sends a notification for a change that has already been saved. A failure here is logged, not
+ * thrown: the change itself worked, and a 500 would make the user retry something that succeeded.
+ */
+async function tell(input: Parameters<typeof notify>[0]): Promise<void> {
+  try {
+    await notify(input);
+  } catch (error) {
+    const { name, code } = error as Error & { code?: string };
+    console.error('Notification failed:', input.kind, `user ${input.userId}`, name, code ?? '');
+  }
 }
 
 async function inTransaction<T>(work: (c: PoolConnection) => Promise<T>): Promise<T> {
   const connection = await pool.getConnection();
   try {
+    // Each transaction here first locks the user rows it is about, which already serializes the
+    // checks. READ COMMITTED skips InnoDB's gap locks, which would otherwise make two different
+    // users' inserts into the same empty index range deadlock each other.
+    await connection.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
     await connection.beginTransaction();
     const result = await work(connection);
     await connection.commit();
@@ -222,6 +253,10 @@ async function inTransaction<T>(work: (c: PoolConnection) => Promise<T>): Promis
 /**
  * Chooses a mentor. A new path mentor replaces the old one; topic mentors are capped. The mentor
  * gets a notification. `pathId` is the mentee's own path and must match a path mentor's area.
+ *
+ * The chosen path still lives in the browser (session localStorage), so `pathId` is what the
+ * client says it is: this check keeps honest clients consistent but is not a security boundary.
+ * Once the path is stored on the account, read it here instead of trusting the request.
  */
 export async function chooseMentor(
   menteeId: number,
@@ -236,7 +271,16 @@ export async function chooseMentor(
   }
 
   const choiceId = await inTransaction(async (c) => {
-    // Lock this mentee's active choices so two quick clicks cannot both pass the checks.
+    // Lock the mentee's own row first: it always exists, so two quick clicks queue here instead
+    // of both taking gap locks on an empty choice list and deadlocking on the insert.
+    await c.execute('SELECT id FROM users WHERE id = ? FOR UPDATE', [menteeId]);
+    // Re-check the profile under a shared lock, so a mentor stepping down at the same moment
+    // either happens first (and this 404s) or waits and then ends this choice too.
+    const [profile] = (await c.execute(
+      'SELECT active FROM mentor_profiles WHERE id = ? LOCK IN SHARE MODE',
+      [profileId]
+    )) as unknown as [{ active: number }[]];
+    if (!profile[0]?.active) throw notFound();
     const [active] = (await c.execute(
       `SELECT id, mentor_profile_id, kind FROM mentor_choices
         WHERE mentee_id = ? AND status IN ('pending', 'accepted')
@@ -260,20 +304,25 @@ export async function chooseMentor(
       'INSERT INTO mentor_choices (mentee_id, mentor_profile_id, kind) VALUES (?, ?, ?)',
       [menteeId, profileId, mentor.kind]
     )) as unknown as [{ insertId: number }];
-
-    const mentee = (await getPerson(menteeId))!;
-    const label = areaLabel(mentor.kind, mentor.area);
-    await notify(
-      {
-        userId: mentor.id,
-        kind: 'mentor_request',
-        title: `${fullName(mentee)} picked you as their ${mentor.kind} mentor`,
-        detail: `${label} · accept or decline`,
-        link: '/mentors?tab=inbox',
-      },
-      c
-    );
     return Number(result.insertId);
+  });
+
+  // Notified after the commit: the notification's key on the mentor's user row would otherwise
+  // wait on that row while we hold ours, and two people picking each other would deadlock.
+  // Best effort: skip it only if the choice was already ended (the mentor stepped down or the
+  // mentee dropped them). An accept or decline that beat us here still gets the record.
+  const [still] = await query<{ id: number }>(
+    "SELECT id FROM mentor_choices WHERE id = ? AND status <> 'ended'",
+    [choiceId]
+  );
+  if (!still) return choiceId;
+  const mentee = (await getPerson(menteeId))!;
+  await tell({
+    userId: mentor.id,
+    kind: 'mentor_request',
+    title: `${fullName(mentee)} picked you as their ${mentor.kind} mentor`,
+    detail: `${areaLabel(mentor.kind, mentor.area)} · accept or decline`,
+    link: '/mentors?tab=inbox',
   });
   return choiceId;
 }
@@ -285,7 +334,12 @@ export async function endChoice(menteeId: number, choiceId: number): Promise<voi
     [choiceId, menteeId]
   );
   if (!rows[0]) throw notFound();
-  await query("UPDATE mentor_choices SET status = 'ended' WHERE id = ?", [choiceId]);
+  // Only an active choice ends: the mentor may have declined it since the SELECT above.
+  const updated = (await query(
+    "UPDATE mentor_choices SET status = 'ended' WHERE id = ? AND status IN ('pending', 'accepted')",
+    [choiceId]
+  )) as unknown as { affectedRows: number };
+  if (!updated.affectedRows) throw notFound();
 }
 
 /** The mentor accepts or declines a pending request; the mentee is told either way. */
@@ -303,12 +357,14 @@ export async function respondToChoice(
   );
   const row = rows[0];
   if (!row) throw notFound();
-  await query('UPDATE mentor_choices SET status = ? WHERE id = ?', [
-    accept ? 'accepted' : 'declined',
-    choiceId,
-  ]);
+  // Only a still-pending request changes: the mentee may have ended it since the SELECT above.
+  const updated = (await query(
+    "UPDATE mentor_choices SET status = ? WHERE id = ? AND status = 'pending'",
+    [accept ? 'accepted' : 'declined', choiceId]
+  )) as unknown as { affectedRows: number };
+  if (!updated.affectedRows) throw notFound();
   const mentor = (await getPerson(mentorUserId))!;
-  await notify({
+  await tell({
     userId: Number(row.mentee_id),
     kind: 'mentor_response',
     title: `${fullName(mentor)} ${accept ? 'accepted' : 'declined'} your mentor request`,
@@ -371,7 +427,7 @@ export async function askQuestion(fromUserId: number, input: NewQuestion): Promi
   )) as unknown as { insertId: number };
 
   const from = (await getPerson(fromUserId))!;
-  await notify({
+  await tell({
     userId: input.toUserId,
     kind: 'question',
     title:
@@ -396,12 +452,14 @@ export async function answerQuestion(
   );
   const row = rows[0];
   if (!row) throw notFound();
-  await query('UPDATE mentor_questions SET answer = ?, answered_at = NOW(3) WHERE id = ?', [
-    answer,
-    questionId,
-  ]);
+  // Answers are final: a retry or a second tab must not overwrite one or notify twice.
+  const updated = (await query(
+    'UPDATE mentor_questions SET answer = ?, answered_at = NOW(3) WHERE id = ? AND answered_at IS NULL',
+    [answer, questionId]
+  )) as unknown as { affectedRows: number };
+  if (!updated.affectedRows) throw new MentorError(409, 'answer', MENTOR_MESSAGES.answered);
   const me = (await getPerson(userId))!;
-  await notify({
+  await tell({
     userId: Number(row.from_user_id),
     kind: 'answer',
     title: `${fullName(me)} answered your question`,
@@ -506,20 +564,41 @@ export async function recommend(fromUserId: number, input: NewRecommendation): P
   if (input.toUserId === fromUserId) throw new MentorError(400, 'form', MENTOR_MESSAGES.self);
   const to = await getPerson(input.toUserId);
   if (!to) throw notFound();
-  const result = (await query(
-    'INSERT INTO mentor_recommendations (from_user_id, to_user_id, kind, area, note) VALUES (?, ?, ?, ?, ?)',
-    [fromUserId, input.toUserId, input.kind, input.area, input.note]
-  )) as unknown as { insertId: number };
+  const recommendationId = await inTransaction(async (c) => {
+    // Lock both people's rows, lowest id first, so a double submit queues behind the first and
+    // two colleagues recommending each other can't deadlock.
+    await c.execute('SELECT id FROM users WHERE id IN (?, ?) ORDER BY id FOR UPDATE', [
+      fromUserId,
+      input.toUserId,
+    ]);
+    // No repeat nudges: skip when they already mentor this area or you already suggested it.
+    const [mentors] = (await c.execute(
+      'SELECT id FROM mentor_profiles WHERE user_id = ? AND kind = ? AND area = ? AND active = 1',
+      [input.toUserId, input.kind, input.area]
+    )) as unknown as [{ id: number }[]];
+    if (mentors[0]) throw new MentorError(409, 'form', MENTOR_MESSAGES.alreadyMentors);
+    const [sent] = (await c.execute(
+      `SELECT id FROM mentor_recommendations
+        WHERE from_user_id = ? AND to_user_id = ? AND kind = ? AND area = ? AND status = 'open'`,
+      [fromUserId, input.toUserId, input.kind, input.area]
+    )) as unknown as [{ id: number }[]];
+    if (sent[0]) throw new MentorError(409, 'form', MENTOR_MESSAGES.alreadyRecommended);
+    const [result] = (await c.execute(
+      'INSERT INTO mentor_recommendations (from_user_id, to_user_id, kind, area, note) VALUES (?, ?, ?, ?, ?)',
+      [fromUserId, input.toUserId, input.kind, input.area, input.note]
+    )) as unknown as [{ insertId: number }];
+    return Number(result.insertId);
+  });
   const from = (await getPerson(fromUserId))!;
   const params = new URLSearchParams({ tab: 'become', kind: input.kind, area: input.area });
-  await notify({
+  await tell({
     userId: input.toUserId,
     kind: 'recommendation',
     title: `${fullName(from)} thinks you'd be a great ${areaLabel(input.kind, input.area)} mentor`,
     detail: input.note || 'Tap to set up your mentor profile',
     link: `/mentors?${params.toString()}`,
   });
-  return Number(result.insertId);
+  return recommendationId;
 }
 
 /** People search for the recommend form: names only, never emails. */

@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { MAX_TOPIC_MENTORS } from '@shared/mentor-rules';
+
 import { Avatar } from '../../../../shared/components/avatar/avatar';
 import { MentorsStore } from '../../state/mentors.store';
 
@@ -36,7 +38,9 @@ import { MentorsStore } from '../../state/mentors.store';
       <span class="caption">None yet</span>
     }
 
-    <span class="label-caps topic">Topic mentors · {{ store.topicChoices().length }} of 3</span>
+    <span class="label-caps topic"
+      >Topic mentors · {{ store.topicChoices().length }} of {{ maxTopics }}</span
+    >
     @for (c of store.topicChoices(); track c.id) {
       <div class="row person">
         <app-avatar
@@ -76,6 +80,7 @@ import { MentorsStore } from '../../state/mentors.store';
 })
 export class MyMentorsCard {
   protected readonly store = inject(MentorsStore);
+  protected readonly maxTopics = MAX_TOPIC_MENTORS;
 
   constructor() {
     // Always refresh: the store is shared, and another account may have used this browser.

@@ -77,4 +77,68 @@ describe('NotificationsStore', () => {
     await store.load();
     expect(store.notifications().length).toBe(2);
   });
+
+  it('drops a poll that was still running when the user signed out', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        await gate;
+        return json(200, { notifications: ITEMS });
+      })
+    );
+    const store = TestBed.inject(NotificationsStore);
+    const polling = store.load();
+    store.reset();
+    release();
+    await polling;
+    expect(store.notifications()).toEqual([]);
+  });
+
+  it('keeps a notification read even if an older poll lands after the click', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const store = TestBed.inject(NotificationsStore);
+    await store.load();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === '/api/notifications') {
+          await gate;
+          return json(200, { notifications: ITEMS });
+        }
+        if (url === '/api/auth/csrf') return json(200, { token: 't' });
+        return new Response(null, { status: 204 });
+      })
+    );
+    const polling = store.load();
+    await store.markRead(2);
+    release();
+    await polling;
+    expect(store.unreadCount()).toBe(1);
+  });
+
+  it('keeps a notification read when a poll starts after the click but answers first', async () => {
+    const store = TestBed.inject(NotificationsStore);
+    await store.load();
+    let release!: () => void;
+    const slowPost = new Promise<void>((resolve) => (release = resolve));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/api/auth/csrf') return json(200, { token: 't' });
+        if (init?.method === 'POST') {
+          await slowPost;
+          return new Response(null, { status: 204 });
+        }
+        return json(200, { notifications: ITEMS });
+      })
+    );
+    const marking = store.markAllRead();
+    await store.load();
+    expect(store.unreadCount()).toBe(0);
+    release();
+    await marking;
+  });
 });

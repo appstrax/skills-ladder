@@ -24,8 +24,14 @@ export const AuthStore = signalStore(
     let verifiedAt = 0;
     const setUser = (user: AuthUser): void => {
       verifiedAt = Date.now();
+      const changed = store.user()?.id !== user.id;
       patchState(store, { user });
       session.signIn(user);
+      // A different account: drop anything left from the last one and fetch this one's bell.
+      if (changed) {
+        notifications.reset();
+        void notifications.load();
+      }
     };
     return {
       /** Restores the signed-in user from the cookie session, if there is one. */
@@ -46,6 +52,7 @@ export const AuthStore = signalStore(
         const result = await auth.checkSession();
         if (result === 'expired') {
           patchState(store, { user: null });
+          notifications.reset();
           return null;
         }
         if (typeof result === 'object') setUser(result);

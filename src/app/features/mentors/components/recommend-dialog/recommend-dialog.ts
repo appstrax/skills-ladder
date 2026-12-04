@@ -8,6 +8,7 @@ import {
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -68,6 +69,8 @@ export class RecommendDialog {
   constructor() {
     effect(() => {
       const el = this.dialog().nativeElement;
+      // A search left running from the last time the dialog was open must not fill this one.
+      untracked(() => this.cancelSearch());
       if (this.open()) {
         this.query.set('');
         this.results.set([]);
@@ -87,7 +90,7 @@ export class RecommendDialog {
   onQuery(value: string): void {
     this.query.set(value);
     this.person.set(null);
-    clearTimeout(this.searchTimer);
+    this.cancelSearch();
     const q = value.trim();
     if (q.length < 2) {
       this.results.set([]);
@@ -101,7 +104,14 @@ export class RecommendDialog {
     }, 250);
   }
 
+  /** Drops a pending search, so its late reply can't refill the list. */
+  private cancelSearch(): void {
+    clearTimeout(this.searchTimer);
+    this.searchSeq++;
+  }
+
   pick(p: Person): void {
+    this.cancelSearch();
     this.person.set(p);
     this.query.set(`${p.firstName} ${p.lastName}`);
     this.results.set([]);
