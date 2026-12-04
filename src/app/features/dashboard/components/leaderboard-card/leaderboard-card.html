@@ -1,0 +1,60 @@
+<app-filter-chips
+  aria-label="Filter the leaderboard by path"
+  [compact]="true"
+  [options]="pathOptions"
+  [(value)]="selected" />
+
+<div class="card card--flush table">
+  @for (r of rows(); track r.name) {
+  @if (r.gapBefore) {
+  <div
+    class="gap"
+    aria-hidden="true">
+    ···
+  </div>
+  }
+  <div
+    class="row entry"
+    [class.is-me]="r.isMe">
+    <span
+      class="pos"
+      [class.is-top]="r.top"
+      >{{ r.pos }}</span
+    >
+    <app-avatar
+      [initials]="r.initials"
+      [seed]="r.name"
+      [me]="!!r.isMe"
+      [size]="36" />
+    <div class="stack who">
+      <span class="name">{{ r.name }}</span>
+      <span class="caption">{{ r.pathName }}</span>
+    </div>
+    <span
+      class="rank-mark rank-chip"
+      [class]="'rank-' + r.rank"
+      >{{ r.rankName }}</span
+    >
+    <span class="score tabular">{{ r.scoreLabel }} <span class="unit">XP</span></span>
+  </div>
+  } @empty {
+  <p class="empty">
+    {{ emptyText() }}
+    @if (!pathChosen()) {
+    <a routerLink="/my-path">Pick a path</a>
+    }
+  </p>
+  }
+</div>
+
+<details class="rules">
+  <summary>Ranks and scoring</summary>
+  <div class="rank-list">
+    @for (rk of ranks; track rk.id) {
+    <span class="caption"
+      ><strong>{{ rk.name }}</strong> · {{ rk.rule }}</span
+    >
+    }
+  </div>
+  <app-rank-rules />
+</details>

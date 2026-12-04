@@ -1,0 +1,130 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.table {
+  overflow: hidden;
+}
+
+.entry {
+  gap: 12px;
+  padding: 12px 16px;
+
+  & + &,
+  & + .gap {
+    border-top: 1px solid var(--border);
+  }
+
+  &.is-me {
+    background: var(--brand-muted);
+  }
+}
+
+.gap {
+  padding: 2px 0;
+  text-align: center;
+  letter-spacing: 0.3em;
+  color: var(--muted-foreground);
+  border-top: 1px solid var(--border);
+}
+
+.pos {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: var(--radius-full);
+  display: grid;
+  place-items: center;
+  font-size: var(--text-sm);
+  font-weight: var(--fw-heavy);
+  color: var(--muted-foreground);
+
+  &.is-top {
+    background: var(--brand);
+    color: var(--brand-foreground);
+  }
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+
+.name {
+  font-size: var(--text-base);
+  font-weight: var(--fw-bold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.caption {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rank-chip {
+  width: auto;
+  height: auto;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: var(--fw-bold);
+}
+
+.score {
+  min-width: 64px;
+  text-align: right;
+  font-size: var(--text-md);
+  font-weight: var(--fw-heavy);
+}
+
+.empty {
+  margin: 0;
+  padding: 24px 16px;
+  text-align: center;
+  color: var(--muted-foreground);
+}
+
+.rules {
+  summary {
+    cursor: pointer;
+    width: fit-content;
+    font-size: var(--text-sm);
+    font-weight: var(--fw-semibold);
+    color: var(--muted-foreground);
+
+    &:hover {
+      color: var(--foreground);
+    }
+  }
+}
+
+.rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 0;
+}
+
+@media (max-width: 520px) {
+  .rank-chip {
+    display: none;
+  }
+}
+
+.unit {
+  font-size: var(--text-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--muted-foreground);
+}
+
+.empty a {
+  margin-left: 6px;
+  font-weight: var(--fw-semibold);
+  color: var(--foreground);
+}

@@ -1,35 +1,66 @@
 <div
   class="panel-halo"
   aria-hidden="true"></div>
-<div class="hero-text">
-  <span class="eyebrow">{{ pathName() }}</span>
-  <h1 class="display-title">Welcome back, {{ firstName() }}</h1>
-  @if (course(); as c) {
-    <p class="lead">
-      Pick up <strong>{{ c.title }}</strong> where you left off. You are
-      {{ c.progress }}% of the way through.
-    </p>
-  } @else {
-    <p class="lead">Choose your next course and keep climbing.</p>
+
+<div class="hero-main">
+  @if (character(); as c) {
+  <span
+    class="avatar-frame"
+    aria-hidden="true"
+    ><app-character-sprite
+      [character]="c"
+      [size]="96"
+  /></span>
   }
-  <div class="row wrap actions">
+  <div class="hero-text">
+    <span class="eyebrow">{{ pathName() }} · {{ rungLabel() }}</span>
+    <h1 class="display-title">Welcome back, {{ firstName() }}</h1>
     @if (course(); as c) {
-      <a
-        class="btn-page"
-        [routerLink]="['/courses', c.id]"
-        >Continue course</a
-      >
+    <p class="lead">
+      Pick up <strong>{{ c.title }}</strong> where you left off. You are {{ c.progress }}% of the
+      way through.
+    </p>
     } @else {
-      <a
-        class="btn-page"
-        routerLink="/courses"
-        >Browse courses</a
-      >
+    <p class="lead">Choose your next course and keep climbing.</p>
     }
-    <a
-      class="btn-page-secondary"
-      routerLink="/my-path"
-      >View my path</a
+  </div>
+</div>
+
+<div class="row wrap actions">
+  @if (course(); as c) {
+  <a
+    class="btn-page"
+    [routerLink]="['/courses', c.id]"
+    >Continue course</a
+  >
+  } @else {
+  <a
+    class="btn-page"
+    routerLink="/courses"
+    >Browse courses</a
+  >
+  }
+  <a
+    class="btn-page-secondary"
+    routerLink="/my-path"
+    >View my path</a
+  >
+</div>
+
+<div class="level">
+  <div class="row level-head">
+    <span class="level-tag">LVL {{ level() }}</span>
+    <span class="caption ml-auto"
+      >{{ levelXp() }} / {{ levelXpTarget() }} XP to level {{ level() + 1 }}</span
     >
+  </div>
+  <div class="level-track">
+    <app-dk-sprite
+      class="jumper"
+      kind="jumpman"
+      [style.left.%]="levelPercent()" />
+    <app-progress-bar
+      [value]="levelPercent()"
+      [height]="12" />
   </div>
 </div>

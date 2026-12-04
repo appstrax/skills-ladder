@@ -1,0 +1,62 @@
+:host {
+  position: relative;
+  display: block;
+  container-type: inline-size;
+  --kong-w: 70px;
+  --barrel: 24px;
+  height: 72px;
+  border-bottom: 6px solid var(--brand);
+  background: repeating-linear-gradient(90deg, var(--brand) 0 3px, transparent 3px 14px) bottom /
+    100% 3px no-repeat;
+}
+
+.kong {
+  position: absolute;
+  right: 8px;
+  bottom: 0;
+  width: var(--kong-w);
+  height: 64px;
+  transform-origin: bottom;
+  animation: beat 1.4s ease-in-out infinite;
+}
+
+.barrel {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: var(--barrel);
+  height: var(--barrel);
+  animation: roll-left 7s linear infinite;
+}
+
+// Transform and opacity only.
+@keyframes roll-left {
+  from {
+    transform: translateX(calc(100cqw - var(--kong-w) - var(--barrel) - 2px));
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  to {
+    transform: translateX(calc(var(--barrel) * -1));
+    opacity: 0;
+  }
+}
+
+@keyframes beat {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06, 0.94);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kong,
+  .barrel {
+    animation: none;
+  }
+}

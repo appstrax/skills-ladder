@@ -14,6 +14,7 @@ import { RungProgress } from '../../components/rung-progress/rung-progress';
 import { StreakWeek } from '../../components/streak-week/streak-week';
 import { OnboardingChecklist } from '../../../company-onboarding/components/onboarding-checklist/onboarding-checklist';
 import { BADGE_GROUPS, WEEK_ACTIVITY } from '../../data/badges.data';
+import { rankStart } from '../../../../core/utils/rank.util';
 
 @Component({
   selector: 'app-profile',
@@ -51,12 +52,11 @@ export class Profile {
       .rungs.filter((r) => r.courses.length && rungState(records, r) === 'done').length;
   });
   readonly coursesToNextRank = computed(() => {
-    // Expert starts at 60% of the path.
-    const target = Math.ceil(this.courses().length * 0.6);
+    const target = Math.ceil(this.courses().length * rankStart('expert'));
     return Math.max(0, target - this.coursesDone());
   });
   readonly rankProgress = computed(() =>
-    Math.round((this.coursesDone() / Math.ceil(this.courses().length * 0.6)) * 100)
+    Math.round((this.coursesDone() / Math.ceil(this.courses().length * rankStart('expert'))) * 100)
   );
   readonly levelPct = computed(() =>
     Math.round((this.session.user().levelXp / this.session.user().levelXpTarget) * 100)

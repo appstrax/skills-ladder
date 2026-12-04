@@ -131,7 +131,7 @@ export class PathTree {
   });
 
   constructor() {
-    // Lets the top bar warn before switching role away from unsaved edits.
+    // Lets the navbar warn before switching role away from unsaved edits.
     effect(() => this.paths.unsavedEdits.set(this.dirty()));
     inject(DestroyRef).onDestroy(() => this.paths.unsavedEdits.set(false));
     // Edit mode is for admins only.

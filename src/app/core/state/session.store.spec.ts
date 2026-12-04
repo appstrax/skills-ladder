@@ -91,3 +91,37 @@ describe('SessionStore my path', () => {
     expect(store.myPathId()).toBe(DEFAULT_PATH_ID);
   });
 });
+
+describe('SessionStore weekly challenge', () => {
+  let store: InstanceType<typeof SessionStore>;
+
+  beforeEach(() => {
+    localStorage.clear();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 2, 10, 0)); // Wednesday
+    store = TestBed.inject(SessionStore);
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it('awards the XP the first time in a week only', () => {
+    const before = store.totalXp();
+    expect(store.completeWeeklyChallenge(200)).toBe(true);
+    expect(store.completeWeeklyChallenge(200)).toBe(false);
+    expect(store.totalXp()).toBe(before + 200);
+    expect(store.weeklyDoneOn()).toBe('2026-11-30');
+  });
+
+  it('awards again once a new week starts', () => {
+    store.completeWeeklyChallenge(200);
+    vi.setSystemTime(new Date(2026, 11, 7, 0, 5)); // the next Monday
+    expect(store.completeWeeklyChallenge(200)).toBe(true);
+    expect(store.weeklyDoneOn()).toBe('2026-12-07');
+  });
+
+  it('ignores the old daily field in saved data', () => {
+    localStorage.setItem('skills-ladder.session', JSON.stringify({ dailyDoneOn: '2026-12-02' }));
+    TestBed.resetTestingModule();
+    expect(TestBed.inject(SessionStore).weeklyDoneOn()).toBeNull();
+  });
+});

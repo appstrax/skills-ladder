@@ -26,6 +26,9 @@
         </button>
       }
     </div>
+    @if (!session.notifications().length) {
+      <p class="caption empty">No reminders right now.</p>
+    }
     @for (n of session.notifications(); track n.id) {
       <button
         type="button"

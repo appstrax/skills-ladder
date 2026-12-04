@@ -132,14 +132,10 @@
     background: none;
   }
 
-  // Hovering a card knocks its signal out of phase.
+  // Hovering a card lifts it. No flashing or jitter.
   .lift:hover {
     transform: translate(-2px, -2px);
-    box-shadow:
-      4px 0 0 0 var(--glitch-a),
-      -4px 0 0 0 var(--glitch-b),
-      var(--shadow-lg);
-    animation: px-jitter 0.24s steps(1, end) 1;
+    box-shadow: var(--shadow-lg);
   }
 
   // ---- buttons -------------------------------------------------------------
@@ -274,10 +270,16 @@
     }
   }
 
-  app-top-bar {
+  app-navbar {
     background: var(--px-panel);
-    border-bottom: var(--px-border) solid var(--px-ink);
-    box-shadow: 0 3px 0 0 var(--px-line);
+    border-right: var(--px-border) solid var(--px-ink);
+    box-shadow: 3px 0 0 0 var(--px-line);
+
+    @media (max-width: 860px) {
+      border-right: 0;
+      border-bottom: var(--px-border) solid var(--px-ink);
+      box-shadow: 0 3px 0 0 var(--px-line);
+    }
 
     .nav {
       font-family: var(--font-display);
@@ -287,53 +289,6 @@
       a.is-active[aria-current] {
         font-weight: 400;
         color: var(--px-coin);
-
-        // menu selection cursor (inline: .nav scrolls, so it clips overflow)
-        &::before {
-          content: '';
-          display: inline-block;
-          width: 0;
-          height: 0;
-          margin-right: 6px;
-          border-top: 5px solid transparent;
-          border-bottom: 5px solid transparent;
-          border-left: 6px solid var(--px-coin);
-          animation: px-blink 1s steps(1, end) infinite;
-        }
-
-        &::after {
-          height: 4px;
-          background: repeating-linear-gradient(90deg, var(--px-coin) 0 6px, transparent 6px 9px);
-        }
-      }
-    }
-
-    .xp-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 10px;
-      border: 2px solid var(--px-coin);
-      background: var(--px-ink);
-      color: var(--px-coin);
-      font-family: var(--font-display);
-      font-size: 10px;
-      font-weight: 400;
-      white-space: nowrap;
-
-      @media (max-width: 860px) {
-        display: none;
-      }
-
-      // pixel coin
-      &::before {
-        content: '';
-        width: 8px;
-        height: 10px;
-        background: var(--px-coin);
-        box-shadow:
-          inset -2px 0 0 #c98f00,
-          inset 2px 2px 0 #fff0a8;
       }
     }
   }
@@ -378,14 +333,6 @@
     clip-path: none;
     text-shadow: 2px 0 0 var(--glitch-a), -2px 0 0 var(--glitch-b);
   }
-}
-
-@keyframes px-jitter {
-  0% { transform: translate(-4px, -2px); }
-  25% { transform: translate(1px, -3px); }
-  50% { transform: translate(-3px, -1px) skewX(-2deg); }
-  75% { transform: translate(-1px, -2px); }
-  100% { transform: translate(-2px, -2px); }
 }
 
 @keyframes px-flicker {
