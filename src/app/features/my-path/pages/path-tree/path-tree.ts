@@ -7,11 +7,14 @@ import {
   inject,
   input,
   linkedSignal,
+  signal,
   untracked,
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { Router, RouterLink, Scroll } from '@angular/router';
+import { filter, map, take } from 'rxjs';
 
 import { CareerPath } from '../../../../core/models';
 import { CareerPathsService } from '../../../../core/services/career-paths.service';
@@ -61,6 +64,8 @@ export class PathTree {
   readonly course = input<string>();
   /** ?stage=<milestone id> */
   readonly stage = input<string>();
+  /** ?rung=<number>, counting from 1 as learners do: scrolls to that rung on arrival. */
+  readonly rung = input<string>();
   /** ?module=<rung>-<group>: older links, before each branch was one course. */
   readonly module = input<string>();
   /** ?edit=1 opens the ladder editor, as linked from the admin pages. */
@@ -103,6 +108,17 @@ export class PathTree {
   });
 
   private readonly treeView = viewChild(PathTreeView);
+  /** The tree has been scrolled to the course or rung the page was opened with. */
+  private revealed = false;
+  /** The router has done its scroll for the arrival; anything scrolled before it is undone. */
+  private readonly routerScrolled = toSignal(
+    this.router.events.pipe(
+      filter((e) => e instanceof Scroll),
+      take(1),
+      map(() => true)
+    ),
+    { initialValue: false }
+  );
   /** Admin preview of the finished-course scenes; null kind picks one at random. */
   readonly previewOptions: readonly { label: string; kind: Celebration | null }[] = [
     { label: 'Random', kind: null },
@@ -115,8 +131,15 @@ export class PathTree {
 
   /** Edit mode and any open panel end when the page moves to another path. */
   readonly editing = linkedSignal({ source: this.pathId, computation: () => false });
+  /** Waiting for the API to save the ladder. */
+  readonly saving = signal(false);
   /** Unsaved edits; starts again from the saved ladder whenever that changes. */
-  readonly draft = linkedSignal<CareerPath | null>(() => this.path());
+  // Only another path resets it: a catalogue reload (e.g. on window focus) brings a fresh copy
+  // of the same ladder, which mustn't throw away what the admin has changed.
+  readonly draft = linkedSignal<string, CareerPath | null>({
+    source: this.pathId,
+    computation: () => untracked(() => this.path()),
+  });
   readonly shown = computed(() => (this.editing() ? this.draft() : this.learnerPath()));
   readonly dirty = computed(
     () => this.editing() && JSON.stringify(this.draft()) !== JSON.stringify(this.path())
@@ -128,12 +151,26 @@ export class PathTree {
     source: this.pathId,
     computation: () => null,
   });
+  /** The course or stage open in a panel (editing) or the drawer, marked on the tree. */
   readonly selectedId = computed(() => {
+    if (!this.editing()) return this.detail() ? (this.course() ?? this.stage() ?? null) : null;
     const t = this.panel();
     return t && (t.kind === 'course' || t.kind === 'stage') ? t.id : null;
   });
 
   constructor() {
+    // Arriving from a course page or a rung on the paths overview: show that place on the tree.
+    // Later clicks keep their place.
+    effect(() => {
+      const view = this.treeView();
+      const id = this.course();
+      const rung = Number(this.rung());
+      if (this.revealed || !view || this.editing() || !this.routerScrolled()) return;
+      if (id) untracked(() => view.reveal(id));
+      else if (Number.isInteger(rung) && rung >= 1) untracked(() => view.revealRung(rung - 1));
+      else return;
+      this.revealed = true;
+    });
     // Lets the navbar warn before switching role away from unsaved edits.
     effect(() => this.paths.unsavedEdits.set(this.dirty()));
     inject(DestroyRef).onDestroy(() => this.paths.unsavedEdits.set(false));
@@ -187,6 +224,10 @@ export class PathTree {
     this.treeView()?.preview(kind ?? pickCelebration());
   }
 
+  previewRungCelebration(): void {
+    this.treeView()?.previewRung();
+  }
+
   makeMine(): void {
     const p = this.path();
     if (!p || this.session.treeLocked()) return;
@@ -212,10 +253,14 @@ export class PathTree {
     this.stopEditing();
   }
 
-  save(): void {
+  async save(): Promise<void> {
     const draft = this.draft();
-    if (!draft || this.errors().length) return;
-    this.paths.save(draft);
+    if (!draft || this.errors().length || this.saving()) return;
+    this.saving.set(true);
+    const failed = await this.paths.save(draft);
+    this.saving.set(false);
+    // A refused save keeps the editor open with the changes, so nothing is lost.
+    if (failed) return this.toast.show(failed, 'info');
     this.stopEditing();
     this.toast.show('Ladder saved. Employees see the changes now.');
   }

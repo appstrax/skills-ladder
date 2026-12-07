@@ -4,7 +4,6 @@ import { MAX_CERTIFICATE_BYTES } from '@shared/learner-api';
 
 import {
   checkChoosePath,
-  checkCourse,
   checkProfile,
   checkProof,
   checkRequest,
@@ -65,17 +64,19 @@ export function learnerRouter(): Router {
   router.post('/path', requireCsrf, async (req, res) => {
     const input = checkChoosePath(req.body);
     if (!passed(res, input)) return;
-    await choosePath(currentUser(res).id, input.value);
+    try {
+      await choosePath(currentUser(res).id, input.value);
+    } catch (error) {
+      return conflict(res, error);
+    }
     await sendSnapshot(res);
   });
 
   router.post('/courses/:courseId/start', requireCsrf, async (req, res) => {
     const courseId = req.params['courseId'];
-    const course = checkCourse(req.body);
     if (!isId(courseId)) return void res.status(404).json({ errors: { form: 'Not found.' } });
-    if (!passed(res, course)) return;
     try {
-      await startCourse(currentUser(res).id, courseId, course.value);
+      await startCourse(currentUser(res).id, courseId);
     } catch (error) {
       return conflict(res, error);
     }

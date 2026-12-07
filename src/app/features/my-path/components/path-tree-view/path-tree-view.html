@@ -6,29 +6,18 @@
     class="tree"
     cdkDropListGroup>
     @for (r of tree(); track r.index; let first = $first, last = $last) {
-      <div class="rung-row">
+      <div
+        class="rung-row"
+        [class.is-celebrating]="scheduler.rungPlaying().has(r.index)">
         <span
           class="trunk"
           [style.height.px]="first ? 0 : 20"
           [class.is-lit]="r.state === 'done' || r.state === 'progress'"></span>
-        <div
-          class="rung-box"
-          [class]="'is-' + r.state">
-          <app-node-dot
-            [state]="r.state"
-            [size]="44"
-            >{{ r.index + 1 }}</app-node-dot
-          >
-          <div class="stack">
-            <strong class="rung-name">{{ r.name }}</strong>
-            <span class="caption">
-              Rung {{ r.index + 1 }} · {{ labels[r.state] }}
-              @if (r.here) {
-                · You are here
-              }
-            </span>
-          </div>
-          @if (editable()) {
+        @if (editable()) {
+          <div
+            class="rung-box"
+            [class]="'is-' + r.state">
+            <ng-container *ngTemplateOutlet="rungFace; context: { $implicit: r }" />
             <span class="rung-order">
               <button
                 type="button"
@@ -51,72 +40,92 @@
                   [size]="14" />
               </button>
             </span>
-          }
-        </div>
+          </div>
+        } @else {
+          <button
+            type="button"
+            class="rung-box rung-toggle lift"
+            [class]="'is-' + r.state"
+            [attr.data-rung]="r.index"
+            [attr.aria-expanded]="!isFolded(r.index)"
+            (appInView)="rungInView(r.index, $event)"
+            (click)="toggleRung(r.index)">
+            <ng-container *ngTemplateOutlet="rungFace; context: { $implicit: r }" />
+            <app-icon
+              class="chevron"
+              name="chevron-right"
+              [size]="16" />
+            @if (scheduler.rungPlaying().get(r.index); as barrels) {
+              <app-rung-celebration [barrels]="barrels" />
+            }
+          </button>
+        }
         <span
           class="trunk trunk--out"
           [class.is-lit]="r.state === 'done'"></span>
       </div>
 
-      <div
-        class="rung-courses"
-        cdkDropList
-        [cdkDropListData]="r.index"
-        [cdkDropListDisabled]="!editable()"
-        (cdkDropListDropped)="dropped($event)">
-        @for (c of r.courses; track c.id) {
-          <div
-            class="course-row"
-            cdkDrag
-            [cdkDragData]="c.id"
-            [cdkDragDisabled]="!editable()"
-            (cdkDragReleased)="released($event)">
-            <div class="side side--left">
-              @if (c.side === 'left') {
-                <ng-container *ngTemplateOutlet="courseCard; context: { $implicit: c }" />
+      @if (!isFolded(r.index)) {
+        <div
+          class="rung-courses"
+          animate.leave="is-folding"
+          cdkDropList
+          [cdkDropListData]="r.index"
+          [cdkDropListDisabled]="!editable()"
+          (cdkDropListDropped)="dropped($event)">
+          @for (c of r.courses; track c.id) {
+            <div
+              class="course-row"
+              cdkDrag
+              [cdkDragData]="c.id"
+              [cdkDragDisabled]="!editable()"
+              (cdkDragReleased)="released($event)">
+              <div class="side side--left">
+                @if (c.side === 'left') {
+                  <ng-container *ngTemplateOutlet="courseCard; context: { $implicit: c }" />
+                  <span
+                    class="branch"
+                    [class.is-lit]="look(c) === 'done'"></span>
+                }
+              </div>
+              <div class="center">
                 <span
-                  class="branch"
-                  [class.is-lit]="look(c) === 'done'"></span>
-              }
+                  class="trunk trunk--full"
+                  [class.is-lit]="r.state === 'done'"></span>
+              </div>
+              <div class="side">
+                @if (c.side === 'right') {
+                  <span
+                    class="branch"
+                    [class.is-lit]="look(c) === 'done'"></span>
+                  <ng-container *ngTemplateOutlet="courseCard; context: { $implicit: c }" />
+                }
+              </div>
+            </div>
+          }
+        </div>
+
+        @if (editable()) {
+          <div class="course-row add-row">
+            <div class="side side--left">
+              <button
+                type="button"
+                class="course-card add-course"
+                (click)="addCourse.emit(r.index)">
+                <app-icon
+                  name="plus"
+                  [size]="16" />
+                <span class="course-title">Add course to {{ r.name }}</span>
+              </button>
+              <span class="branch"></span>
             </div>
             <div class="center">
-              <span
-                class="trunk trunk--full"
-                [class.is-lit]="r.state === 'done'"></span>
+              <span class="trunk trunk--full"></span>
             </div>
-            <div class="side">
-              @if (c.side === 'right') {
-                <span
-                  class="branch"
-                  [class.is-lit]="look(c) === 'done'"></span>
-                <ng-container *ngTemplateOutlet="courseCard; context: { $implicit: c }" />
-              }
-            </div>
+            <div class="side"></div>
           </div>
         }
-      </div>
-
-      @if (editable()) {
-        <div class="course-row add-row">
-          <div class="side side--left">
-            <button
-              type="button"
-              class="course-card add-course"
-              (click)="addCourse.emit(r.index)">
-              <app-icon
-                name="plus"
-                [size]="16" />
-              <span class="course-title">Add course to {{ r.name }}</span>
-            </button>
-            <span class="branch"></span>
-          </div>
-          <div class="center">
-            <span class="trunk trunk--full"></span>
-          </div>
-          <div class="side"></div>
-        </div>
       }
-
       @for (s of r.stages; track s.id) {
         <div class="stage-row">
           <span
@@ -127,6 +136,7 @@
             class="stage-card lift"
             [class]="'is-' + s.state"
             [class.is-selected]="s.id === selectedId()"
+            [class.is-spotlit]="spotlight() && s.id === selectedId()"
             (click)="stageSelected.emit(s.id)">
             <app-node-dot
               [state]="s.state"
@@ -145,6 +155,20 @@
 </section>
 
 <ng-template
+  #rungFace
+  let-r>
+  <app-node-dot
+    [state]="r.state"
+    [size]="44"
+    >{{ r.index + 1 }}</app-node-dot
+  >
+  <span class="stack">
+    <strong class="rung-name">{{ r.name }}</strong>
+    <span class="caption">{{ rungCaption(r) }}</span>
+  </span>
+</ng-template>
+
+<ng-template
   #courseCard
   let-c>
   @let state = look(c);
@@ -157,6 +181,7 @@
       [class]="'tier-' + c.tierLevel + ' is-' + state"
       [class.is-next]="c.next"
       [class.is-selected]="c.id === selectedId()"
+      [class.is-spotlit]="spotlight() && c.id === selectedId()"
       [attr.data-course-id]="c.id"
       (click)="courseSelected.emit(c.id)">
       @if (editable()) {

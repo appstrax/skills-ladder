@@ -1,7 +1,8 @@
 import {
   CERTIFICATE_TYPES,
+  COMPANY_COURSE_IDS,
+  FEED_XP,
   MAX_CERTIFICATE_BYTES,
-  MAX_COURSE_XP,
   MAX_DAILY_XP,
   type ChoosePath,
   type NewCompletionProof,
@@ -26,17 +27,7 @@ const isText = (v: unknown, max: number): v is string =>
   typeof v === 'string' && v.trim().length > 0 && v.length <= max;
 const isWhole = (v: unknown, min: number, max: number): v is number =>
   Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
-const isDay = (v: unknown): v is string =>
-  typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 const isType = (v: unknown): v is string => typeof v === 'string' && /^[EI][SN][TF][JP]$/.test(v);
-
-/** A course as the learner names it when starting or requesting: title and XP. */
-export function checkCourse(input: unknown): Checked<{ title: string; xp: number }> {
-  const b = asBody(input);
-  if (!isText(b['title'], 300)) return fail('The course needs a title.');
-  if (!isWhole(b['xp'], 0, MAX_COURSE_XP)) return fail('The course XP is out of range.');
-  return ok({ title: b['title'].trim(), xp: b['xp'] });
-}
 
 export function checkProfile(input: unknown): Checked<ProfileChange> {
   const b = asBody(input);
@@ -62,58 +53,46 @@ export function checkProfile(input: unknown): Checked<ProfileChange> {
   }
   if ('dailyDone' in b) {
     const d = asBody(b['dailyDone']);
-    if (!isDay(d['on']) || !isWhole(d['xp'], 0, MAX_DAILY_XP)) return fail('Invalid challenge.');
-    change.dailyDone = { on: d['on'], xp: d['xp'] };
+    // The day is the API's own; any date the browser sends is ignored.
+    if (!isWhole(d['xp'], 0, MAX_DAILY_XP)) return fail('Invalid challenge.');
+    change.dailyDone = { xp: d['xp'] };
   }
   if ('companyDone' in b) {
     const list = b['companyDone'];
-    if (!Array.isArray(list) || list.length > 20 || !list.every(isId)) {
+    if (
+      !Array.isArray(list) ||
+      !list.every((id) => typeof id === 'string' && COMPANY_COURSE_IDS.includes(id))
+    ) {
       return fail('Invalid onboarding courses.');
     }
     change.companyDone = list;
   }
-  if ('addXp' in b) {
-    if (!isWhole(b['addXp'], 1, 1000)) return fail('XP must be a whole number from 1 to 1000.');
-    change.addXp = b['addXp'];
+  if ('feedXp' in b) {
+    const action = b['feedXp'];
+    if (typeof action !== 'string' || !Object.hasOwn(FEED_XP, action)) {
+      return fail('Unknown team-feed action.');
+    }
+    change.feedXp = action as keyof typeof FEED_XP;
   }
   return ok(change);
 }
 
 export function checkChoosePath(input: unknown): Checked<ChoosePath> {
   const b = asBody(input);
-  if (!isId(b['pathId'])) return fail('Unknown career path.');
-  const seed = asBody(b['seed']);
-  const entries = Object.entries(seed);
-  if (entries.length > 200) return fail('Invalid starting progress.');
-  const clean: ChoosePath['seed'] = {};
-  for (const [id, raw] of entries) {
-    const r = asBody(raw);
-    const course = checkCourse(r);
-    if (!isId(id) || !course.ok || !isWhole(r['progress'], 0, 100)) {
-      return fail('Invalid starting progress.');
-    }
-    clean[id] = { ...course.value, progress: r['progress'] as number };
-  }
-  const signed = b['seedSignedOff'] ?? [];
-  if (!Array.isArray(signed) || signed.length > 20 || !signed.every(isId)) {
-    return fail('Invalid starting progress.');
-  }
-  return ok({ pathId: b['pathId'], seed: clean, seedSignedOff: signed });
+  return isId(b['pathId']) ? ok({ pathId: b['pathId'] }) : fail('Unknown career path.');
 }
 
 export function checkRequest(
   input: unknown
-): Checked<{ courseId: string; title: string; xp: number; reason: string; start: string }> {
+): Checked<{ courseId: string; reason: string; start: string }> {
   const b = asBody(input);
   if (!isId(b['courseId'])) return fail('Unknown course.');
-  const course = checkCourse(b);
-  if (!course.ok) return course;
   const reason = typeof b['reason'] === 'string' ? b['reason'].trim() : '';
   if (reason.length < 10 || reason.length > 1000) {
     return fail('Say in a sentence why you want this course (10 to 1000 characters).');
   }
   if (!isText(b['start'], 60)) return fail('Choose a preferred start.');
-  return ok({ courseId: b['courseId'], ...course.value, reason, start: b['start'].trim() });
+  return ok({ courseId: b['courseId'], reason, start: b['start'].trim() });
 }
 
 /** The first bytes each certificate type starts with, so a renamed file can't pass as one. */

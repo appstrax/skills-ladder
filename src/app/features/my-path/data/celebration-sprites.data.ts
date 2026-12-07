@@ -1,8 +1,9 @@
 // Pixel art for the finished-course scenes. One letter per pixel, `.` clear:
 // K outline  Y Pac-Man  W white/dust  S skin  B beard  R red  D denim  A axe steel  H handle
-// G gold. Colours come from the --sprite-* tokens (see completion-celebration.scss).
+// G gold  F fur  T face. Colours come from the --sprite-* tokens (see completion-celebration.scss and
+// rung-celebration.scss).
 
-export const SPRITE_PALETTE = 'KYWSBRDAHG';
+export const SPRITE_PALETTE = 'KYWSBRDAHGFT';
 
 export const PACMAN_OPEN = [
   '....KKKKK....',
@@ -129,6 +130,71 @@ export const SPARKLE = [
   '..G..',
 ];
 
+// Kong, for a finished rung: stands on the rung in his red tie, then throws with his arms up.
+// prettier-ignore
+export const KONG_IDLE = [
+  '.....KKKKKK.....',
+  '....KFFFFFFK....',
+  '...KFFFFFFFFK...',
+  '...KFTTFFTTFK...',
+  '...KFTKTTKTFK...',
+  '...KFTTTTTTFK...',
+  '..KKFFTKKTFFKK..',
+  '.KFFFFFFFFFFFFK.',
+  'KFFFFFKRRKFFFFFK',
+  'KFFKFFFRRFFFKFFK',
+  'KFFKFFRGGRFFKFFK',
+  'KTTKFFRRRRFFKTTK',
+  '.KK.KFFRRFFK.KK.',
+  '...KTTK..KTTK...',
+];
+
+// prettier-ignore
+export const KONG_THROW = [
+  'KTTK........KTTK',
+  'KFFK.KKKKKK.KFFK',
+  '.KFFKFFFFFFKFFK.',
+  '..KFFFFFFFFFFK..',
+  '...KFTTFFTTFK...',
+  '...KFTKTTKTFK...',
+  '...KFTTTTTTFK...',
+  '....KFTKKTFK....',
+  '...KFFFFFFFFK...',
+  '..KFFFKRRKFFFK..',
+  '..KFFFFRRFFFFK..',
+  '..KFFFRGGRFFFK..',
+  '...KFFKRRKFFK...',
+  '...KTTK..KTTK...',
+];
+
+// A barrel seen end on, so turning reads as rolling; the notch at the top shows it turn.
+// prettier-ignore
+export const BARREL = [
+  '...KKKK...',
+  '.KKHKHHKK.',
+  '.KHHBBHHK.',
+  'KHHBHHBHHK',
+  'KHBHHHHBHK',
+  'KHBHHHHBHK',
+  'KHHBHHBHHK',
+  '.KHHBBHHK.',
+  '.KKHHHHKK.',
+  '...KKKK...',
+];
+
+// prettier-ignore
+export const BONK = [
+  'G...W...G',
+  '.G..W..G.',
+  '..GGWGG..',
+  '..GWWWG..',
+  'WWWWRWWWW',
+  '..GWWWG..',
+  '..GGWGG..',
+  '.G..W..G.',
+  'G...W...G',
+];
+
 export const ALL_SPRITES: Record<string, readonly string[]> = {
   PACMAN_OPEN,
   PACMAN_SHUT,
@@ -139,4 +205,8 @@ export const ALL_SPRITES: Record<string, readonly string[]> = {
   FIST,
   BOOT,
   SPARKLE,
+  KONG_IDLE,
+  KONG_THROW,
+  BARREL,
+  BONK,
 };

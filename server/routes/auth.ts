@@ -12,18 +12,15 @@ import { config } from '../config';
 import * as passwords from '../passwords';
 import {
   clearSessionCookie,
+  CSRF_COOKIE,
   readCookie,
   SESSION_COOKIE,
   setCsrfCookie,
   setSessionCookie,
 } from '../security/cookies';
-import { newCsrfToken, requireCsrf } from '../security/csrf';
+import { isCsrfToken, newCsrfToken, requireCsrf } from '../security/csrf';
 import { createSession, deleteSession, getSession } from '../sessions';
-import {
-  createUser,
-  DuplicateUserError,
-  findUserByEmail,
-} from '../users';
+import { createUser, DuplicateUserError, findUserByEmail } from '../users';
 
 export interface AuthDeps {
   hashPassword: typeof passwords.hashPassword;
@@ -77,8 +74,12 @@ const emailOf = (req: Request): string | undefined => {
 export function authRouter(deps: AuthDeps, limits: AuthLimits): Router {
   const router = Router();
 
-  router.get('/csrf', (_req, res) => {
-    const token = newCsrfToken();
+  router.get('/csrf', (req, res) => {
+    // Reuse the browser's token: it fetches one before every change, so a new token per call
+    // would make two changes sent at once refuse each other. Double submit only needs the
+    // header and cookie to match; SameSite=Strict and the Origin check do the rest.
+    const existing = readCookie(req, CSRF_COOKIE);
+    const token = isCsrfToken(existing) ? existing : newCsrfToken();
     setCsrfCookie(res, token);
     res.json({ token });
   });

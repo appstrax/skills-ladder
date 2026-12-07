@@ -65,7 +65,8 @@
                 <a
                   class="rung"
                   [class.is-here]="r.here"
-                  [routerLink]="['/my-path', col.path.id]">
+                  [routerLink]="['/my-path', col.path.id]"
+                  [queryParams]="{ rung: r.num }">
                   <app-node-dot [state]="r.state">{{ r.num }}</app-node-dot>
                   <span class="rung-name">{{ r.name }}</span>
                 </a>

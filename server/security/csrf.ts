@@ -7,6 +7,10 @@ import { CSRF_COOKIE, readCookie } from './cookies';
 
 export const newCsrfToken = () => crypto.randomBytes(32).toString('base64url');
 
+/** A token this server could have issued: 32 random bytes, base64url. */
+export const isCsrfToken = (v: unknown): v is string =>
+  typeof v === 'string' && /^[A-Za-z0-9_-]{43}$/.test(v);
+
 function safeEqual(a: unknown, b: unknown): boolean {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length === 0) return false;
   const x = Buffer.from(a);

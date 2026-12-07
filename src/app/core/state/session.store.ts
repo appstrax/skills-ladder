@@ -9,11 +9,13 @@ import {
 } from '@ngrx/signals';
 
 import type { UserRole } from '@shared/auth-messages';
-import type {
-  LearnerSnapshot,
-  NewCompletionProof,
-  PersonalityResult,
-  ProfileChange,
+import {
+  FEED_XP,
+  type FeedAction,
+  type LearnerSnapshot,
+  type NewCompletionProof,
+  type PersonalityResult,
+  type ProfileChange,
 } from '@shared/learner-api';
 
 import { DEFAULT_PATH_ID } from '../data/career-paths.data';
@@ -38,10 +40,11 @@ import {
   forLearner,
   milestoneReady,
   pathPercent,
+  rungState,
   seedRecords,
   sortedMilestones,
 } from '../utils/path-progress.util';
-import { startOfWeek, toIsoDate } from '../utils/date.util';
+import { utcWeekStart } from '../utils/date.util';
 import { xpFor } from '../utils/tier.util';
 import { ToastService } from '../../shared/components/toast/toast.service';
 
@@ -80,9 +83,14 @@ function seedPath(
   };
 }
 
-/** The Monday of the current week, used to tell whether this week's challenge is done. */
+/** The UTC Monday of the week a YYYY-MM-DD date falls in. */
+function weekOfDay(day: string): string {
+  return utcWeekStart(new Date(`${day}T00:00:00Z`));
+}
+
+/** The UTC Monday of the current week, used to tell whether this week's challenge is done. */
 function weekOf(): string {
-  return toIsoDate(startOfWeek());
+  return utcWeekStart();
 }
 
 interface SessionState {
@@ -109,6 +117,8 @@ interface SessionState {
   seededPaths: string[];
   /** Courses verified since the learner last looked, waiting for their path tree animation. */
   pendingCelebrations: string[];
+  /** Rungs (`<pathId>:<rungIndex>`) finished by a celebrated course, waiting for their scene. */
+  pendingRungCelebrations: string[];
   /** The latest enrolment request per course. */
   enrolmentRequests: EnrolmentRequest[];
   onboarded: boolean;
@@ -129,7 +139,10 @@ interface SessionState {
 }
 
 /** What this browser keeps between visits: view choices, never progress. */
-type PersistedSession = Pick<SessionState, 'role' | 'pendingCelebrations' | 'syncedAt'>;
+type PersistedSession = Pick<
+  SessionState,
+  'role' | 'pendingCelebrations' | 'pendingRungCelebrations' | 'syncedAt'
+>;
 
 function readPersisted(): Partial<PersistedSession> {
   try {
@@ -166,6 +179,9 @@ const initialState: SessionState = {
   role: persisted.role ?? 'employee',
   pendingCelebrations: Array.isArray(persisted.pendingCelebrations)
     ? persisted.pendingCelebrations
+    : [],
+  pendingRungCelebrations: Array.isArray(persisted.pendingRungCelebrations)
+    ? persisted.pendingRungCelebrations.filter((k) => typeof k === 'string')
     : [],
   syncedAt: persisted.syncedAt ?? {},
   notifications: MOCK_NOTIFICATIONS,
@@ -263,8 +279,8 @@ export const SessionStore = signalStore(
           onboarded: snapshot.onboarded,
           personality: snapshot.personality,
           characterId: snapshot.characterId,
-          // The API keeps one 'last challenge' date per learner; the weekly challenge stores its Monday.
-          weeklyDoneOn: snapshot.dailyDoneOn,
+          // The API keeps the date the challenge was last completed; here it counts as that week.
+          weeklyDoneOn: snapshot.dailyDoneOn ? weekOfDay(snapshot.dailyDoneOn) : null,
           bonusXp: snapshot.bonusXp,
           // Never backwards, or the next sync would announce the same decisions again.
           syncedAt: {
@@ -343,29 +359,27 @@ export const SessionStore = signalStore(
           if (!store.canAdmin()) return;
           patchState(store, { role: store.role() === 'admin' ? 'employee' : 'admin' });
         },
+        /**
+         * Picks a path. The first one shows placeholder starting progress at once; the API
+         * builds the same itself and its copy then replaces this one.
+         */
         choosePath(pathId: string): void {
           const path = paths.byId(pathId);
           const seeded =
             path &&
+            store.seededPaths().length === 0 &&
             seedPath(path, {
               courseRecords: store.courseRecords(),
               signedOff: store.signedOff(),
               seededPaths: store.seededPaths(),
             });
           if (seeded) {
-            const { seed, reached, ...progress } = seeded;
+            const { seed: _seed, reached: _reached, ...progress } = seeded;
             patchState(store, { pathId, pathChosen: true, ...progress });
-            const toSend = Object.fromEntries(
-              Object.entries(seed).map(([id, r]) => [
-                id,
-                { title: r.title, xp: r.xp, progress: r.progress },
-              ])
-            );
-            send(() => api.choosePath({ pathId, seed: toSend, seedSignedOff: reached }));
           } else {
             patchState(store, { pathId, pathChosen: true });
-            send(() => api.choosePath({ pathId, seed: {}, seedSignedOff: [] }));
           }
+          send(() => api.choosePath({ pathId }));
         },
         /**
          * Starts a course on the ladder. Any course can be started, whatever rung it's on, once
@@ -380,7 +394,7 @@ export const SessionStore = signalStore(
             finishedOn: null,
           };
           patchState(store, { courseRecords: { ...store.courseRecords(), [course.id]: record } });
-          send(() => api.startCourse(course.id, { title: record.title, xp: record.xp }));
+          send(() => api.startCourse(course.id));
         },
         /**
          * Sends proof that a started course is finished. It stays in progress, without XP, until
@@ -391,8 +405,23 @@ export const SessionStore = signalStore(
         },
         /** The course's path tree animation has played (or was skipped for reduced motion). */
         markCelebrated(courseId: string): void {
+          // A course that finishes its rung queues the rung's own scene.
+          const path = forLearner(paths.byId(store.pathId())!, store.courseRecords());
+          const ri = path.rungs.findIndex((r) => r.courses.some((c) => c.id === courseId));
+          const rungDone = ri >= 0 && rungState(store.courseRecords(), path.rungs[ri]) === 'done';
+          const key = `${path.id}:${ri}`;
           patchState(store, {
             pendingCelebrations: store.pendingCelebrations().filter((id) => id !== courseId),
+            pendingRungCelebrations:
+              rungDone && !store.pendingRungCelebrations().includes(key)
+                ? [...store.pendingRungCelebrations(), key]
+                : store.pendingRungCelebrations(),
+          });
+        },
+        /** The rung's path tree scene has played (or was skipped, or no longer applies). */
+        markRungCelebrated(key: string): void {
+          patchState(store, {
+            pendingRungCelebrations: store.pendingRungCelebrations().filter((k) => k !== key),
           });
         },
         /** Asks an admin for a course. Resolves to an error message, or null when it was sent. */
@@ -401,11 +430,7 @@ export const SessionStore = signalStore(
           reason: string;
           start: string;
         }): Promise<string | null> {
-          const course = catalogue.byId(request.courseId);
-          if (!course) return Promise.resolve('That course is no longer in the catalogue.');
-          return ask(() =>
-            api.requestEnrolment({ ...request, title: course.title, xp: xpFor(course.weight) })
-          );
+          return ask(() => api.requestEnrolment(request));
         },
         /** Withdraws a pending request; earlier decisions stay on record. */
         cancelEnrolment(courseId: string): Promise<string | null> {
@@ -470,23 +495,29 @@ export const SessionStore = signalStore(
         },
         /** Clears this browser's copy on sign out. The progress itself stays on the API. */
         logOut(): void {
-          patchState(store, { ...EMPTY_PROGRESS, role: 'employee', pendingCelebrations: [] });
+          patchState(store, {
+            ...EMPTY_PROGRESS,
+            role: 'employee',
+            pendingCelebrations: [],
+            pendingRungCelebrations: [],
+          });
         },
         /** Records this week's challenge; XP is only awarded the first time each week. */
         completeWeeklyChallenge(xp: number): boolean {
           if (store.weeklyDoneOn() === weekOf()) return false;
           patchState(store, { weeklyDoneOn: weekOf(), bonusXp: store.bonusXp() + xp });
-          // The server adds the XP itself, once per distinct date (here, the week's Monday).
-          sendProfile({ dailyDone: { on: weekOf(), xp } });
+          // The server adds the XP itself, once per week, by its own UTC date.
+          sendProfile({ dailyDone: { xp } });
           return true;
         },
         restartOnboarding(): void {
           patchState(store, { onboarded: false });
           sendProfile({ onboarded: false });
         },
-        addXp(amount: number): void {
-          patchState(store, { bonusXp: store.bonusXp() + amount });
-          sendProfile({ addXp: amount });
+        /** XP for something done on the team feed; the API's answer applies its daily cap. */
+        earnFeedXp(action: FeedAction): void {
+          patchState(store, { bonusXp: store.bonusXp() + FEED_XP[action] });
+          sendProfile({ feedXp: action });
         },
         markNotificationsRead(): void {
           patchState(store, {
@@ -502,6 +533,7 @@ export const SessionStore = signalStore(
         const snapshot: PersistedSession = {
           role: store.role(),
           pendingCelebrations: store.pendingCelebrations(),
+          pendingRungCelebrations: store.pendingRungCelebrations(),
           syncedAt: store.syncedAt(),
         };
         try {

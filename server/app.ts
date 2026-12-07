@@ -14,6 +14,7 @@ import { adminRouter } from './routes/admin';
 import { authRouter, type AuthDeps } from './routes/auth';
 import { mentorsRouter } from './routes/mentors';
 import { notificationsRouter, usersRouter } from './routes/people';
+import { catalogueRouter } from './routes/catalogue';
 import { COMPLETION_BODY_LIMIT, learnerRouter } from './routes/learner';
 import { requireCsrf } from './security/csrf';
 import { requireUser } from './security/require-user';
@@ -116,6 +117,7 @@ export function buildApp(options: AppOptions = {}): express.Express {
   app.use('/api/notifications', notificationsRouter());
   app.use('/api/admin', adminRouter());
   app.use('/api/me/learner', learnerRouter());
+  app.use('/api/catalogue', catalogueRouter());
   app.use('/api', (_req, res) => {
     res.status(404).json({ errors: { form: 'Not found.' } });
   });

@@ -253,6 +253,21 @@ describe('auth API', () => {
       assert.equal(none.status, 403);
       assert.deepEqual(await query('SELECT id FROM users'), []);
     });
+
+    // The browser fetches a token before every change. Two changes sent at once each fetch one;
+    // the first change must still be accepted once the second fetch has answered.
+    it('keeps a browser’s token when it asks for one again', async () => {
+      const { agent, post, token } = await client();
+      const again = (await agent.get('/api/auth/csrf')).body.token;
+      assert.equal(again, token);
+      assert.equal((await post('/api/auth/signup', body(), token)).status, 201);
+    });
+
+    it('gives a browser without a token a new one', async () => {
+      const first = await client();
+      const second = await client();
+      assert.notEqual(first.token, second.token);
+    });
   });
 
   describe('login, me and logout', () => {

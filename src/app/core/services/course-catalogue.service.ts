@@ -1,81 +1,69 @@
-import { computed, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 
-import { SEED_CATEGORIES, SEED_COURSES, slug } from '../data/career-paths.data';
+import type { Catalogue, CourseInput, StoredLadder } from '@shared/catalogue';
+
+import { SEED_CATEGORIES, SEED_COURSES, SEED_LADDERS } from '../data/career-paths.data';
 import { CatalogueCourse, CourseCategory } from '../models';
-import { validWeight } from '../utils/tier.util';
+import { ApiError } from './api-client';
+import { CatalogueApiService } from './catalogue-api.service';
 
-const STORAGE_KEY = 'skills-ladder.catalogue';
+export type { CourseInput };
 
-/** Admin changes on top of the seeded catalogue: edited or added courses, added categories. */
-interface CatalogueEdits {
-  courses: Record<string, CatalogueCourse>;
-  categories: CourseCategory[];
+/** What a change resolves to: the error to show, or null when it was saved. */
+export type SaveResult = string | null;
+
+const messageOf = (error: unknown): string =>
+  error instanceof ApiError ? error.message : 'Something went wrong. Try again.';
+
+function clean(input: CourseInput): CourseInput {
+  return {
+    ...input,
+    title: input.title.trim(),
+    provider: input.provider.trim(),
+    link: input.link.trim(),
+    description: input.description.trim(),
+    hours: input.hours.trim(),
+  };
 }
 
-const isText = (v: unknown): v is string => typeof v === 'string';
-
-function isCourse(c: CatalogueCourse | null, id: string): boolean {
-  return (
-    !!c &&
-    c.id === id &&
-    isText(c.title) &&
-    isText(c.categoryId) &&
-    validWeight(c.weight) &&
-    isText(c.provider) &&
-    isText(c.link) &&
-    isText(c.description) &&
-    Number.isFinite(c.price) &&
-    isText(c.hours) &&
-    Number.isInteger(c.lessons) &&
-    typeof c.certificate === 'boolean' &&
-    typeof c.archived === 'boolean'
-  );
-}
-
-/** Saved edits; anything malformed is ignored rather than breaking the catalogue. */
-function readEdits(): CatalogueEdits {
-  try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<CatalogueEdits>;
-    const courses = raw.courses && typeof raw.courses === 'object' ? raw.courses : {};
-    return {
-      courses: Object.fromEntries(Object.entries(courses).filter(([id, c]) => isCourse(c, id))),
-      categories: Array.isArray(raw.categories)
-        ? raw.categories.filter((c) => isText(c?.id) && isText(c.name))
-        : [],
-    };
-  } catch {
-    return { courses: {}, categories: [] };
-  }
-}
-
-/** Form input for a new or edited course; the id and archived flag are managed here. */
-export type CourseInput = Omit<CatalogueCourse, 'id' | 'archived'>;
+/** Shown for an admin change made before the catalogue has come from the API. */
+const NOT_LOADED = 'The catalogue hasn’t loaded yet. Refresh the page and try again.';
 
 /**
- * The company course catalogue. Every course exists here once; paths reference courses by id.
- * Placeholder: seeded from static data, with admin edits kept in this browser's storage.
- * Replace internals with ApiService calls once courses live in the database.
+ * The company course catalogue and the career path ladders, from the API. Every course exists
+ * once; paths reference courses by id. Shows the default catalogue until the API answers, and
+ * takes the API's copy after every admin change, so everyone sees the same ladders.
+ *
+ * Admin changes wait for the API's copy: one built on the defaults would overwrite every change
+ * admins have made. Replies are numbered when sent, and one older than the copy shown is
+ * dropped, so a slow reload can't bring back a ladder from before a save.
  */
 @Injectable({ providedIn: 'root' })
 export class CourseCatalogueService {
-  private readonly edits = signal(readEdits());
+  private readonly api = inject(CatalogueApiService);
+
+  private readonly catalogue = signal<Catalogue>({
+    categories: SEED_CATEGORIES,
+    courses: SEED_COURSES,
+    paths: SEED_LADDERS,
+  });
+  /** The API's copy has been shown at least once. */
+  private readonly loaded = signal(false);
+  private sent = 0;
+  private shown = 0;
 
   /** Every course, archived ones included (paths may still use them). */
-  readonly courses = computed<readonly CatalogueCourse[]>(() => {
-    const edited = this.edits().courses;
-    const seedIds = new Set(SEED_COURSES.map((c) => c.id));
-    return [
-      ...SEED_COURSES.map((c) => edited[c.id] ?? c),
-      ...Object.values(edited).filter((c) => !seedIds.has(c.id)),
-    ];
-  });
+  readonly courses = computed<readonly CatalogueCourse[]>(() => this.catalogue().courses);
 
   /** Courses people can browse and add to paths. */
   readonly active = computed(() => this.courses().filter((c) => !c.archived));
 
   readonly categories = computed<readonly CourseCategory[]>(() =>
-    [...SEED_CATEGORIES, ...this.edits().categories].sort((a, b) => a.name.localeCompare(b.name))
+    [...this.catalogue().categories].sort((a, b) => a.name.localeCompare(b.name))
   );
+
+  /** The ladders as stored: rungs list course ids. */
+  readonly ladders = computed<readonly StoredLadder[]>(() => this.catalogue().paths);
 
   private readonly byIdMap = computed(() => new Map(this.courses().map((c) => [c.id, c])));
   private readonly categoryMap = computed(
@@ -90,90 +78,88 @@ export class CourseCatalogueService {
     return this.categoryMap().get(id) ?? 'Uncategorised';
   }
 
-  /** Adds a course and returns it. */
-  add(input: CourseInput): CatalogueCourse {
-    const suffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    const course: CatalogueCourse = { ...clean(input), id: `course-${suffix}`, archived: false };
-    this.saveCourse(course);
-    return course;
+  /** Loads the catalogue. Keeps what's shown if the API can't answer. */
+  async load(): Promise<void> {
+    try {
+      // Only a whole catalogue replaces what's shown.
+      await this.numbered(
+        () => this.api.get(),
+        (c) => c,
+        (c) => [c.paths, c.courses, c.categories].every(Array.isArray)
+      );
+    } catch {
+      // unreachable or signed out – what's shown stays until the next load
+    }
   }
 
-  update(id: string, input: CourseInput): void {
-    const existing = this.byId(id);
-    if (existing) this.saveCourse({ ...existing, ...clean(input) });
+  /** Adds a course; resolves to it, or to the error to show. */
+  async add(input: CourseInput): Promise<CatalogueCourse | string> {
+    if (!this.loaded()) return NOT_LOADED;
+    try {
+      const { course } = await this.numbered(
+        () => this.api.addCourse(clean(input)),
+        (r) => r.catalogue
+      );
+      return course;
+    } catch (error) {
+      return messageOf(error);
+    }
   }
 
-  /**
-   * Adds courses that existed only on a ladder (saved before the catalogue), keeping their ids
-   * so learners' progress still matches. Courses already in the catalogue are left alone.
-   */
-  importLegacy(courses: { id: string; title: string; weight: number }[]): void {
-    const missing = courses.filter((c) => !this.byId(c.id));
-    if (!missing.length) return;
-    const categoryId = this.addCategory('Imported from ladders').id;
-    const added = Object.fromEntries(
-      missing.map((c): [string, CatalogueCourse] => [
-        c.id,
-        {
-          id: c.id,
-          title: c.title,
-          categoryId,
-          weight: validWeight(c.weight) ? c.weight : 3,
-          provider: '',
-          link: '',
-          description: '',
-          price: 0,
-          hours: '1h',
-          lessons: 1,
-          certificate: false,
-          archived: false,
-        },
-      ])
-    );
-    this.persist({ ...this.edits(), courses: { ...this.edits().courses, ...added } });
+  update(id: string, input: CourseInput): Promise<SaveResult> {
+    return this.save(() => this.api.updateCourse(id, clean(input)));
   }
 
   /** Archived courses leave the catalogue and picker but stay on paths that use them. */
-  setArchived(id: string, archived: boolean): void {
-    const existing = this.byId(id);
-    if (existing) this.saveCourse({ ...existing, archived });
+  setArchived(id: string, archived: boolean): Promise<SaveResult> {
+    return this.save(() => this.api.setArchived(id, archived));
   }
 
-  /** Adds a category, or returns the existing one with the same name. */
-  addCategory(name: string): CourseCategory {
-    const trimmed = name.trim();
-    const existing = this.categories().find((c) => c.name.toLowerCase() === trimmed.toLowerCase());
-    if (existing) return existing;
-    // A readable id when the name gives one that's free; otherwise a generated one.
-    const base = slug(trimmed);
-    const taken = (id: string) => this.categories().some((c) => c.id === id);
-    const id = base && !taken(base) ? base : `category-${Date.now().toString(36)}`;
-    const category = { id, name: trimmed };
-    this.persist({ ...this.edits(), categories: [...this.edits().categories, category] });
-    return category;
-  }
-
-  private saveCourse(course: CatalogueCourse): void {
-    this.persist({ ...this.edits(), courses: { ...this.edits().courses, [course.id]: course } });
-  }
-
-  private persist(edits: CatalogueEdits): void {
-    this.edits.set(edits);
+  /** Adds a category, or finds the one with that name; resolves to it, or to the error. */
+  async addCategory(name: string): Promise<CourseCategory | string> {
+    if (!this.loaded()) return NOT_LOADED;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(edits));
-    } catch {
-      // storage unavailable (private mode) – edits last until reload
+      const { category } = await this.numbered(
+        () => this.api.addCategory(name.trim()),
+        (r) => r.catalogue
+      );
+      return category;
+    } catch (error) {
+      return messageOf(error);
     }
   }
-}
 
-function clean(input: CourseInput): CourseInput {
-  return {
-    ...input,
-    title: input.title.trim(),
-    provider: input.provider.trim(),
-    link: input.link.trim(),
-    description: input.description.trim(),
-    hours: input.hours.trim(),
-  };
+  /** Replaces a path's ladder for everyone. */
+  saveLadder(ladder: StoredLadder): Promise<SaveResult> {
+    return this.save(() => this.api.saveLadder(ladder));
+  }
+
+  private async save(call: () => Promise<Catalogue>): Promise<SaveResult> {
+    if (!this.loaded()) return NOT_LOADED;
+    try {
+      await this.numbered(call, (c) => c);
+      return null;
+    } catch (error) {
+      // Refused as out of date: take the newer copy, so the next change starts from it.
+      if (error instanceof ApiError && error.status === 409) void this.load();
+      return messageOf(error);
+    }
+  }
+
+  /** Sends a call and shows the catalogue its reply carries, unless a newer one is shown. */
+  private async numbered<T>(
+    call: () => Promise<T>,
+    catalogueOf: (reply: T) => Catalogue,
+    usable: (c: Catalogue) => boolean = () => true
+  ): Promise<T> {
+    const n = ++this.sent;
+    const reply = await call();
+    const catalogue = catalogueOf(reply);
+    if (n > this.shown && usable(catalogue)) {
+      this.shown = n;
+      this.catalogue.set(catalogue);
+      this.loaded.set(true);
+    }
+    return reply;
+  }
 }

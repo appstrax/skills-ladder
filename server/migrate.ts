@@ -3,11 +3,16 @@ import path from 'node:path';
 
 import mysql from 'mysql2/promise';
 
+import { seedCatalogue } from './catalogue';
 import { config } from './config';
+import { pool } from './db';
 
 const MIGRATIONS_DIR = path.resolve(__dirname, '../db/migrations');
 
-/** Applies unapplied `db/migrations/*.sql` files in name order and returns the ones it ran. */
+/**
+ * Applies unapplied `db/migrations/*.sql` files in name order, fills an empty catalogue with the
+ * defaults, and returns what it did.
+ */
 export async function migrate(): Promise<string[]> {
   const connection = await mysql.createConnection({
     host: config.db.host,
@@ -43,6 +48,8 @@ export async function migrate(): Promise<string[]> {
   } finally {
     await connection.end();
   }
+  // An empty catalogue gets the default courses and ladders, once.
+  if (await seedCatalogue()) applied.push('default catalogue');
   return applied;
 }
 
@@ -54,5 +61,6 @@ if (require.main === module) {
     .catch((error: Error) => {
       console.error(`Migration failed: ${error.message}`);
       process.exitCode = 1;
-    });
+    })
+    .finally(() => pool.end());
 }

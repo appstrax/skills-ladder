@@ -281,11 +281,11 @@ export class CourseDetails {
   }
 
   /** Archived courses leave the catalogue and the path picker, but stay on paths using them. */
-  setArchived(archived: boolean): void {
+  async setArchived(archived: boolean): Promise<void> {
     if (!this.session.isAdmin()) return;
-    this.catalogue.setArchived(this.id(), archived);
+    const failed = await this.catalogue.setArchived(this.id(), archived);
     this.confirmingArchive.set(false);
-    this.toast.show(archived ? 'Course archived' : 'Course restored', 'info');
+    this.toast.show(failed ?? (archived ? 'Course archived' : 'Course restored'), 'info');
   }
 
   async cancelRequest(): Promise<void> {

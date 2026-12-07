@@ -16,23 +16,32 @@ import {
   inject,
   Injector,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
 } from '@angular/core';
 
 import { CareerPath, ProgressState } from '../../../../core/models';
+import { SessionStore } from '../../../../core/state/session.store';
 import { AHEAD_LABEL, PROGRESS_LABEL } from '../../../../core/utils/path-progress.util';
 import { Icon } from '../../../../shared/components/icon/icon';
 import { InView } from '../../../../shared/directives/in-view';
 import { Celebration } from '../../models/celebration.model';
-import { TreeContext, TreeCourseNode } from '../../models/path-tree.model';
+import { TreeContext, TreeCourseNode, TreeRung } from '../../models/path-tree.model';
 import { CelebrationScheduler } from '../../services/celebration-scheduler';
-import { cardLook, prefersReducedMotion, previewTargetId } from '../../utils/celebration.util';
+import {
+  cardLook,
+  prefersReducedMotion,
+  previewTargetId,
+  rungKey,
+} from '../../utils/celebration.util';
 import { glideOffsets, Point } from '../../utils/glide.util';
 import { buildTree } from '../../utils/path-tree.util';
+import { initialFolded, readFolded, writeFolded } from '../../utils/rung-fold.util';
 import { CompletionCelebration } from '../completion-celebration/completion-celebration';
 import { NodeDot } from '../node-dot/node-dot';
+import { BarrelTarget, barrelTarget, RungCelebration } from '../rung-celebration/rung-celebration';
 
 /** A course dragged to a new place: the rung it landed on and its index there. */
 export interface CourseDrop {
@@ -48,6 +57,8 @@ const GLIDE_MS = 260;
  * A path drawn as a tree: rungs on the trunk, one branch per course. In edit mode (admins)
  * courses can be dragged within and between rungs, gliding into place on drop, and each rung gets
  * an add slot. A newly finished course plays a retro scene the first time its card is on screen.
+ * Rungs fold away to their header; finished ones start folded. A rung the learner has just
+ * finished gets Kong's barrel scene once its header is on screen, then folds.
  */
 @Component({
   selector: 'app-path-tree-view',
@@ -60,6 +71,7 @@ const GLIDE_MS = 260;
     InView,
     NodeDot,
     CompletionCelebration,
+    RungCelebration,
   ],
   providers: [CelebrationScheduler],
   templateUrl: './path-tree-view.html',
@@ -70,12 +82,15 @@ export class PathTreeView {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   protected readonly scheduler = inject(CelebrationScheduler);
+  private readonly session = inject(SessionStore);
 
   readonly path = input.required<CareerPath>();
   readonly context = input.required<TreeContext>();
   readonly editable = input(false);
   /** Course or stage id to highlight while it's open in a panel. */
   readonly selectedId = input<string | null>(null);
+  /** Its drawer is open: the selected card stays bright and dims the rest of the page itself. */
+  readonly spotlight = input(false);
   /** Finished courses still waiting for their scene. */
   readonly celebrating = input<readonly string[]>([]);
   /** Something covers the tree (e.g. the course drawer), so scenes would play unseen. */
@@ -91,6 +106,31 @@ export class PathTreeView {
   readonly aheadLabel = AHEAD_LABEL;
 
   readonly tree = computed(() => buildTree(this.path(), this.context()));
+
+  /** Indexes of this path's rungs waiting for their finished-rung scene. */
+  private readonly pendingRungs = computed(() => {
+    const prefix = `${this.path().id}:`;
+    return this.session
+      .pendingRungCelebrations()
+      .filter((k) => k.startsWith(prefix))
+      .map((k) => Number(k.slice(prefix.length)));
+  });
+  /** Folded rung indexes as the viewer left them; reseeded only for another path. */
+  private readonly folded = linkedSignal({
+    source: () => this.path().id,
+    computation: (id) => untracked(() => initialFolded(this.tree(), readFolded(id), [])),
+  });
+  /** Rungs held open so their scenes can be seen: Kong's, or a course's still to play. */
+  private readonly heldOpen = computed(() => {
+    const celebrating = new Set(this.celebrating());
+    const held = new Set(this.pendingRungs());
+    for (const r of this.tree())
+      if (r.courses.some((c) => celebrating.has(c.id))) held.add(r.index);
+    return held;
+  });
+
+  /** Rung headers reported at least half on screen. */
+  private readonly visibleRungs = signal<ReadonlySet<number>>(new Set());
 
   /** Course cards reported at least half on screen. */
   private readonly visible = signal<ReadonlySet<string>>(new Set());
@@ -113,6 +153,16 @@ export class PathTreeView {
       const ready = this.onScreen().filter((id) => pending.includes(id));
       untracked(() => ready.forEach((id) => this.scheduler.celebrate(id)));
     });
+    // A finished rung waits until its header is on screen and its courses' scenes are over.
+    effect(() => {
+      if (this.editable() || this.paused()) return;
+      const rungs = this.tree();
+      const busy = new Set([...this.celebrating(), ...this.scheduler.playing().keys()]);
+      const ready = this.pendingRungs().filter(
+        (ri) => this.visibleRungs().has(ri) && !rungs[ri]?.courses.some((c) => busy.has(c.id))
+      );
+      untracked(() => ready.forEach((ri) => this.playRung(ri)));
+    });
     effect(() => {
       const request = this.previewing();
       if (request && this.onScreen().includes(request.id)) {
@@ -122,6 +172,37 @@ export class PathTreeView {
         });
       }
     });
+  }
+
+  /** The line under a rung's name; the rung header template's context is untyped. */
+  rungCaption(r: TreeRung): string {
+    const n = r.courses.length;
+    return [
+      `Rung ${r.index + 1}`,
+      this.labels[r.state],
+      ...(r.here ? ['You are here'] : []),
+      ...(this.isFolded(r.index) ? [`${n} ${n === 1 ? 'course' : 'courses'}`] : []),
+    ].join(' · ');
+  }
+
+  /** Editing shows every rung, so courses can be dragged between them. */
+  isFolded(rungIndex: number): boolean {
+    return !this.editable() && this.folded().has(rungIndex) && !this.heldOpen().has(rungIndex);
+  }
+
+  toggleRung(rungIndex: number): void {
+    const next = new Set(this.folded());
+    if (!next.delete(rungIndex)) next.add(rungIndex);
+    this.setFolded(next);
+  }
+
+  fold(rungIndex: number): void {
+    this.setFolded(new Set(this.folded()).add(rungIndex));
+  }
+
+  private setFolded(folded: Set<number>): void {
+    this.folded.set(folded);
+    writeFolded(this.path().id, folded);
   }
 
   look(c: TreeCourseNode): ProgressState {
@@ -135,6 +216,100 @@ export class PathTreeView {
       if (inView) next.add(id);
       else next.delete(id);
       return next;
+    });
+  }
+
+  rungInView(rungIndex: number, inView: boolean): void {
+    this.visibleRungs.update((v) => {
+      const next = new Set(v);
+      if (inView) next.add(rungIndex);
+      else next.delete(rungIndex);
+      return next;
+    });
+  }
+
+  /** Kong's scene over a rung waiting for it, then the rung folds. */
+  private playRung(rungIndex: number): void {
+    const key = rungKey(this.path().id, rungIndex);
+    const rung = this.tree()[rungIndex];
+    // The ladder changed since the rung was finished: nothing left to celebrate there.
+    if (rung?.state !== 'done') {
+      this.session.markRungCelebrated(key);
+      return;
+    }
+    const done = rung.courses.filter((c) => c.state === 'done').map((c) => c.id);
+    this.scheduler.celebrateRung(rungIndex, this.barrels(rungIndex, done), () => {
+      this.fold(rungIndex);
+      this.session.markRungCelebrated(key);
+    });
+  }
+
+  /** Opens the course's rung if it's folded and scrolls the course to the middle of the screen. */
+  reveal(courseId: string): void {
+    const rung = this.tree().find((r) => r.courses.some((c) => c.id === courseId));
+    if (rung)
+      this.openAndScroll(rung.index, `[data-course-id="${CSS.escape(courseId)}"]`, 'center');
+  }
+
+  /** Opens a rung if it's folded and scrolls its header to the top, below the top bar. */
+  revealRung(rungIndex: number): void {
+    if (this.tree()[rungIndex])
+      this.openAndScroll(rungIndex, `[data-rung="${rungIndex}"]`, 'start');
+  }
+
+  private openAndScroll(rungIndex: number, selector: string, block: ScrollLogicalPosition): void {
+    if (this.isFolded(rungIndex)) this.toggleRung(rungIndex);
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector(selector)
+          ?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block }),
+      { injector: this.injector }
+    );
+  }
+
+  /**
+   * Plays Kong's scene on the learner's rung (or the first) for admins to check: a barrel for
+   * every course, finished or not, then the rung folds. Progress is left alone.
+   */
+  previewRung(): void {
+    const rung = this.tree().find((r) => r.here) ?? this.tree()[0];
+    if (!rung) return;
+    const next = new Set(this.folded());
+    next.delete(rung.index);
+    this.setFolded(next);
+    // Unfolding changes the layout, so measure once it has rendered.
+    afterNextRender(
+      () => {
+        this.host.nativeElement.querySelector(`[data-rung="${rung.index}"]`)?.scrollIntoView({
+          behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+          block: 'start',
+        });
+        const ids = rung.courses.map((c) => c.id);
+        this.scheduler.celebrateRung(rung.index, this.barrels(rung.index, ids), () =>
+          this.fold(rung.index)
+        );
+      },
+      { injector: this.injector }
+    );
+  }
+
+  /** Where each course's barrel lands, from the top centre of the rung's header. */
+  private barrels(rungIndex: number, courseIds: readonly string[]): BarrelTarget[] {
+    const box = this.host.nativeElement.querySelector(`[data-rung="${rungIndex}"]`);
+    if (!box) return [];
+    const { left, width, top } = box.getBoundingClientRect();
+    const cards = this.cards();
+    return courseIds.flatMap((id) => {
+      const card = cards.get(id)?.getBoundingClientRect();
+      return card
+        ? [
+            barrelTarget(
+              { x: left + width / 2, y: top },
+              { x: card.left + card.width / 2, y: card.top + card.height / 2 }
+            ),
+          ]
+        : [];
     });
   }
 

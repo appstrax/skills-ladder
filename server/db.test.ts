@@ -11,6 +11,13 @@ describe('database and migrations', () => {
     assert.match(config.db.name, /_test$/);
     await pool.query('SET FOREIGN_KEY_CHECKS = 0');
     const tables = [
+      'path_milestones',
+      'path_rung_courses',
+      'path_rungs',
+      'path_categories',
+      'career_paths',
+      'courses',
+      'course_categories',
       'certificate_files',
       'course_completions',
       'enrolment_requests',
@@ -53,6 +60,10 @@ describe('database and migrations', () => {
       '0009_create_notifications.sql',
       '0010_add_user_role.sql',
       '0011_create_learner_progress.sql',
+      '0012_create_catalogue.sql',
+      '0013_add_feed_xp.sql',
+      '0014_add_path_version.sql',
+      'default catalogue',
     ]);
     assert.deepEqual(await migrate(), []);
   });
