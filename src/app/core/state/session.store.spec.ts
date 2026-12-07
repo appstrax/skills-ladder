@@ -4,7 +4,7 @@ import { DEFAULT_PATH_ID } from '../data/career-paths.data';
 import { COMPANY_COURSES } from '../data/company-courses.data';
 import { CareerPathsService } from '../services/career-paths.service';
 import { SessionStore } from './session.store';
-import { finishVerified } from './session.store.testing';
+import { finishVerified, snapshotOf } from './session.store.testing';
 
 describe('SessionStore completion celebrations', () => {
   let store: InstanceType<typeof SessionStore>;
@@ -124,5 +124,31 @@ describe('SessionStore my path', () => {
     expect(store.myPathId()).toBeNull();
     store.choosePath(DEFAULT_PATH_ID);
     expect(store.myPathId()).toBe(DEFAULT_PATH_ID);
+  });
+});
+
+describe('SessionStore daily challenge', () => {
+  // The specs are type-checked without Node's types; the runner is Node, though.
+  const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } })
+    .process.env;
+  const zone = env['TZ'];
+
+  afterEach(() => {
+    env['TZ'] = zone;
+    vi.useRealTimers();
+  });
+
+  // The API counts the challenge by its own (UTC) date. Just after midnight in South Africa it's
+  // still yesterday in UTC, so yesterday's challenge must still show as done.
+  it('goes by the API’s day, not the browser’s local one', () => {
+    env['TZ'] = 'Africa/Johannesburg';
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-07T23:30:00Z'));
+    expect(new Date().getDate()).toBe(8);
+
+    const store = TestBed.inject(SessionStore);
+    store.hydrate(snapshotOf(store, { dailyDoneOn: '2026-12-07' }));
+    expect(store.dailyDone()).toBe(true);
+    expect(store.completeDailyChallenge(50)).toBe(false);
   });
 });

@@ -82,10 +82,12 @@ function seedPath(
   };
 }
 
-/** Local calendar date as YYYY-MM-DD, used to tell whether today's challenge is done. */
+/**
+ * Today as YYYY-MM-DD, by the UTC calendar the API counts the daily challenge with. A local date
+ * would disagree with the API for a couple of hours around midnight.
+ */
 function today(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return new Date().toISOString().slice(0, 10);
 }
 
 interface SessionState {
