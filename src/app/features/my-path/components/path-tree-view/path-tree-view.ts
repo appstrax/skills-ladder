@@ -16,21 +16,24 @@ import {
   inject,
   Injector,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
 } from '@angular/core';
 
 import { CareerPath, ProgressState } from '../../../../core/models';
+import { SessionStore } from '../../../../core/state/session.store';
 import { AHEAD_LABEL, PROGRESS_LABEL } from '../../../../core/utils/path-progress.util';
 import { Icon } from '../../../../shared/components/icon/icon';
 import { InView } from '../../../../shared/directives/in-view';
 import { Celebration } from '../../models/celebration.model';
-import { TreeContext, TreeCourseNode } from '../../models/path-tree.model';
+import { TreeContext, TreeCourseNode, TreeRung } from '../../models/path-tree.model';
 import { CelebrationScheduler } from '../../services/celebration-scheduler';
 import { cardLook, prefersReducedMotion, previewTargetId } from '../../utils/celebration.util';
 import { glideOffsets, Point } from '../../utils/glide.util';
 import { buildTree } from '../../utils/path-tree.util';
+import { initialFolded, readFolded, writeFolded } from '../../utils/rung-fold.util';
 import { CompletionCelebration } from '../completion-celebration/completion-celebration';
 import { NodeDot } from '../node-dot/node-dot';
 
@@ -48,6 +51,7 @@ const GLIDE_MS = 260;
  * A path drawn as a tree: rungs on the trunk, one branch per course. In edit mode (admins)
  * courses can be dragged within and between rungs, gliding into place on drop, and each rung gets
  * an add slot. A newly finished course plays a retro scene the first time its card is on screen.
+ * Rungs fold away to their header; finished ones start folded.
  */
 @Component({
   selector: 'app-path-tree-view',
@@ -70,6 +74,7 @@ export class PathTreeView {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   protected readonly scheduler = inject(CelebrationScheduler);
+  private readonly session = inject(SessionStore);
 
   readonly path = input.required<CareerPath>();
   readonly context = input.required<TreeContext>();
@@ -91,6 +96,21 @@ export class PathTreeView {
   readonly aheadLabel = AHEAD_LABEL;
 
   readonly tree = computed(() => buildTree(this.path(), this.context()));
+
+  /** Indexes of this path's rungs waiting for their finished-rung scene. */
+  private readonly pendingRungs = computed(() => {
+    const prefix = `${this.path().id}:`;
+    return this.session
+      .pendingRungCelebrations()
+      .filter((k) => k.startsWith(prefix))
+      .map((k) => Number(k.slice(prefix.length)));
+  });
+  /** Folded rung indexes; reseeded from storage when the path or its waiting scenes change. */
+  private readonly folded = linkedSignal({
+    source: () => `${this.path().id}|${this.pendingRungs().join(',')}`,
+    computation: () =>
+      untracked(() => initialFolded(this.tree(), readFolded(this.path().id), this.pendingRungs())),
+  });
 
   /** Course cards reported at least half on screen. */
   private readonly visible = signal<ReadonlySet<string>>(new Set());
@@ -122,6 +142,37 @@ export class PathTreeView {
         });
       }
     });
+  }
+
+  /** The line under a rung's name; the rung header template's context is untyped. */
+  rungCaption(r: TreeRung): string {
+    const n = r.courses.length;
+    return [
+      `Rung ${r.index + 1}`,
+      this.labels[r.state],
+      ...(r.here ? ['You are here'] : []),
+      ...(this.isFolded(r.index) ? [`${n} ${n === 1 ? 'course' : 'courses'}`] : []),
+    ].join(' · ');
+  }
+
+  /** Editing shows every rung, so courses can be dragged between them. */
+  isFolded(rungIndex: number): boolean {
+    return !this.editable() && this.folded().has(rungIndex);
+  }
+
+  toggleRung(rungIndex: number): void {
+    const next = new Set(this.folded());
+    if (!next.delete(rungIndex)) next.add(rungIndex);
+    this.setFolded(next);
+  }
+
+  fold(rungIndex: number): void {
+    this.setFolded(new Set(this.folded()).add(rungIndex));
+  }
+
+  private setFolded(folded: Set<number>): void {
+    this.folded.set(folded);
+    writeFolded(this.path().id, folded);
   }
 
   look(c: TreeCourseNode): ProgressState {

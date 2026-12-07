@@ -14,6 +14,7 @@ import { PathTreeView } from './path-tree-view';
   template: `<app-path-tree-view
     [path]="path"
     [context]="context()"
+    [editable]="editable()"
     [celebrating]="session.pendingCelebrations()"
     [paused]="paused()" />`,
 })
@@ -21,6 +22,7 @@ class Host {
   readonly session = inject(SessionStore);
   readonly path = inject(CareerPathsService).byId(DEFAULT_PATH_ID)!;
   readonly paused = signal(false);
+  readonly editable = signal(false);
   context(): TreeContext {
     return { records: this.session.courseRecords(), signedOff: [], mine: true };
   }
@@ -82,5 +84,68 @@ describe('PathTreeView celebrations', () => {
     fixture.componentInstance.paused.set(false);
     await fixture.whenStable();
     expect(markCelebrated).not.toHaveBeenCalled();
+  });
+});
+
+describe('PathTreeView folding', () => {
+  async function render(): Promise<{ fixture: ComponentFixture<Host>; tree: PathTreeView }> {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    return { fixture, tree: fixture.debugElement.children[0].componentInstance };
+  }
+
+  function el(fixture: ComponentFixture<Host>): HTMLElement {
+    return fixture.nativeElement;
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    const session = TestBed.inject(SessionStore);
+    session.skipCompanyOnboarding();
+    session.choosePath(DEFAULT_PATH_ID);
+  });
+
+  it('starts finished rungs folded', async () => {
+    const { fixture, tree } = await render();
+    const rungs = tree.tree();
+    expect(rungs.some((r) => r.state === 'done')).toBe(true);
+    for (const r of rungs) expect(tree.isFolded(r.index)).toBe(r.state === 'done');
+    const open = rungs.filter((r) => r.state !== 'done').length;
+    expect(el(fixture).querySelectorAll('.rung-courses').length).toBe(open);
+  });
+
+  it('toggles a rung and remembers it', async () => {
+    const first = await render();
+    const ri = first.tree.tree().find((r) => r.state !== 'done')!.index;
+    first.tree.toggleRung(ri);
+    expect(first.tree.isFolded(ri)).toBe(true);
+    first.fixture.destroy();
+
+    const again = await render();
+    expect(again.tree.isFolded(ri)).toBe(true);
+    again.tree.toggleRung(ri);
+    expect(again.tree.isFolded(ri)).toBe(false);
+  });
+
+  it('shows every rung open while editing', async () => {
+    const { fixture, tree } = await render();
+    fixture.componentInstance.editable.set(true);
+    await fixture.whenStable();
+    for (const r of tree.tree()) expect(tree.isFolded(r.index)).toBe(false);
+    expect(el(fixture).querySelectorAll('.rung-courses').length).toBe(tree.tree().length);
+    expect(el(fixture).querySelector('.rung-toggle')).toBeNull();
+  });
+
+  it('says on the rung header whether it is open', async () => {
+    const { fixture, tree } = await render();
+    const toggles = el(fixture).querySelectorAll<HTMLButtonElement>('.rung-toggle');
+    tree
+      .tree()
+      .forEach((r, i) =>
+        expect(toggles[i].getAttribute('aria-expanded')).toBe(String(r.state !== 'done'))
+      );
+    toggles[0].click();
+    await fixture.whenStable();
+    expect(toggles[0].getAttribute('aria-expanded')).toBe(String(tree.tree()[0].state === 'done'));
   });
 });
