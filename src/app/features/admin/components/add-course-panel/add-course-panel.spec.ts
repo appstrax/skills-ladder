@@ -13,7 +13,7 @@ describe('AddCoursePanel', () => {
   let paths: CareerPathsService;
   let catalogue: CourseCatalogueService;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     localStorage.clear();
     TestBed.configureTestingModule({
       providers: [
@@ -23,6 +23,8 @@ describe('AddCoursePanel', () => {
     });
     paths = TestBed.inject(CareerPathsService);
     catalogue = TestBed.inject(CourseCatalogueService);
+    // As the app shell does: admin changes wait for the API's copy of the catalogue.
+    await catalogue.load();
     panel = TestBed.createComponent(AddCoursePanel).componentInstance;
   });
 

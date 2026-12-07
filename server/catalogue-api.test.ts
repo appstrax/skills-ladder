@@ -60,8 +60,9 @@ async function account(app: ReturnType<typeof buildApp>, first: string, admin = 
 
 const PATH = SEED_LADDERS.find((p) => p.id === 'customer-rollout')!;
 /** A ladder to compare: its categories are a set, in no particular order. */
+/** A ladder's content, leaving out the save counter. */
 const comparable = (p: StoredLadder | undefined) =>
-  p && { ...p, categoryIds: [...p.categoryIds].sort() };
+  p && { ...p, version: undefined, categoryIds: [...p.categoryIds].sort() };
 const NEW_COURSE = {
   title: 'Writing runbooks',
   categoryId: SEED_COURSES[0].categoryId,
@@ -112,8 +113,43 @@ describe('catalogue API', () => {
   });
 
   describe('saving a ladder', () => {
-    const save = (who: Awaited<ReturnType<typeof account>>, ladder: Partial<StoredLadder>) =>
-      who.put(`/api/admin/paths/${PATH.id}`, { ...PATH, ...ladder });
+    /** Saves over the ladder as it is now, so each save is made from the current version. */
+    const save = async (
+      who: Awaited<ReturnType<typeof account>>,
+      ladder: Partial<StoredLadder>
+    ) => {
+      const now: Catalogue = (await who.get('/api/catalogue')).body;
+      const current = now.paths.find((p) => p.id === PATH.id)!;
+      return who.put(`/api/admin/paths/${PATH.id}`, {
+        ...PATH,
+        version: current.version,
+        ...ladder,
+      });
+    };
+
+    // Two admins (or two tabs) editing the same path: the later save mustn't silently undo the
+    // earlier one.
+    it('refuses a save made from an older copy of the ladder', async () => {
+      const ada = await account(app, 'Ada', true);
+      const base: StoredLadder = (await ada.get('/api/catalogue')).body.paths.find(
+        (p: StoredLadder) => p.id === PATH.id
+      );
+      const first = await ada.put(`/api/admin/paths/${PATH.id}`, {
+        ...base,
+        rungs: [...base.rungs, { name: 'Mentoring', tagline: '', courseIds: [] }],
+      });
+      assert.equal(first.status, 200);
+
+      const stale = await ada.put(`/api/admin/paths/${PATH.id}`, { ...base, rungs: base.rungs });
+      assert.equal(stale.status, 409);
+      assert.match(stale.body.errors.form, /changed/i);
+      const now: Catalogue = (await ada.get('/api/catalogue')).body;
+      assert.equal(now.paths.find((p) => p.id === PATH.id)!.rungs.at(-1)!.name, 'Mentoring');
+
+      const unversioned = { ...base };
+      delete unversioned.version;
+      assert.equal((await ada.put(`/api/admin/paths/${PATH.id}`, unversioned)).status, 400);
+    });
 
     it('is for admins only', async () => {
       const jane = await account(app, 'Jane');

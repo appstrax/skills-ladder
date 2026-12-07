@@ -62,6 +62,7 @@ describe('database and migrations', () => {
       '0011_create_learner_progress.sql',
       '0012_create_catalogue.sql',
       '0013_add_feed_xp.sql',
+      '0014_add_path_version.sql',
       'default catalogue',
     ]);
     assert.deepEqual(await migrate(), []);

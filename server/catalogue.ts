@@ -61,7 +61,10 @@ export async function readCatalogue(): Promise<Catalogue> {
         blurb: string;
         roles: unknown;
         people: unknown;
-      }>('SELECT id, name, short, icon, blurb, roles, people FROM career_paths ORDER BY position'),
+        version: number;
+      }>(
+        'SELECT id, name, short, icon, blurb, roles, people, version FROM career_paths ORDER BY position'
+      ),
       query<{ path_id: string; category_id: string }>(
         'SELECT path_id, category_id FROM path_categories ORDER BY category_id'
       ),
@@ -87,6 +90,7 @@ export async function readCatalogue(): Promise<Catalogue> {
       blurb: p.blurb,
       roles: parseList<string>(p.roles),
       people: parseList<string[]>(p.people),
+      version: Number(p.version),
       categoryIds: pathCategories.filter((c) => c.path_id === p.id).map((c) => c.category_id),
       rungs: rungs
         .filter((r) => r.path_id === p.id)
@@ -241,14 +245,20 @@ async function writeLadder(tx: Tx, ladder: StoredLadder): Promise<void> {
  * Replaces a path's rungs, courses, stages and categories. The ladder was checked already
  * (`checkLadder`). False when there's no such path.
  */
-export async function saveLadder(ladder: StoredLadder): Promise<boolean> {
+/**
+ * Replaces a path's ladder, if it was made from the version saved now. `stale` means someone
+ * saved the path since, and nothing was written.
+ */
+export async function saveLadder(ladder: StoredLadder): Promise<'saved' | 'missing' | 'stale'> {
   return transaction(async (tx) => {
-    const [rows] = (await tx.execute('SELECT id FROM career_paths WHERE id = ? FOR UPDATE', [
+    const [rows] = (await tx.execute('SELECT version FROM career_paths WHERE id = ? FOR UPDATE', [
       ladder.id,
-    ])) as unknown as [{ id: string }[]];
-    if (!rows[0]) return false;
+    ])) as unknown as [{ version: number }[]];
+    if (!rows[0]) return 'missing';
+    if (Number(rows[0].version) !== ladder.version) return 'stale';
     await writeLadder(tx, ladder);
-    return true;
+    await tx.execute('UPDATE career_paths SET version = version + 1 WHERE id = ?', [ladder.id]);
+    return 'saved';
   });
 }
 

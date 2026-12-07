@@ -25,4 +25,6 @@ export interface CareerPath {
   rungs: Rung[];
   /** Initials of colleagues currently on each rung (placeholder). */
   people: string[][];
+  /** The saved version this copy came from; sent back with a save (see StoredLadder). */
+  version?: number;
 }
