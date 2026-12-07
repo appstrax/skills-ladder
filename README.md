@@ -47,6 +47,8 @@ The API also serves the built app, so one process and one origin handle everythi
   `PUBLIC_ORIGIN` (the public https URL; the API refuses to start without it, and rejects sign ups
   from any other origin) and `TRUST_PROXY=true` (so rate limits see each visitor's address and
   not the platform proxy's).
+- MySQL 8. If binary logging is on, `binlog_format` must be `ROW` (the MySQL 8 default) or
+  `MIXED`: the mentor actions run at READ COMMITTED, which InnoDB refuses to log as `STATEMENT`.
 
 | Command | What it does |
 |---|---|

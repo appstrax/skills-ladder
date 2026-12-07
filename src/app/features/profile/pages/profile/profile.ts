@@ -15,6 +15,7 @@ import { StreakWeek } from '../../components/streak-week/streak-week';
 import { OnboardingChecklist } from '../../../company-onboarding/components/onboarding-checklist/onboarding-checklist';
 import { BADGE_GROUPS, WEEK_ACTIVITY } from '../../data/badges.data';
 import { rankStart } from '../../../../core/utils/rank.util';
+import { MyMentorsCard } from '../../../mentors/components/my-mentors-card/my-mentors-card';
 
 @Component({
   selector: 'app-profile',
@@ -28,6 +29,7 @@ import { rankStart } from '../../../../core/utils/rank.util';
     RungProgress,
     StreakWeek,
     OnboardingChecklist,
+    MyMentorsCard,
   ],
   templateUrl: './profile.html',
   styleUrl: './profile.scss',

@@ -11,6 +11,8 @@ import { MESSAGES } from '@shared/auth-rules';
 import { config } from './config';
 import * as passwords from './passwords';
 import { authRouter, type AuthDeps } from './routes/auth';
+import { mentorsRouter } from './routes/mentors';
+import { notificationsRouter, usersRouter } from './routes/people';
 
 export interface AppOptions {
   /** Signup attempts per IP per hour (default 20: an office can share one address). */
@@ -97,6 +99,9 @@ export function buildApp(options: AppOptions = {}): express.Express {
   app.use(express.json({ limit: '10kb' }));
   app.use(cookieParser());
   app.use('/api/auth', authRouter(deps, { signupLimit, signupEmailLimit, loginLimit }));
+  app.use('/api/mentors', mentorsRouter());
+  app.use('/api/users', usersRouter());
+  app.use('/api/notifications', notificationsRouter());
   app.use('/api', (_req, res) => {
     res.status(404).json({ errors: { form: 'Not found.' } });
   });

@@ -1,0 +1,125 @@
+@if (inbox().requests.length || inbox().questions.length) {
+  <section
+    id="inbox"
+    class="card stack"
+    aria-labelledby="inbox-title">
+    <h2
+      id="inbox-title"
+      class="section-title">
+      Sent to you
+    </h2>
+
+    @for (r of inbox().requests; track r.id) {
+      <div class="item row">
+        <app-avatar
+          [initials]="r.mentee.initials"
+          [seed]="r.mentee.firstName + ' ' + r.mentee.lastName"
+          [size]="40" />
+        <div class="stack grow">
+          <span class="item-title"
+            >{{ r.mentee.firstName }} {{ r.mentee.lastName }} picked you as their
+            {{ r.kind }} mentor</span
+          >
+          <span class="caption">{{ areaName()(r) }} · {{ when(r.createdAt) }}</span>
+        </div>
+        @if (r.status === 'pending') {
+          <div class="row buttons">
+            <button
+              type="button"
+              class="btn-page"
+              [disabled]="busy()"
+              (click)="respond.emit({ request: r, accept: true })">
+              Accept
+            </button>
+            <button
+              type="button"
+              class="btn-page-secondary"
+              [disabled]="busy()"
+              (click)="respond.emit({ request: r, accept: false })">
+              Decline
+            </button>
+          </div>
+        } @else {
+          <span class="pill pill--success">Mentoring</span>
+        }
+      </div>
+    }
+    @for (q of inbox().questions; track q.id) {
+      <div class="item stack">
+        <div class="row">
+          <app-avatar
+            [initials]="q.from.initials"
+            [seed]="q.from.firstName + ' ' + q.from.lastName"
+            [size]="40" />
+          <div class="stack grow">
+            <span class="item-title"
+              >{{ q.from.firstName }} {{ q.from.lastName }}
+              @if (q.subject === 'General question') {
+                asked you a question
+              } @else {
+                asked about <span class="subject">{{ q.subject }}</span>
+              }
+            </span>
+            <span class="caption">{{ when(q.createdAt) }}</span>
+          </div>
+        </div>
+        <blockquote class="quote">{{ q.body }}</blockquote>
+        @if (q.answer) {
+          <p class="answer"><span class="label-caps">Your answer</span> {{ q.answer }}</p>
+        } @else {
+          <form
+            class="stack answer-form"
+            (submit)="sendAnswer($event, q)">
+            <label
+              class="sr-only"
+              [attr.for]="'answer-' + q.id"
+              >Answer {{ q.from.firstName }}</label
+            >
+            <textarea
+              class="textarea"
+              rows="3"
+              [id]="'answer-' + q.id"
+              [attr.maxlength]="max"
+              placeholder="Write your answer"
+              [value]="draft(q.id)"
+              (input)="setDraft(q.id, $any($event.target).value)"></textarea>
+            <button
+              type="submit"
+              class="btn-page"
+              [disabled]="busy() || draft(q.id).trim().length < min">
+              Send answer
+            </button>
+          </form>
+        }
+      </div>
+    }
+  </section>
+}
+@if (inbox().asked.length) {
+  <section
+    id="asked"
+    class="card stack"
+    aria-labelledby="asked-title">
+    <h2
+      id="asked-title"
+      class="section-title">
+      Your questions
+    </h2>
+    @for (q of inbox().asked; track q.id) {
+      <div class="item stack">
+        <span class="item-title"
+          >To {{ q.to.firstName }} {{ q.to.lastName }} ·
+          <span class="subject">{{ q.subject }}</span></span
+        >
+        <blockquote class="quote">{{ q.body }}</blockquote>
+        @if (q.answer) {
+          <p class="answer">
+            <span class="label-caps">{{ q.to.firstName }} answered</span> {{ q.answer }}
+          </p>
+        } @else {
+          <span class="caption">Waiting for an answer</span>
+        }
+      </div>
+    }
+  </section>
+}

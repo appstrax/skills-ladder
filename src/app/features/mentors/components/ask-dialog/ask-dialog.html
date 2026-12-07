@@ -1,0 +1,65 @@
+<dialog
+  #dialog
+  class="panel"
+  aria-labelledby="ask-title"
+  (close)="closed.emit()">
+  @if (target(); as t) {
+    <form
+      class="stack"
+      (submit)="submit($event)">
+      <h2
+        id="ask-title"
+        class="section-title">
+        Ask {{ t.person.firstName }} {{ t.person.lastName }}
+      </h2>
+      <div class="stack about">
+        <span class="caption">About</span>
+        <span class="pill pill--ink">{{ t.subject }}</span>
+      </div>
+      <div class="field">
+        <label
+          class="field-label"
+          for="ask-body"
+          >Your question</label
+        >
+        <textarea
+          id="ask-body"
+          autofocus
+          class="textarea"
+          rows="5"
+          [attr.maxlength]="max"
+          placeholder="How did you decide when to retry and when to roll back?"
+          [attr.aria-invalid]="error() ? 'true' : null"
+          aria-describedby="ask-hint"
+          [value]="text()"
+          (input)="text.set($any($event.target).value)"></textarea>
+        @if (error()) {
+          <span
+            class="caption error"
+            role="alert"
+            >{{ error() }}</span
+          >
+        }
+        <span
+          id="ask-hint"
+          class="caption"
+          >{{ t.person.firstName }} gets a notification and can answer from the Mentors page.</span
+        >
+      </div>
+      <div class="row actions">
+        <button
+          type="button"
+          class="btn-page-secondary"
+          (click)="closed.emit()">
+          Cancel
+        </button>
+        <button
+          type="submit"
+          class="btn-page"
+          [disabled]="busy() || text().trim().length < min">
+          Send question
+        </button>
+      </div>
+    </form>
+  }
+</dialog>

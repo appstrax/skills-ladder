@@ -1,0 +1,53 @@
+:host {
+  gap: var(--sp-3);
+  height: 100%;
+}
+
+:host(.is-chosen) {
+  border-color: var(--primary);
+}
+
+.head {
+  gap: var(--sp-3);
+  align-items: center;
+}
+
+.who {
+  gap: 6px;
+  min-width: 0;
+}
+
+.card-title {
+  margin: 0;
+}
+
+.kind {
+  align-self: flex-start;
+}
+
+:host([data-kind='topic']) .kind {
+  color: var(--destructive);
+}
+
+.bio {
+  margin: 0;
+  flex: 1;
+  color: var(--muted-foreground);
+  line-height: 1.5;
+}
+
+.actions {
+  gap: var(--sp-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.grow {
+  flex: 1;
+}
+
+.chosen {
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--control-h);
+}

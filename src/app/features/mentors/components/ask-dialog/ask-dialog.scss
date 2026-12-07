@@ -1,0 +1,82 @@
+dialog {
+  // The global .panel class sets position: relative, which would pull a modal dialog out of
+  // the top layer's centring and drop it at the end of the page.
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  max-height: 90vh;
+  overflow-y: auto;
+  width: min(560px, 92vw);
+  padding: var(--sp-6);
+  color: var(--foreground);
+
+  &::backdrop {
+    background: var(--scrim);
+  }
+}
+
+form {
+  gap: var(--sp-4);
+}
+
+.section-title {
+  margin: 0;
+}
+
+.about {
+  gap: 6px;
+
+  .pill {
+    align-self: flex-start;
+  }
+}
+
+.actions {
+  justify-content: flex-end;
+  gap: var(--sp-3);
+}
+
+.error {
+  color: var(--destructive);
+}
+
+// Recommend dialog (shares this stylesheet).
+.two {
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+
+  > .field {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+}
+
+.results {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.result {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 8px;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--muted);
+  }
+}
