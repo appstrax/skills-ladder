@@ -44,7 +44,7 @@ import {
   seedRecords,
   sortedMilestones,
 } from '../utils/path-progress.util';
-import { startOfWeek, toIsoDate } from '../utils/date.util';
+import { utcWeekStart } from '../utils/date.util';
 import { xpFor } from '../utils/tier.util';
 import { ToastService } from '../../shared/components/toast/toast.service';
 
@@ -83,15 +83,14 @@ function seedPath(
   };
 }
 
-/** The Monday of the week a YYYY-MM-DD date falls in. */
+/** The UTC Monday of the week a YYYY-MM-DD date falls in. */
 function weekOfDay(day: string): string {
-  const [y, m, d] = day.split('-').map(Number);
-  return toIsoDate(startOfWeek(new Date(y, m - 1, d)));
+  return utcWeekStart(new Date(`${day}T00:00:00Z`));
 }
 
-/** The Monday of the current week, used to tell whether this week's challenge is done. */
+/** The UTC Monday of the current week, used to tell whether this week's challenge is done. */
 function weekOf(): string {
-  return toIsoDate(startOfWeek());
+  return utcWeekStart();
 }
 
 interface SessionState {

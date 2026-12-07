@@ -9,7 +9,7 @@ import {
 import { RouterLink } from '@angular/router';
 
 import { SessionStore } from '../../../../core/state/session.store';
-import { endOfWeek, startOfWeek, toIsoDate } from '../../../../core/utils/date.util';
+import { endOfWeek, utcWeekStart } from '../../../../core/utils/date.util';
 import { Icon } from '../../../../shared/components/icon/icon';
 import { WEEKLY_CHALLENGE } from '../../../challenge/data/weekly-challenge.data';
 
@@ -54,7 +54,7 @@ export class WeeklyChallenge {
 
   /** Whether this week's challenge is done. Follows the clock, so it resets on Monday. */
   protected readonly weeklyDone = computed(
-    () => this.session.weeklyDoneOn() === toIsoDate(startOfWeek(this.now()))
+    () => this.session.weeklyDoneOn() === utcWeekStart(this.now())
   );
 
   /** Time left until the week ends (Monday 00:00), for example "3d 6h". Updates every minute. */
