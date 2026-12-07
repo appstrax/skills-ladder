@@ -26,10 +26,17 @@ function clean(input: CourseInput): CourseInput {
   };
 }
 
+/** Shown for an admin change made before the catalogue has come from the API. */
+const NOT_LOADED = 'The catalogue hasn’t loaded yet. Refresh the page and try again.';
+
 /**
  * The company course catalogue and the career path ladders, from the API. Every course exists
  * once; paths reference courses by id. Shows the default catalogue until the API answers, and
  * takes the API's copy after every admin change, so everyone sees the same ladders.
+ *
+ * Admin changes wait for the API's copy: one built on the defaults would overwrite every change
+ * admins have made. Replies are numbered when sent, and one older than the copy shown is
+ * dropped, so a slow reload can't bring back a ladder from before a save.
  */
 @Injectable({ providedIn: 'root' })
 export class CourseCatalogueService {
@@ -40,6 +47,10 @@ export class CourseCatalogueService {
     courses: SEED_COURSES,
     paths: SEED_LADDERS,
   });
+  /** The API's copy has been shown at least once. */
+  private readonly loaded = signal(false);
+  private sent = 0;
+  private shown = 0;
 
   /** Every course, archived ones included (paths may still use them). */
   readonly courses = computed<readonly CatalogueCourse[]>(() => this.catalogue().courses);
@@ -70,21 +81,25 @@ export class CourseCatalogueService {
   /** Loads the catalogue. Keeps what's shown if the API can't answer. */
   async load(): Promise<void> {
     try {
-      const catalogue = await this.api.get();
       // Only a whole catalogue replaces what's shown.
-      if ([catalogue.paths, catalogue.courses, catalogue.categories].every(Array.isArray)) {
-        this.catalogue.set(catalogue);
-      }
+      await this.numbered(
+        () => this.api.get(),
+        (c) => c,
+        (c) => [c.paths, c.courses, c.categories].every(Array.isArray)
+      );
     } catch {
-      // unreachable or signed out – the defaults stay until the next load
+      // unreachable or signed out – what's shown stays until the next load
     }
   }
 
   /** Adds a course; resolves to it, or to the error to show. */
   async add(input: CourseInput): Promise<CatalogueCourse | string> {
+    if (!this.loaded()) return NOT_LOADED;
     try {
-      const { course, catalogue } = await this.api.addCourse(clean(input));
-      this.catalogue.set(catalogue);
+      const { course } = await this.numbered(
+        () => this.api.addCourse(clean(input)),
+        (r) => r.catalogue
+      );
       return course;
     } catch (error) {
       return messageOf(error);
@@ -102,9 +117,12 @@ export class CourseCatalogueService {
 
   /** Adds a category, or finds the one with that name; resolves to it, or to the error. */
   async addCategory(name: string): Promise<CourseCategory | string> {
+    if (!this.loaded()) return NOT_LOADED;
     try {
-      const { category, catalogue } = await this.api.addCategory(name.trim());
-      this.catalogue.set(catalogue);
+      const { category } = await this.numbered(
+        () => this.api.addCategory(name.trim()),
+        (r) => r.catalogue
+      );
       return category;
     } catch (error) {
       return messageOf(error);
@@ -117,11 +135,29 @@ export class CourseCatalogueService {
   }
 
   private async save(call: () => Promise<Catalogue>): Promise<SaveResult> {
+    if (!this.loaded()) return NOT_LOADED;
     try {
-      this.catalogue.set(await call());
+      await this.numbered(call, (c) => c);
       return null;
     } catch (error) {
       return messageOf(error);
     }
+  }
+
+  /** Sends a call and shows the catalogue its reply carries, unless a newer one is shown. */
+  private async numbered<T>(
+    call: () => Promise<T>,
+    catalogueOf: (reply: T) => Catalogue,
+    usable: (c: Catalogue) => boolean = () => true
+  ): Promise<T> {
+    const n = ++this.sent;
+    const reply = await call();
+    const catalogue = catalogueOf(reply);
+    if (n > this.shown && usable(catalogue)) {
+      this.shown = n;
+      this.catalogue.set(catalogue);
+      this.loaded.set(true);
+    }
+    return reply;
   }
 }

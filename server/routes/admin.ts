@@ -121,7 +121,15 @@ export function adminRouter(): Router {
     if (!existing) return missing(res);
     const ladder = checkLadder(req.body, existing, k);
     if (!ladder.ok) return bad(res, ladder.error);
-    if (!(await saveLadder(ladder.value))) return missing(res);
+    const saved = await saveLadder(ladder.value);
+    if (saved === 'missing') return missing(res);
+    if (saved === 'stale') {
+      return void res.status(409).json({
+        errors: {
+          form: 'Someone changed this path since you opened it. Reload to see their changes.',
+        },
+      });
+    }
     res.json(await readCatalogue());
   });
 

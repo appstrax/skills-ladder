@@ -79,6 +79,8 @@ export function checkLadder(
   known: { course: (id: string) => boolean; category: (id: string) => boolean }
 ): Checked<StoredLadder> {
   const b = asBody(input);
+  const version = b['version'];
+  if (!Number.isInteger(version) || (version as number) < 1) return fail('Invalid ladder.');
   const rawRungs = b['rungs'];
   if (!Array.isArray(rawRungs) || rawRungs.length < 1 || rawRungs.length > MAX_RUNGS) {
     return fail(`A path needs between 1 and ${MAX_RUNGS} rungs.`);
@@ -132,6 +134,7 @@ export function checkLadder(
   return ok({
     // Name, icon and the like aren't edited here; they stay as they are.
     ...existing,
+    version: version as number,
     categoryIds: [...new Set(categoryIds as string[])],
     rungs,
     milestones,

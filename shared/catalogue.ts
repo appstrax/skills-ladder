@@ -64,6 +64,11 @@ export interface StoredLadder {
   rungs: StoredRung[];
   /** Initials of colleagues currently on each rung (placeholder). */
   people: string[][];
+  /**
+   * Bumped by every save. A save must send the version it was made from; an older one is
+   * refused. Absent on the built-in defaults, which have never been saved.
+   */
+  version?: number;
 }
 
 /** Everything the catalogue holds, as the API serves it to signed-in people. */
