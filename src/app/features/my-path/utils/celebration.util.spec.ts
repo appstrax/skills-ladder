@@ -84,9 +84,9 @@ describe('previewTargetId', () => {
 });
 
 describe('rung scene timing', () => {
-  it('runs a second, plus 600ms for each barrel', () => {
-    expect(rungSceneMs(0)).toBe(1000);
-    expect(rungSceneMs(3)).toBe(2800);
+  it('runs until the last barrel has landed and Kong has left', () => {
+    expect(rungSceneMs(1)).toBe(1833);
+    expect(rungSceneMs(3)).toBe(3033);
   });
 
   it('throws barrels 600ms apart after the drop in', () => {
