@@ -65,6 +65,12 @@
   font-size: 16px;
 }
 
+// Kong stands on the rung box and throws over the courses below, so the row sits above them.
+.rung-row.is-celebrating {
+  position: relative;
+  z-index: 3;
+}
+
 // Outside edit mode the rung box is a button that folds the rung's courses away.
 .rung-toggle {
   position: relative;

@@ -6,7 +6,9 @@
     class="tree"
     cdkDropListGroup>
     @for (r of tree(); track r.index; let first = $first, last = $last) {
-      <div class="rung-row">
+      <div
+        class="rung-row"
+        [class.is-celebrating]="scheduler.rungPlaying().has(r.index)">
         <span
           class="trunk"
           [style.height.px]="first ? 0 : 20"
@@ -44,13 +46,18 @@
             type="button"
             class="rung-box rung-toggle lift"
             [class]="'is-' + r.state"
+            [attr.data-rung]="r.index"
             [attr.aria-expanded]="!isFolded(r.index)"
+            (appInView)="rungInView(r.index, $event)"
             (click)="toggleRung(r.index)">
             <ng-container *ngTemplateOutlet="rungFace; context: { $implicit: r }" />
             <app-icon
               class="chevron"
               name="chevron-right"
               [size]="16" />
+            @if (scheduler.rungPlaying().get(r.index); as barrels) {
+              <app-rung-celebration [barrels]="barrels" />
+            }
           </button>
         }
         <span

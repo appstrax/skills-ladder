@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { DEFAULT_PATH_ID } from '../../../../core/data/career-paths.data';
@@ -12,15 +12,21 @@ import { PathTreeView } from './path-tree-view';
 @Component({
   imports: [PathTreeView],
   template: `<app-path-tree-view
-    [path]="path"
+    [path]="path()"
     [context]="context()"
     [editable]="editable()"
-    [celebrating]="session.pendingCelebrations()"
+    [celebrating]="celebrating()"
     [paused]="paused()" />`,
 })
 class Host {
   readonly session = inject(SessionStore);
-  readonly path = inject(CareerPathsService).byId(DEFAULT_PATH_ID)!;
+  readonly path = signal(inject(CareerPathsService).byId(DEFAULT_PATH_ID)!);
+  /** Courses still waiting for their scene, on top of the session's. */
+  readonly alsoCelebrating = signal<string[]>([]);
+  readonly celebrating = computed(() => [
+    ...this.session.pendingCelebrations(),
+    ...this.alsoCelebrating(),
+  ]);
   readonly paused = signal(false);
   readonly editable = signal(false);
   context(): TreeContext {
@@ -147,5 +153,93 @@ describe('PathTreeView folding', () => {
     toggles[0].click();
     await fixture.whenStable();
     expect(toggles[0].getAttribute('aria-expanded')).toBe(String(tree.tree()[0].state === 'done'));
+  });
+});
+
+// Reduced motion makes the rung scene finish synchronously too.
+describe('PathTreeView finished rungs', () => {
+  let session: InstanceType<typeof SessionStore>;
+  let markRungCelebrated: ReturnType<typeof vi.spyOn>;
+  let ri: number;
+  let key: string;
+
+  async function render(): Promise<{ fixture: ComponentFixture<Host>; tree: PathTreeView }> {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    return { fixture, tree: fixture.debugElement.children[0].componentInstance };
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query }));
+    session = TestBed.inject(SessionStore);
+    session.skipCompanyOnboarding();
+    session.choosePath(DEFAULT_PATH_ID);
+    // Finish a whole rung the way a learner does, so it waits for its scene.
+    const path = TestBed.inject(CareerPathsService).byId(DEFAULT_PATH_ID)!;
+    ri = path.rungs.findIndex((r) => r.courses.some((c) => !session.courseRecords()[c.id]));
+    const todo = path.rungs[ri].courses.filter((c) => !session.courseRecords()[c.id]);
+    todo.forEach((c) => finishVerified(session, c));
+    todo.forEach((c) => session.markCelebrated(c.id));
+    key = `${DEFAULT_PATH_ID}:${ri}`;
+    expect(session.pendingRungCelebrations()).toEqual([key]);
+    markRungCelebrated = vi.spyOn(session, 'markRungCelebrated');
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps a rung waiting for its scene open, then plays it and folds it', async () => {
+    const { fixture, tree } = await render();
+    expect(tree.isFolded(ri)).toBe(false);
+    tree.rungInView(ri, true);
+    await fixture.whenStable();
+    expect(markRungCelebrated).toHaveBeenCalledWith(key);
+    expect(tree.isFolded(ri)).toBe(true);
+  });
+
+  it('waits for the rung’s course scenes', async () => {
+    const { fixture, tree } = await render();
+    fixture.componentInstance.alsoCelebrating.set([tree.tree()[ri].courses[0].id]);
+    await fixture.whenStable();
+    tree.rungInView(ri, true);
+    await fixture.whenStable();
+    expect(markRungCelebrated).not.toHaveBeenCalled();
+
+    fixture.componentInstance.alsoCelebrating.set([]);
+    await fixture.whenStable();
+    expect(markRungCelebrated).toHaveBeenCalledWith(key);
+  });
+
+  it('drops a pending rung that is no longer finished', async () => {
+    // The ladder was edited: an unfinished rung now sits where the finished one was.
+    const host = TestBed.createComponent(Host);
+    const path = host.componentInstance.path();
+    const other = path.rungs.findIndex(
+      (r, i) => i !== ri && r.courses.some((c) => !session.courseRecords()[c.id])
+    );
+    const rungs = [...path.rungs];
+    [rungs[ri], rungs[other]] = [rungs[other], rungs[ri]];
+    host.componentInstance.path.set({ ...path, rungs });
+    await host.whenStable();
+    const tree: PathTreeView = host.debugElement.children[0].componentInstance;
+
+    tree.rungInView(ri, true);
+    await host.whenStable();
+    expect(markRungCelebrated).toHaveBeenCalledWith(key);
+    expect(tree.isFolded(ri)).toBe(false);
+  });
+
+  it('never plays on a path the learner is only exploring', async () => {
+    const host = TestBed.createComponent(Host);
+    const other = TestBed.inject(CareerPathsService)
+      .paths()
+      .find((p) => p.id !== DEFAULT_PATH_ID)!;
+    host.componentInstance.path.set(other);
+    await host.whenStable();
+    const tree: PathTreeView = host.debugElement.children[0].componentInstance;
+
+    tree.rungInView(ri, true);
+    await host.whenStable();
+    expect(markRungCelebrated).not.toHaveBeenCalled();
   });
 });
