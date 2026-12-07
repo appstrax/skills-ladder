@@ -235,6 +235,32 @@ export class PathTreeView {
     });
   }
 
+  /**
+   * Plays Kong's scene on the learner's rung (or the first) for admins to check: a barrel for
+   * every course, finished or not, then the rung folds. Progress is left alone.
+   */
+  previewRung(): void {
+    const rung = this.tree().find((r) => r.here) ?? this.tree()[0];
+    if (!rung) return;
+    const next = new Set(this.folded());
+    next.delete(rung.index);
+    this.setFolded(next);
+    // Unfolding changes the layout, so measure once it has rendered.
+    afterNextRender(
+      () => {
+        this.host.nativeElement.querySelector(`[data-rung="${rung.index}"]`)?.scrollIntoView({
+          behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+          block: 'start',
+        });
+        const ids = rung.courses.map((c) => c.id);
+        this.scheduler.celebrateRung(rung.index, this.barrels(rung.index, ids), () =>
+          this.fold(rung.index)
+        );
+      },
+      { injector: this.injector }
+    );
+  }
+
   /** Where each course's barrel lands, from the top centre of the rung's header. */
   private barrels(rungIndex: number, courseIds: readonly string[]): BarrelTarget[] {
     const box = this.host.nativeElement.querySelector(`[data-rung="${rungIndex}"]`);

@@ -7,6 +7,8 @@ import { CareerPathsService } from '../../../../core/services/career-paths.servi
 import { SessionStore } from '../../../../core/state/session.store';
 import { finishVerified } from '../../../../core/state/session.store.testing';
 import { TreeContext } from '../../models/path-tree.model';
+import { CelebrationScheduler } from '../../services/celebration-scheduler';
+import { rungSceneMs } from '../../utils/celebration.util';
 import { PathTreeView } from './path-tree-view';
 
 @Component({
@@ -29,8 +31,9 @@ class Host {
   ]);
   readonly paused = signal(false);
   readonly editable = signal(false);
+  readonly mine = signal(true);
   context(): TreeContext {
-    return { records: this.session.courseRecords(), signedOff: [], mine: true };
+    return { records: this.session.courseRecords(), signedOff: [], mine: this.mine() };
   }
 }
 
@@ -241,5 +244,68 @@ describe('PathTreeView finished rungs', () => {
     tree.rungInView(ri, true);
     await host.whenStable();
     expect(markRungCelebrated).not.toHaveBeenCalled();
+  });
+});
+
+describe('PathTreeView rung preview', () => {
+  let session: InstanceType<typeof SessionStore>;
+  let markRungCelebrated: ReturnType<typeof vi.spyOn>;
+
+  async function render(setup: (host: Host) => void = () => {}) {
+    const fixture = TestBed.createComponent(Host);
+    setup(fixture.componentInstance);
+    await fixture.whenStable();
+    const child = fixture.debugElement.children[0];
+    const tree: PathTreeView = child.componentInstance;
+    return { fixture, tree, scheduler: child.injector.get(CelebrationScheduler) };
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query }));
+    Element.prototype.scrollIntoView = vi.fn();
+    session = TestBed.inject(SessionStore);
+    session.skipCompanyOnboarding();
+    session.choosePath(DEFAULT_PATH_ID);
+    markRungCelebrated = vi.spyOn(session, 'markRungCelebrated');
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('throws at every course on the learner’s rung, then folds it, leaving progress alone', async () => {
+    const { fixture, tree, scheduler } = await render();
+    const rung = tree.tree().find((r) => r.here)!;
+    vi.useFakeTimers();
+    tree.previewRung();
+    fixture.detectChanges();
+
+    expect(tree.isFolded(rung.index)).toBe(false);
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    expect(scheduler.rungPlaying().get(rung.index)?.length).toBe(rung.courses.length);
+
+    vi.advanceTimersByTime(rungSceneMs(rung.courses.length));
+    expect(tree.isFolded(rung.index)).toBe(true);
+    expect(markRungCelebrated).not.toHaveBeenCalled();
+  });
+
+  it('plays with no barrels on a rung with no courses', async () => {
+    const { fixture, tree, scheduler } = await render((host) => {
+      const path = host.path();
+      host.mine.set(false);
+      host.path.set({
+        ...path,
+        rungs: path.rungs.map((r, i) => (i === 0 ? { ...r, courses: [] } : r)),
+      });
+    });
+    vi.useFakeTimers();
+    tree.previewRung();
+    fixture.detectChanges();
+    expect(scheduler.rungPlaying().get(0)).toEqual([]);
+
+    vi.advanceTimersByTime(rungSceneMs(0));
+    expect(tree.isFolded(0)).toBe(true);
   });
 });
