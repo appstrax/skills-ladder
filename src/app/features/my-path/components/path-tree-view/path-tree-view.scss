@@ -74,6 +74,8 @@
 // Outside edit mode the rung box is a button that folds the rung's courses away.
 .rung-toggle {
   position: relative;
+  // Room above for the top bar and for Kong, who stands on the box.
+  scroll-margin-top: 150px;
   text-align: left;
   font: inherit;
   color: inherit;

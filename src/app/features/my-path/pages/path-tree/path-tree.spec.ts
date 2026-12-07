@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { NavigationEnd, provideRouter, Router, Scroll } from '@angular/router';
+import { Subject } from 'rxjs';
 
 import { DEFAULT_PATH_ID } from '../../../../core/data/career-paths.data';
 import { CareerPathsService } from '../../../../core/services/career-paths.service';
@@ -32,8 +33,10 @@ describe('PathTree drawer navigation', () => {
 });
 
 describe('PathTree arriving from a course', () => {
-  it('scrolls the tree to the linked course once, not on later clicks', async () => {
+  it('scrolls to the linked course once the router has scrolled, not on later clicks', async () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const events = new Subject<Scroll>();
+    vi.spyOn(TestBed.inject(Router), 'events', 'get').mockReturnValue(events);
     const session = TestBed.inject(SessionStore);
     session.skipCompanyOnboarding();
     session.choosePath(DEFAULT_PATH_ID);
@@ -45,6 +48,11 @@ describe('PathTree arriving from a course', () => {
     const fixture = TestBed.createComponent(PathTree);
     fixture.componentRef.setInput('pathId', DEFAULT_PATH_ID);
     fixture.componentRef.setInput('course', first.id);
+    await fixture.whenStable();
+    // The router scrolls to the top just after arriving; revealing before that would be undone.
+    expect(reveal).not.toHaveBeenCalled();
+
+    events.next(new Scroll(new NavigationEnd(1, '/', '/'), null, null));
     await fixture.whenStable();
     expect(reveal).toHaveBeenCalledExactlyOnceWith(first.id);
 

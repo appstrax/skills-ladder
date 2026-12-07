@@ -12,7 +12,9 @@ import {
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { Router, RouterLink, Scroll } from '@angular/router';
+import { filter, map, take } from 'rxjs';
 
 import { CareerPath } from '../../../../core/models';
 import { CareerPathsService } from '../../../../core/services/career-paths.service';
@@ -106,6 +108,15 @@ export class PathTree {
   private readonly treeView = viewChild(PathTreeView);
   /** The tree has been scrolled to the course the page was opened with. */
   private revealed = false;
+  /** The router has done its scroll for the arrival; anything scrolled before it is undone. */
+  private readonly routerScrolled = toSignal(
+    this.router.events.pipe(
+      filter((e) => e instanceof Scroll),
+      take(1),
+      map(() => true)
+    ),
+    { initialValue: false }
+  );
   /** Admin preview of the finished-course scenes; null kind picks one at random. */
   readonly previewOptions: readonly { label: string; kind: Celebration | null }[] = [
     { label: 'Random', kind: null },
@@ -143,7 +154,7 @@ export class PathTree {
     effect(() => {
       const view = this.treeView();
       const id = this.course();
-      if (this.revealed || !view || !id || this.editing()) return;
+      if (this.revealed || !view || !id || this.editing() || !this.routerScrolled()) return;
       this.revealed = true;
       untracked(() => view.reveal(id));
     });
