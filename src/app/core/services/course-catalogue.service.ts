@@ -140,6 +140,8 @@ export class CourseCatalogueService {
       await this.numbered(call, (c) => c);
       return null;
     } catch (error) {
+      // Refused as out of date: take the newer copy, so the next change starts from it.
+      if (error instanceof ApiError && error.status === 409) void this.load();
       return messageOf(error);
     }
   }
