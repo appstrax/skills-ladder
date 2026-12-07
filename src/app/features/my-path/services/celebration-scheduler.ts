@@ -1,6 +1,7 @@
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 
 import { SessionStore } from '../../../core/state/session.store';
+import { BarrelTarget } from '../components/rung-celebration/rung-celebration';
 import { Celebration, CelebrationScene } from '../models/celebration.model';
 import {
   CELEBRATION_MS,
@@ -9,11 +10,13 @@ import {
   pickCelebration,
   prefersReducedMotion,
   PREVIEW_HOLD_MS,
+  rungSceneMs,
 } from '../utils/celebration.util';
 
 /**
  * Runs the finished-course animations for one path tree: one scene per card, starts spaced out,
- * and the course marked celebrated once its gold card is revealed. Provide it on the tree view so its timers
+ * and the course marked celebrated once its gold card is revealed. Also times the Kong scene for a
+ * finished rung. Provide it on the tree view so its timers
  * end with the view.
  */
 @Injectable()
@@ -27,6 +30,9 @@ export class CelebrationScheduler {
 
   /** Scenes on screen now, by course id. */
   readonly playing = this.scenes.asReadonly();
+  private readonly rungScenes = signal<ReadonlyMap<number, readonly BarrelTarget[]>>(new Map());
+  /** Rung scenes on screen now: their barrels, by rung index. */
+  readonly rungPlaying = this.rungScenes.asReadonly();
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.timers.forEach(clearTimeout));
@@ -45,6 +51,24 @@ export class CelebrationScheduler {
   /** Plays a scene on any card for admins to check, leaving progress alone. */
   preview(courseId: string, kind: Celebration): void {
     if (!this.booked.has(courseId)) this.book(courseId, kind, true);
+  }
+
+  /** Plays Kong's scene over a rung, then calls `done`; at once under reduced motion. */
+  celebrateRung(rungIndex: number, barrels: readonly BarrelTarget[], done: () => void): void {
+    if (this.rungScenes().has(rungIndex)) return;
+    if (prefersReducedMotion()) {
+      done();
+      return;
+    }
+    this.rungScenes.update((s) => new Map(s).set(rungIndex, barrels));
+    this.after(rungSceneMs(barrels.length), () => {
+      this.rungScenes.update((s) => {
+        const next = new Map(s);
+        next.delete(rungIndex);
+        return next;
+      });
+      done();
+    });
   }
 
   private book(courseId: string, kind: Celebration, preview: boolean): void {

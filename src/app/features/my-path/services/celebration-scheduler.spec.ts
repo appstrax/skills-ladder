@@ -125,4 +125,39 @@ describe('CelebrationScheduler', () => {
     vi.advanceTimersByTime(CELEBRATION_MS);
     expect(markCelebrated).not.toHaveBeenCalled();
   });
+
+  describe('rungs', () => {
+    const barrels = [
+      { dx: -100, dy: 80 },
+      { dx: 100, dy: 160 },
+    ];
+
+    it('plays a rung scene, then calls back once it is over', () => {
+      const done = vi.fn();
+      scheduler.celebrateRung(1, barrels, done);
+      expect(scheduler.rungPlaying().get(1)).toEqual(barrels);
+
+      vi.advanceTimersByTime(2199);
+      expect(done).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(done).toHaveBeenCalledTimes(1);
+      expect(scheduler.rungPlaying().has(1)).toBe(false);
+    });
+
+    it('ignores a rung that is already playing', () => {
+      const done = vi.fn();
+      scheduler.celebrateRung(1, barrels, done);
+      scheduler.celebrateRung(1, barrels, done);
+      vi.advanceTimersByTime(5000);
+      expect(done).toHaveBeenCalledTimes(1);
+    });
+
+    it('skips the scene under reduced motion', () => {
+      reducedMotion = true;
+      const done = vi.fn();
+      scheduler.celebrateRung(1, barrels, done);
+      expect(done).toHaveBeenCalledTimes(1);
+      expect(scheduler.rungPlaying().size).toBe(0);
+    });
+  });
 });
