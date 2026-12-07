@@ -143,7 +143,7 @@ export const KONG_IDLE = [
   '.KFFFFFFFFFFFFK.',
   'KFFFFFKRRKFFFFFK',
   'KFFKFFFRRFFFKFFK',
-  'KFFKFFRRRRFFKFFK',
+  'KFFKFFRGGRFFKFFK',
   'KTTKFFRRRRFFKTTK',
   '.KK.KFFRRFFK.KK.',
   '...KTTK..KTTK...',
@@ -162,21 +162,24 @@ export const KONG_THROW = [
   '...KFFFFFFFFK...',
   '..KFFFKRRKFFFK..',
   '..KFFFFRRFFFFK..',
-  '..KFFFRRRRFFFK..',
+  '..KFFFRGGRFFFK..',
   '...KFFKRRKFFK...',
   '...KTTK..KTTK...',
 ];
 
+// A barrel seen end on, so turning reads as rolling; the notch at the top shows it turn.
 // prettier-ignore
 export const BARREL = [
-  '..KKKKKK..',
-  '.KHHHHHHK.',
-  'KKKKKKKKKK',
+  '...KKKK...',
+  '.KKHKHHKK.',
+  '.KHHBBHHK.',
   'KHHBHHBHHK',
+  'KHBHHHHBHK',
+  'KHBHHHHBHK',
   'KHHBHHBHHK',
-  'KKKKKKKKKK',
-  '.KHHHHHHK.',
-  '..KKKKKK..',
+  '.KHHBBHHK.',
+  '.KKHHHHKK.',
+  '...KKKK...',
 ];
 
 // prettier-ignore
