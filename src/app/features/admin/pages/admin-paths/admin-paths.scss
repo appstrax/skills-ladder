@@ -28,9 +28,29 @@
   }
 }
 
+// Each path folds down to its header, like the rungs inside it.
+.path-fold {
+  gap: var(--sp-3);
+
+  &[open] > .path-head .chevron {
+    transform: rotate(90deg);
+  }
+}
+
 .path-head {
   gap: var(--sp-2);
   align-items: center;
+  cursor: pointer;
+  list-style: none;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 4px;
+  }
 }
 
 .path-name {
@@ -55,7 +75,7 @@
 .rung {
   border-bottom: 1px solid var(--border);
 
-  &[open] .chevron {
+  &[open] > .rung-summary .chevron {
     transform: rotate(90deg);
   }
 }
