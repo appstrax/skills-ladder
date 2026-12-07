@@ -65,6 +65,66 @@
   font-size: 16px;
 }
 
+// Kong stands on the rung box and throws over the courses below, so the row sits above them.
+.rung-row.is-celebrating {
+  position: relative;
+  z-index: 3;
+}
+
+// Outside edit mode the rung box is a button that folds the rung's courses away.
+.rung-toggle {
+  position: relative;
+  // Room above for the top bar and for Kong, who stands on the box.
+  scroll-margin-top: 200px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+
+  .chevron {
+    color: var(--muted-foreground);
+    transform: rotate(90deg);
+    transition: transform var(--dur-base) var(--ease-out);
+  }
+
+  &[aria-expanded='false'] .chevron {
+    transform: none;
+  }
+}
+
+.rung-courses {
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  // Folding shrinks the courses away rather than dropping everything below in one frame.
+  &.is-folding {
+    overflow: hidden;
+    pointer-events: none;
+    animation: fold-away var(--dur-slow) var(--ease-in-out) forwards;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &.is-folding {
+      animation: none;
+    }
+  }
+}
+
+@keyframes fold-away {
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+
 .course-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr);
@@ -264,6 +324,18 @@ app-completion-celebration {
 
 .course-card.is-selected {
   box-shadow: 0 0 0 3px var(--ring);
+}
+
+// The drawer's course or stage: it sits above the page and casts the dimming itself (a spread
+// shadow), so it's the one bright thing on the tree. The drawer (z-index 40) stays on top.
+.course-card.is-spotlit,
+.stage-card.is-spotlit {
+  position: relative;
+  z-index: 35;
+  box-shadow:
+    0 0 0 3px var(--ring),
+    0 0 24px 4px var(--ring),
+    0 0 0 100vmax var(--scrim);
 }
 
 .grip {

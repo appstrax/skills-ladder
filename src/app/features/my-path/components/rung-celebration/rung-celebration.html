@@ -1,0 +1,26 @@
+<span class="kong">
+  <app-pixel-sprite
+    class="frame frame--idle"
+    [rows]="sprites.idle" />
+  <app-pixel-sprite
+    class="frame frame--throw"
+    [rows]="sprites.throw" />
+</span>
+@for (b of barrels(); track $index) {
+  <span
+    class="barrel"
+    [style.--dx.px]="b.dx"
+    [style.--dy.px]="b.dy"
+    [style.--delay.ms]="delay($index)"
+    [style.--spin.deg]="spin(b)">
+    <app-pixel-sprite
+      class="barrel-sprite"
+      [rows]="sprites.barrel" />
+  </span>
+  <app-pixel-sprite
+    class="bonk"
+    [style.--dx.px]="b.dx"
+    [style.--dy.px]="b.dy"
+    [style.--delay.ms]="delay($index)"
+    [rows]="sprites.bonk" />
+}

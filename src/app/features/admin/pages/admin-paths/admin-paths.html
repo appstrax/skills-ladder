@@ -1,105 +1,346 @@
 <div class="row wrap intro">
   <p class="muted intro-text">
-    Add catalogue courses to a path here. To move or remove a course, open the ladder editor:
-    learners keep their finished courses and XP either way.
+    Open a path to see its rungs, and a rung to see its courses and the career stage after it.
+    Changes are saved for everyone straight away; learners keep their finished courses and XP.
   </p>
   <button
     type="button"
     class="btn-page"
-    (click)="addingTo.set('')">
+    (click)="adding.set({ pathId: null, rung: 0 })">
     <app-icon
       name="plus"
       [size]="14" />Add course to a path
   </button>
 </div>
 
-@for (p of summaries(); track p.id) {
+@for (p of all(); track p.id) {
+  @let busy = saving() === p.id;
   <section
     class="card stack path"
     [id]="p.id"
-    [attr.aria-labelledby]="p.id + '-title'">
-    <div class="row wrap path-head">
-      <span class="stack path-name">
-        <h2
-          class="section-title"
-          [id]="p.id + '-title'">
-          {{ p.name }}
-        </h2>
-        <span class="caption muted">{{ p.rungs }} rungs, {{ p.courses }} courses</span>
-      </span>
-      <button
-        type="button"
-        class="btn-chip"
-        (click)="addingTo.set(p.id)">
-        Add course
-      </button>
-      <a
-        class="btn-chip"
-        [routerLink]="['/my-path', p.id]"
-        [queryParams]="{ edit: 1 }"
-        >Open ladder editor</a
-      >
-    </div>
-
-    <h3 class="label-caps stages-title">Career stages</h3>
-    @if (p.stages.length) {
-      <ul class="stages">
-        @for (s of p.stages; track s.id) {
-          <li class="stage">
-            <span class="stack stage-text">
-              <strong>{{ s.title }}</strong>
-              <span class="caption muted"
-                >After rung {{ s.afterRung + 1 }}, {{ s.rungName }}. +{{ s.xp }} XP</span
-              >
-            </span>
-            @if (confirming() === s.id) {
-              <span
-                class="row wrap confirm"
-                role="group"
-                [attr.aria-label]="'Delete ' + s.title + '?'">
-                <span class="caption">Delete it from the path for everyone?</span>
-                <button
-                  type="button"
-                  class="btn-chip btn-danger"
-                  (click)="deleteStage(p.id, s.id)">
-                  Delete stage
-                </button>
-                <button
-                  type="button"
-                  class="btn-chip"
-                  (click)="confirming.set(null)">
-                  Keep it
-                </button>
-              </span>
-            } @else {
-              <button
-                type="button"
-                class="btn-chip"
-                [attr.aria-label]="'Delete ' + s.title"
-                (click)="confirming.set(s.id)">
-                <app-icon
-                  name="trash"
-                  [size]="14" />Delete
-              </button>
-            }
-          </li>
-        }
-      </ul>
-    } @else {
-      <p class="caption muted">
-        No career stages. Add one in the
+    [attr.aria-labelledby]="p.id + '-title'"
+    [attr.aria-busy]="busy">
+    <details class="stack path-fold">
+      <summary class="row wrap path-head">
+        <span class="stack path-name">
+          <h2
+            class="section-title"
+            [id]="p.id + '-title'">
+            {{ p.name }}
+          </h2>
+          <span class="caption muted"
+            >{{ p.rungs.length }} {{ p.rungs.length === 1 ? 'rung' : 'rungs' }},
+            {{ courseCount().get(p.id) }} courses, {{ p.milestones.length }} career stages</span
+          >
+        </span>
         <a
+          class="btn-chip"
           [routerLink]="['/my-path', p.id]"
           [queryParams]="{ edit: 1 }"
-          >ladder editor</a
-        >.
-      </p>
-    }
+          >Open ladder editor</a
+        >
+        <app-icon
+          class="chevron"
+          name="chevron-right"
+          [size]="18"
+          aria-hidden="true" />
+      </summary>
+
+      <ol class="rungs">
+        @for (r of p.rungs; track $index; let ri = $index; let first = $first; let last = $last) {
+          @let stage = stageAfter(p, ri);
+          <li>
+            <details class="rung">
+              <summary class="rung-summary">
+                <span class="rung-number">{{ ri + 1 }}</span>
+                <span class="stack rung-title">
+                  <strong>{{ r.name }}</strong>
+                  <span class="caption muted">
+                    {{
+                      r.courses.length +
+                        (r.courses.length === 1 ? ' course' : ' courses') +
+                        (stage ? ', then ' + stage.title : '')
+                    }}
+                  </span>
+                </span>
+                <app-icon
+                  class="chevron"
+                  name="chevron-right"
+                  [size]="16"
+                  aria-hidden="true" />
+              </summary>
+
+              <div class="stack rung-body">
+                <div class="row wrap rung-fields">
+                  <label class="field">
+                    <span class="field-label">Rung name</span>
+                    <input
+                      #rungName
+                      class="input"
+                      maxlength="80"
+                      [value]="r.name"
+                      [disabled]="busy"
+                      (change)="renameRung(p.id, ri, { name: rungName.value })" />
+                  </label>
+                  <label class="field grow">
+                    <span class="field-label">Description</span>
+                    <input
+                      #rungTagline
+                      class="input"
+                      maxlength="200"
+                      [value]="r.tagline"
+                      [disabled]="busy"
+                      (change)="renameRung(p.id, ri, { tagline: rungTagline.value })" />
+                  </label>
+                </div>
+
+                <div class="stack block">
+                  <h3 class="label-caps block-title">Courses</h3>
+                  @if (r.courses.length) {
+                    <ul class="items">
+                      @for (c of r.courses; track c.id) {
+                        <li class="item">
+                          <span class="stack item-text">
+                            <a [routerLink]="['/courses', c.id]">{{ c.title }}</a>
+                            <span class="caption muted">{{
+                              c.weight +
+                                '/10, ' +
+                                tierFor(c.weight).name +
+                                ', +' +
+                                xpFor(c.weight) +
+                                ' XP' +
+                                (c.archived ? ', archived' : '')
+                            }}</span>
+                          </span>
+                          @if (isConfirming({ kind: 'course', pathId: p.id, id: c.id })) {
+                            <span class="row wrap confirm">
+                              <span class="caption">Take it off this path?</span>
+                              <button
+                                type="button"
+                                class="btn-chip btn-danger"
+                                [disabled]="busy"
+                                (click)="removeCourse(p.id, c.id, c.title)">
+                                Remove
+                              </button>
+                              <button
+                                type="button"
+                                class="btn-chip"
+                                (click)="confirming.set(null)">
+                                Keep it
+                              </button>
+                            </span>
+                          } @else {
+                            <button
+                              type="button"
+                              class="btn-chip"
+                              [attr.aria-label]="'Remove ' + c.title + ' from ' + p.name"
+                              (click)="confirming.set({ kind: 'course', pathId: p.id, id: c.id })">
+                              Remove
+                            </button>
+                          }
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <p class="caption muted">No courses on this rung yet.</p>
+                  }
+                  <button
+                    type="button"
+                    class="btn-chip add"
+                    [disabled]="busy"
+                    (click)="adding.set({ pathId: p.id, rung: ri })">
+                    <app-icon
+                      name="plus"
+                      [size]="14" />Add course to {{ r.name }}
+                  </button>
+                </div>
+
+                <div class="stack block">
+                  <h3 class="label-caps block-title">Career stage after this rung</h3>
+                  @if (stage; as s) {
+                    <div class="row wrap stage">
+                      <label class="field grow">
+                        <span class="field-label">Title</span>
+                        <input
+                          #stageTitle
+                          class="input"
+                          maxlength="120"
+                          [value]="s.title"
+                          [disabled]="busy"
+                          (change)="updateStage(p.id, s.id, { title: stageTitle.value })" />
+                      </label>
+                      <label class="field xp">
+                        <span class="field-label">XP reward</span>
+                        <input
+                          #stageXp
+                          class="input"
+                          type="number"
+                          min="0"
+                          step="50"
+                          [value]="s.xp"
+                          [disabled]="busy"
+                          (change)="updateStage(p.id, s.id, { xp: stageXp.valueAsNumber })" />
+                      </label>
+                      @if (isConfirming({ kind: 'stage', pathId: p.id, id: s.id })) {
+                        <span class="row wrap confirm">
+                          <span class="caption">Delete it for everyone?</span>
+                          <button
+                            type="button"
+                            class="btn-chip btn-danger"
+                            [disabled]="busy"
+                            (click)="deleteStage(p.id, s.id, s.title)">
+                            Delete stage
+                          </button>
+                          <button
+                            type="button"
+                            class="btn-chip"
+                            (click)="confirming.set(null)">
+                            Keep it
+                          </button>
+                        </span>
+                      } @else {
+                        <button
+                          type="button"
+                          class="btn-chip"
+                          [attr.aria-label]="'Delete ' + s.title"
+                          (click)="confirming.set({ kind: 'stage', pathId: p.id, id: s.id })">
+                          <app-icon
+                            name="trash"
+                            [size]="14" />Delete
+                        </button>
+                      }
+                    </div>
+                  } @else {
+                    <button
+                      type="button"
+                      class="btn-chip add"
+                      [disabled]="busy"
+                      (click)="addStage(p.id, ri)">
+                      <app-icon
+                        name="plus"
+                        [size]="14" />Add a career stage
+                    </button>
+                  }
+                </div>
+
+                <div class="row wrap rung-actions">
+                  <button
+                    type="button"
+                    class="btn-chip"
+                    [disabled]="busy || first"
+                    [attr.aria-label]="'Move ' + r.name + ' earlier in the ladder'"
+                    (click)="moveRung(p.id, ri, -1)">
+                    Move earlier
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-chip"
+                    [disabled]="busy || last"
+                    [attr.aria-label]="'Move ' + r.name + ' later in the ladder'"
+                    (click)="moveRung(p.id, ri, 1)">
+                    Move later
+                  </button>
+                  @let blocker = removeRungBlocker(p, ri);
+                  @if (isConfirming({ kind: 'rung', pathId: p.id, ri: ri })) {
+                    <span class="row wrap confirm">
+                      <span class="caption">Remove the {{ r.name }} rung?</span>
+                      <button
+                        type="button"
+                        class="btn-chip btn-danger"
+                        [disabled]="busy"
+                        (click)="removeRung(p.id, ri)">
+                        Remove rung
+                      </button>
+                      <button
+                        type="button"
+                        class="btn-chip"
+                        (click)="confirming.set(null)">
+                        Keep it
+                      </button>
+                    </span>
+                  } @else {
+                    <button
+                      type="button"
+                      class="btn-chip"
+                      [disabled]="busy || !!blocker"
+                      [attr.aria-describedby]="blocker ? p.id + '-rung-' + ri + '-why' : null"
+                      (click)="confirming.set({ kind: 'rung', pathId: p.id, ri: ri })">
+                      <app-icon
+                        name="trash"
+                        [size]="14" />Remove rung
+                    </button>
+                    @if (blocker) {
+                      <span
+                        class="caption muted"
+                        [id]="p.id + '-rung-' + ri + '-why'"
+                        >{{ blocker }}</span
+                      >
+                    }
+                  }
+                </div>
+              </div>
+            </details>
+          </li>
+        }
+      </ol>
+
+      @if (addingRung() === p.id) {
+        <form
+          class="row wrap new-rung"
+          (submit)="
+            $event.preventDefault(); addRung(p.id, newRungName.value, newRungTagline.value)
+          ">
+          <label class="field">
+            <span class="field-label">New rung name</span>
+            <input
+              #newRungName
+              class="input"
+              maxlength="80"
+              required />
+          </label>
+          <label class="field grow">
+            <span class="field-label">Description (optional)</span>
+            <input
+              #newRungTagline
+              class="input"
+              maxlength="200" />
+          </label>
+          <div class="row actions">
+            <button
+              type="submit"
+              class="btn-page"
+              [disabled]="busy">
+              Add rung
+            </button>
+            <button
+              type="button"
+              class="btn-page-secondary"
+              (click)="addingRung.set(null)">
+              Cancel
+            </button>
+          </div>
+        </form>
+      } @else if (p.rungs.length < maxRungs) {
+        <button
+          type="button"
+          class="btn-chip add"
+          [disabled]="busy"
+          (click)="addingRung.set(p.id)">
+          <app-icon
+            name="plus"
+            [size]="14" />Add a rung
+        </button>
+      } @else {
+        <p class="caption muted">A path can have up to {{ maxRungs }} rungs.</p>
+      }
+    </details>
   </section>
 }
-@if (addingTo() !== null) {
+
+@if (adding(); as a) {
   <app-add-course-panel
-    [pathId]="addingTo() || null"
+    [pathId]="a.pathId"
+    [rung]="a.rung"
     (added)="added($event)"
-    (closed)="addingTo.set(null)" />
+    (closed)="adding.set(null)" />
 }

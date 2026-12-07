@@ -41,6 +41,53 @@ export function moveRung(path: CareerPath, ri: number, by: number): CareerPath {
   });
 }
 
+/** Adds a rung at the top of the ladder. */
+export function addRung(path: CareerPath, name: string, tagline: string): CareerPath {
+  return edit(path, (p) => {
+    p.rungs.push({ name: name.trim(), tagline: tagline.trim(), courses: [] });
+    // Colleagues on each rung: one list per rung.
+    while (p.people.length < p.rungs.length) p.people.push([]);
+  });
+}
+
+export function updateRung(
+  path: CareerPath,
+  ri: number,
+  change: { name?: string; tagline?: string }
+): CareerPath {
+  return edit(path, (p) => {
+    const rung = p.rungs[ri];
+    if (!rung) return;
+    if (change.name !== undefined) rung.name = change.name.trim();
+    if (change.tagline !== undefined) rung.tagline = change.tagline.trim();
+  });
+}
+
+/**
+ * Why a rung can't be removed, or null when it can. Only an empty rung goes: its courses and
+ * any career stage after it have to be moved or removed first, so nothing disappears by accident.
+ */
+export function removeRungBlocker(path: CareerPath, ri: number): string | null {
+  const rung = path.rungs[ri];
+  if (!rung) return 'That rung no longer exists.';
+  if (path.rungs.length === 1) return 'A path needs at least one rung.';
+  const n = rung.courses.length;
+  if (n) return `Move or remove its ${n} ${n === 1 ? 'course' : 'courses'} first.`;
+  const stage = path.milestones.find((m) => m.afterRung === ri);
+  if (stage) return `Move or delete the ${stage.title} career stage after it first.`;
+  return null;
+}
+
+/** Removes an empty rung. Later career stages move down with their rungs. */
+export function removeRung(path: CareerPath, ri: number): CareerPath {
+  if (removeRungBlocker(path, ri)) return path;
+  return edit(path, (p) => {
+    p.rungs.splice(ri, 1);
+    p.people.splice(ri, 1);
+    for (const m of p.milestones) if (m.afterRung > ri) m.afterRung -= 1;
+  });
+}
+
 /** Moves a course to a position on any rung, as when it's dragged. */
 export function moveCourse(path: CareerPath, id: string, toRung: number, toIndex: number) {
   return edit(path, (p) => {
@@ -81,13 +128,17 @@ export function setCategories(path: CareerPath, categoryIds: string[]): CareerPa
   });
 }
 
-export function addMilestone(path: CareerPath): CareerPath {
+/** Adds a career stage, after the top rung unless another is given. */
+export function addMilestone(
+  path: CareerPath,
+  stage: { afterRung?: number; title?: string; xp?: number } = {}
+): CareerPath {
   return edit(path, (p) =>
     p.milestones.push({
       id: newId(p, 'stage'),
-      title: 'New career stage',
-      afterRung: p.rungs.length - 1,
-      xp: 250,
+      title: stage.title?.trim() || 'New career stage',
+      afterRung: stage.afterRung ?? p.rungs.length - 1,
+      xp: stage.xp ?? 250,
     })
   );
 }
@@ -112,10 +163,9 @@ export function removeMilestone(path: CareerPath, id: string): CareerPath {
 /** Problems that block saving, in plain words. */
 export function ladderErrors(path: CareerPath): string[] {
   const errors: string[] = [];
+  // An empty rung is fine: admins add a rung before filling it.
   path.rungs.forEach((r, ri) => {
-    if (!r.courses.length) {
-      errors.push(`Rung ${ri + 1} (${r.name}) has no courses. Add or drag one onto it.`);
-    }
+    if (!r.name.trim()) errors.push(`Rung ${ri + 1} needs a name.`);
   });
   path.milestones.forEach((m) => {
     if (!m.title.trim()) errors.push('A career stage has no title.');

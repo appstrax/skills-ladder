@@ -4,7 +4,7 @@ import { DEFAULT_PATH_ID } from '../data/career-paths.data';
 import { COMPANY_COURSES } from '../data/company-courses.data';
 import { CareerPathsService } from '../services/career-paths.service';
 import { SessionStore } from './session.store';
-import { finishVerified } from './session.store.testing';
+import { finishVerified, snapshotOf } from './session.store.testing';
 
 describe('SessionStore completion celebrations', () => {
   let store: InstanceType<typeof SessionStore>;
@@ -53,6 +53,40 @@ describe('SessionStore completion celebrations', () => {
     store.logOut();
     expect(store.pendingCelebrations()).toEqual([]);
   });
+
+  describe('rungs', () => {
+    /** A rung the seed leaves with at least `min` unfinished courses, and those courses. */
+    function openRung(min: number) {
+      const path = TestBed.inject(CareerPathsService).byId(DEFAULT_PATH_ID)!;
+      const ri = path.rungs.findIndex(
+        (r) => r.courses.filter((c) => !store.courseRecords()[c.id]).length >= min
+      );
+      const courses = path.rungs[ri].courses.filter((c) => !store.courseRecords()[c.id]);
+      return { ri, courses };
+    }
+
+    it('queues a rung once its last course is celebrated', () => {
+      const { ri, courses } = openRung(1);
+      courses.forEach((c) => finishVerified(store, c));
+      courses.forEach((c) => store.markCelebrated(c.id));
+      expect(store.pendingRungCelebrations()).toEqual([`${DEFAULT_PATH_ID}:${ri}`]);
+    });
+
+    it('does not queue a rung that still has unfinished courses', () => {
+      const { courses } = openRung(2);
+      finishVerified(store, courses[0]);
+      store.markCelebrated(courses[0].id);
+      expect(store.pendingRungCelebrations()).toEqual([]);
+    });
+
+    it('forgets a rung once its scene has played', () => {
+      const { ri, courses } = openRung(1);
+      courses.forEach((c) => finishVerified(store, c));
+      courses.forEach((c) => store.markCelebrated(c.id));
+      store.markRungCelebrated(`${DEFAULT_PATH_ID}:${ri}`);
+      expect(store.pendingRungCelebrations()).toEqual([]);
+    });
+  });
 });
 
 describe('SessionStore company onboarding', () => {
@@ -94,16 +128,23 @@ describe('SessionStore my path', () => {
 });
 
 describe('SessionStore weekly challenge', () => {
+  // The specs are type-checked without Node's types; the runner is Node, though.
+  const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } })
+    .process.env;
+  const zone = env['TZ'];
   let store: InstanceType<typeof SessionStore>;
 
   beforeEach(() => {
     localStorage.clear();
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 11, 2, 10, 0)); // Wednesday
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-02T10:00:00Z')); // Wednesday
     store = TestBed.inject(SessionStore);
   });
 
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    env['TZ'] = zone;
+    vi.useRealTimers();
+  });
 
   it('awards the XP the first time in a week only', () => {
     const before = store.totalXp();
@@ -115,7 +156,7 @@ describe('SessionStore weekly challenge', () => {
 
   it('awards again once a new week starts', () => {
     store.completeWeeklyChallenge(200);
-    vi.setSystemTime(new Date(2026, 11, 7, 0, 5)); // the next Monday
+    vi.setSystemTime(new Date('2026-12-07T00:05:00Z')); // the next Monday
     expect(store.completeWeeklyChallenge(200)).toBe(true);
     expect(store.weeklyDoneOn()).toBe('2026-12-07');
   });
@@ -124,5 +165,17 @@ describe('SessionStore weekly challenge', () => {
     localStorage.setItem('skills-ladder.session', JSON.stringify({ dailyDoneOn: '2026-12-02' }));
     TestBed.resetTestingModule();
     expect(TestBed.inject(SessionStore).weeklyDoneOn()).toBeNull();
+  });
+
+  // The API counts the week by its own (UTC) calendar. Just after Monday midnight in South Africa
+  // it's still Sunday in UTC, so that Sunday's challenge still counts for the week before.
+  it('goes by the API’s week, not the browser’s local one', () => {
+    env['TZ'] = 'Africa/Johannesburg';
+    vi.setSystemTime(new Date('2026-12-06T23:30:00Z'));
+    expect(new Date().getDate()).toBe(7);
+
+    store.hydrate(snapshotOf(store, { dailyDoneOn: '2026-12-06' }));
+    expect(store.weeklyDoneOn()).toBe('2026-11-30');
+    expect(store.completeWeeklyChallenge(200)).toBe(false);
   });
 });

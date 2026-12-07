@@ -19,6 +19,29 @@ export const CELEBRATION_GAP_MS = 500;
 /** How long a preview keeps its gold look before the card goes back to its real state. */
 export const PREVIEW_HOLD_MS = 1500;
 
+/** A finished rung's scene: Kong drops in, throws one barrel per course, then leaves. */
+export const RUNG_INTRO_MS = 500;
+export const BARREL_GAP_MS = 600;
+/** Barrels roll at half their first speed (700ms), so they can be followed. */
+export const BARREL_FLIGHT_MS = 1400;
+export const RUNG_OUTRO_MS = 400;
+
+/** Length of a rung scene with this many barrels. The keyframes in rung-celebration.scss use it. */
+export function rungSceneMs(barrels: number): number {
+  // The last barrel leaves at barrelDelayMs(barrels - 1) and lands BARREL_FLIGHT_MS later.
+  return barrelDelayMs(barrels - 1) + BARREL_FLIGHT_MS + RUNG_OUTRO_MS;
+}
+
+/** When barrel `i` leaves Kong's hands, from the start of the scene. */
+export function barrelDelayMs(i: number): number {
+  return RUNG_INTRO_MS + i * BARREL_GAP_MS;
+}
+
+/** How the session names a rung waiting for its scene. */
+export function rungKey(pathId: string, rungIndex: number): string {
+  return `${pathId}:${rungIndex}`;
+}
+
 export function prefersReducedMotion(): boolean {
   return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 }

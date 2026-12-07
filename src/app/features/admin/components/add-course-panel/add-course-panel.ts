@@ -45,6 +45,8 @@ export class AddCoursePanel {
 
   /** Path to start on; null lets the admin choose. */
   readonly pathId = input<string | null>(null);
+  /** Rung to start on, on that path. */
+  readonly rung = input(0);
 
   /** What was added, for a toast. */
   readonly added = output<string>();
@@ -65,11 +67,16 @@ export class AddCoursePanel {
     source: this.pathId,
     computation: (id) => id ?? untracked(this.allPaths)[0]?.id ?? '',
   });
-  readonly rungIndex = linkedSignal({ source: this.chosenPathId, computation: () => 0 });
+  /** Starts on the given rung of the given path; another path starts on its first rung. */
+  readonly rungIndex = linkedSignal<string, number>({
+    source: this.chosenPathId,
+    computation: (_id, previous) => (previous === undefined ? untracked(this.rung) : 0),
+  });
   readonly course = computed(() => this.catalogue.byId(this.courseId()));
   /** Starts at the chosen course's points; changing it changes the course everywhere. */
   readonly weight = linkedSignal(() => this.course()?.weight ?? 3);
   readonly error = signal('');
+  readonly saving = signal(false);
 
   readonly path = computed(() => this.paths.byId(this.chosenPathId()));
 
@@ -101,7 +108,8 @@ export class AddCoursePanel {
     this.error.set('');
   }
 
-  submit(): void {
+  async submit(): Promise<void> {
+    if (this.saving()) return;
     // Read every choice first: updating the catalogue below recomputes the paths.
     const path = this.path();
     const course = this.course();
@@ -116,12 +124,21 @@ export class AddCoursePanel {
       this.error.set(error ?? '');
       return;
     }
-    if (weight !== course.weight) {
-      const { id: _id, archived: _archived, ...input } = course;
-      this.catalogue.update(course.id, { ...input, weight });
+    this.saving.set(true);
+    try {
+      if (weight !== course.weight) {
+        const { id: _id, archived: _archived, ...input } = course;
+        const failed = await this.catalogue.update(course.id, { ...input, weight });
+        if (failed) return this.error.set(failed);
+      }
+      const failed = await this.paths.save(addCourse(path, rungIndex, { ...course, weight }));
+      if (failed) return this.error.set(failed);
+      const rung = path.rungs[rungIndex];
+      this.added.emit(
+        `Added ${course.title} to ${path.name}, rung ${rungIndex + 1} (${rung.name})`
+      );
+    } finally {
+      this.saving.set(false);
     }
-    this.paths.save(addCourse(path, rungIndex, { ...course, weight }));
-    const rung = path.rungs[rungIndex];
-    this.added.emit(`Added ${course.title} to ${path.name}, rung ${rungIndex + 1} (${rung.name})`);
   }
 }

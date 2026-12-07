@@ -82,7 +82,7 @@
           <button
             type="button"
             class="btn-page"
-            [disabled]="!dirty() || errors().length > 0"
+            [disabled]="!dirty() || errors().length > 0 || saving()"
             (click)="save()">
             Save ladder
           </button>
@@ -103,7 +103,7 @@
         <section
           class="row wrap preview-bar"
           aria-label="Preview completion animations">
-          <span class="caption">Preview a finished course</span>
+          <span class="caption">Preview a finished course or rung</span>
           @for (option of previewOptions; track option.label) {
             <button
               type="button"
@@ -112,6 +112,12 @@
               {{ option.label }}
             </button>
           }
+          <button
+            type="button"
+            class="btn-chip"
+            (click)="previewRungCelebration()">
+            Rung finished
+          </button>
         </section>
       }
       <app-tree-lock>
@@ -140,6 +146,7 @@
         [context]="context()"
         [editable]="editing()"
         [selectedId]="selectedId()"
+        [spotlight]="detail() !== null && selectedId() !== null"
         [celebrating]="session.pendingCelebrations()"
         [paused]="detail() !== null"
         (courseSelected)="openCourse($event)"
@@ -153,6 +160,7 @@
   @if (detail(); as d) {
     <app-node-drawer
       [detail]="d"
+      [clearScrim]="selectedId() !== null"
       (closed)="close()"
       (action)="onAction($event)" />
   }

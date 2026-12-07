@@ -103,7 +103,8 @@ describe('SessionStore', () => {
       store.completeWeeklyChallenge(50);
       const sent = (fake.api.updateProfile.mock.calls as unknown as [object][]).map((c) => c[0]);
       expect(sent).toContainEqual({ companyDone: [COMPANY_COURSES[0].id] });
-      expect(sent).toContainEqual({ dailyDone: { on: expect.any(String), xp: 50 } });
+      // The day is the API's: the browser only says the challenge is done.
+      expect(sent).toContainEqual({ dailyDone: { xp: 50 } });
       expect(sent.some((c) => c && 'addXp' in c)).toBe(false);
     });
 
@@ -137,23 +138,21 @@ describe('SessionStore', () => {
 
     it('sends profile changes to the API', () => {
       store.chooseCharacter('tinkerer');
-      store.addXp(50);
+      store.earnFeedXp('review');
       expect(fake.api.updateProfile).toHaveBeenCalledWith({ characterId: 'tinkerer' });
-      expect(fake.api.updateProfile).toHaveBeenCalledWith({ addXp: 50 });
+      // What was done, never an amount: the API decides the XP and caps it.
+      expect(fake.api.updateProfile).toHaveBeenCalledWith({ feedXp: 'review' });
     });
 
-    it('sends a path’s starting progress the first time it is chosen', () => {
+    it('shows a first path’s starting progress at once, and lets the API build its own', () => {
       store.skipCompanyOnboarding();
       store.choosePath(DEFAULT_PATH_ID);
-      const [sent] = fake.api.choosePath.mock.calls[0] as unknown as [
-        { pathId: string; seed: object },
-      ];
-      expect(sent.pathId).toBe(DEFAULT_PATH_ID);
-      expect(Object.keys(sent.seed).length).toBeGreaterThan(0);
+      expect(fake.api.choosePath).toHaveBeenCalledWith({ pathId: DEFAULT_PATH_ID });
       expect(store.pathChosen()).toBe(true);
+      expect(Object.keys(store.courseRecords()).length).toBeGreaterThan(0);
     });
 
-    it('asks for a course with its title and XP from the catalogue', async () => {
+    it('asks for a course by id; the API takes its title and XP from the catalogue', async () => {
       const course = openCourse();
       const failed = await store.requestEnrolment({
         courseId: course.id,
@@ -165,8 +164,6 @@ describe('SessionStore', () => {
         courseId: course.id,
         reason: 'For a client',
         start: 'Soon',
-        title: course.title,
-        xp: course.weight * 100,
       });
     });
 

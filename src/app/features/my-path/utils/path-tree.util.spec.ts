@@ -33,4 +33,19 @@ describe('courseDetail action', () => {
   it('asks for a review once the course is finished', () => {
     expect(courseDetail(path, ctx, 'c')?.action.label).toBe('Write a review');
   });
+
+  // The rung's other courses each show where the learner is with them.
+  it('lists the rung’s other courses with their state and progress', () => {
+    const list = courseDetail(path, ctx, 'a')!.list;
+    expect(list.map((x) => [x.title, x.chipState, x.status])).toEqual([
+      ['b', 'progress', 'In progress · 40%'],
+      ['c', 'done', 'Completed'],
+    ]);
+    // An unstarted course is "Up next" only when it's the one to do next.
+    const fresh: TreeContext = { ...ctx, records: { c: record(100) } };
+    expect(courseDetail(path, fresh, 'c')!.list.map((x) => x.status)).toEqual([
+      'Up next',
+      'Not started',
+    ]);
+  });
 });

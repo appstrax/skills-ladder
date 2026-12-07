@@ -17,3 +17,13 @@ export function endOfWeek(d: Date = new Date()): Date {
   end.setDate(end.getDate() + 7);
   return end;
 }
+
+/**
+ * The Monday (YYYY-MM-DD) of the UTC week that holds `d`. The API counts the weekly challenge by
+ * this calendar, so a local week would disagree with it for a few hours around Monday midnight.
+ */
+export function utcWeekStart(d: Date = new Date()): string {
+  const start = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
+  return start.toISOString().slice(0, 10);
+}
