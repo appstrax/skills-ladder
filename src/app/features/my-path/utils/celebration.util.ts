@@ -22,7 +22,8 @@ export const PREVIEW_HOLD_MS = 1500;
 /** A finished rung's scene: Kong drops in, throws one barrel per course, then leaves. */
 export const RUNG_INTRO_MS = 500;
 export const BARREL_GAP_MS = 600;
-export const BARREL_FLIGHT_MS = 700;
+/** Barrels fly at 75% of their first speed (700ms), so they can be followed. */
+export const BARREL_FLIGHT_MS = 933;
 export const RUNG_OUTRO_MS = 400;
 
 /** Length of a rung scene with this many barrels. The keyframes in rung-celebration.scss use it. */
