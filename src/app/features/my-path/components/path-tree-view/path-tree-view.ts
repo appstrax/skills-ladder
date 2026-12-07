@@ -113,11 +113,18 @@ export class PathTreeView {
       .filter((k) => k.startsWith(prefix))
       .map((k) => Number(k.slice(prefix.length)));
   });
-  /** Folded rung indexes; reseeded from storage when the path or its waiting scenes change. */
+  /** Folded rung indexes as the viewer left them; reseeded only for another path. */
   private readonly folded = linkedSignal({
-    source: () => `${this.path().id}|${this.pendingRungs().join(',')}`,
-    computation: () =>
-      untracked(() => initialFolded(this.tree(), readFolded(this.path().id), this.pendingRungs())),
+    source: () => this.path().id,
+    computation: (id) => untracked(() => initialFolded(this.tree(), readFolded(id), [])),
+  });
+  /** Rungs held open so their scenes can be seen: Kong's, or a course's still to play. */
+  private readonly heldOpen = computed(() => {
+    const celebrating = new Set(this.celebrating());
+    const held = new Set(this.pendingRungs());
+    for (const r of this.tree())
+      if (r.courses.some((c) => celebrating.has(c.id))) held.add(r.index);
+    return held;
   });
 
   /** Rung headers reported at least half on screen. */
@@ -178,7 +185,7 @@ export class PathTreeView {
 
   /** Editing shows every rung, so courses can be dragged between them. */
   isFolded(rungIndex: number): boolean {
-    return !this.editable() && this.folded().has(rungIndex);
+    return !this.editable() && this.folded().has(rungIndex) && !this.heldOpen().has(rungIndex);
   }
 
   toggleRung(rungIndex: number): void {

@@ -347,3 +347,67 @@ describe('PathTreeView reveal', () => {
 
   afterEach(() => vi.unstubAllGlobals());
 });
+
+describe('PathTreeView folding with scenes to come', () => {
+  async function render(): Promise<{ fixture: ComponentFixture<Host>; tree: PathTreeView }> {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    return { fixture, tree: fixture.debugElement.children[0].componentInstance };
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    const session = TestBed.inject(SessionStore);
+    session.skipCompanyOnboarding();
+    session.choosePath(DEFAULT_PATH_ID);
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  // Arriving after an admin verified the rung's last course: the rung is done, but its course
+  // scene (and so Kong's) has yet to play.
+  it('keeps a finished rung open while one of its courses waits for its scene', async () => {
+    const session = TestBed.inject(SessionStore);
+    const path = TestBed.inject(CareerPathsService).byId(DEFAULT_PATH_ID)!;
+    const ri = path.rungs.findIndex((r) => r.courses.some((c) => !session.courseRecords()[c.id]));
+    path.rungs[ri].courses
+      .filter((c) => !session.courseRecords()[c.id])
+      .forEach((c) => finishVerified(session, c));
+
+    const { tree } = await render();
+    expect(tree.tree()[ri].state).toBe('done');
+    expect(tree.isFolded(ri)).toBe(false);
+  });
+
+  it('keeps the learner’s folds when storage refuses to save them', async () => {
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string
+    ) {
+      if (key.startsWith('skills-ladder.folded.')) throw new Error('full');
+      setItem.call(this, key, value);
+    });
+    const session = TestBed.inject(SessionStore);
+    const { fixture, tree } = await render();
+    const open = tree.tree().find((r) => r.state !== 'done')!;
+    tree.toggleRung(open.index);
+
+    // A rung elsewhere finishes and queues its scene.
+    const path = TestBed.inject(CareerPathsService).byId(DEFAULT_PATH_ID)!;
+    // Started courses count too, so finish every course on the rung.
+    const todo = path.rungs[open.index].courses;
+    todo.forEach((c) => finishVerified(session, c));
+    todo.forEach((c) => session.markCelebrated(c.id));
+    await fixture.whenStable();
+    expect(session.pendingRungCelebrations().length).toBe(1);
+
+    const other = tree.tree().find((r) => r.index !== open.index && r.state === 'done')!;
+    expect(tree.isFolded(other.index)).toBe(true);
+    tree.toggleRung(other.index);
+    session.markRungCelebrated(session.pendingRungCelebrations()[0]);
+    await fixture.whenStable();
+    expect(tree.isFolded(other.index)).toBe(false);
+  });
+});
