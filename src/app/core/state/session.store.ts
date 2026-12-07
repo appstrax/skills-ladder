@@ -174,7 +174,7 @@ const initialState: SessionState = {
     ? persisted.pendingCelebrations
     : [],
   pendingRungCelebrations: Array.isArray(persisted.pendingRungCelebrations)
-    ? persisted.pendingRungCelebrations
+    ? persisted.pendingRungCelebrations.filter((k) => typeof k === 'string')
     : [],
   syncedAt: persisted.syncedAt ?? {},
   notifications: MOCK_NOTIFICATIONS,

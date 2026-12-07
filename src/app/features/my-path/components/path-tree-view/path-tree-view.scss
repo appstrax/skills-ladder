@@ -75,7 +75,7 @@
 .rung-toggle {
   position: relative;
   // Room above for the top bar and for Kong, who stands on the box.
-  scroll-margin-top: 150px;
+  scroll-margin-top: 200px;
   text-align: left;
   font: inherit;
   color: inherit;
@@ -102,8 +102,26 @@
     transform: translateY(-8px);
   }
 
+  // Folding shrinks the courses away rather than dropping everything below in one frame.
+  &.is-folding {
+    overflow: hidden;
+    pointer-events: none;
+    animation: fold-away var(--dur-slow) var(--ease-in-out) forwards;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     transition: none;
+
+    &.is-folding {
+      animation: none;
+    }
+  }
+}
+
+@keyframes fold-away {
+  to {
+    height: 0;
+    opacity: 0;
   }
 }
 

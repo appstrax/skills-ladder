@@ -68,6 +68,7 @@
       @if (!isFolded(r.index)) {
         <div
           class="rung-courses"
+          animate.leave="is-folding"
           cdkDropList
           [cdkDropListData]="r.index"
           [cdkDropListDisabled]="!editable()"
