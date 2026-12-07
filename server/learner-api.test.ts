@@ -96,33 +96,50 @@ describe('learner progress API', () => {
       characterId: 'tinkerer',
       onboarded: true,
       companyDone: ['time-tracker'],
-      addXp: 150,
+      feedXp: 'review',
     });
     assert.equal(res.status, 200);
     assert.deepEqual(res.body.snapshot.personality, { code: 'INTJ', closeCode: 'INTP' });
-    // 150 for the review, plus 100 counted by the server for the onboarding course.
-    assert.equal(res.body.snapshot.bonusXp, 250);
+    // 25 for the review, plus 100 for the onboarding course, both counted by the server.
+    assert.equal(res.body.snapshot.bonusXp, 125);
     assert.deepEqual(res.body.snapshot.companyDone, ['time-tracker']);
 
-    for (const bad of [{ personality: { code: 'NOPE', closeCode: null } }, { addXp: 5000 }]) {
+    for (const bad of [
+      { personality: { code: 'NOPE', closeCode: null } },
+      { feedXp: 'jackpot' },
+      { companyDone: ['made-up-course'] },
+    ]) {
       assert.equal((await jane.patch('/api/me/learner/profile', bad)).status, 400);
     }
     const after = await jane.get('/api/me/learner');
-    assert.equal(after.body.snapshot.bonusXp, 250);
+    assert.equal(after.body.snapshot.bonusXp, 125);
+    assert.deepEqual(after.body.snapshot.companyDone, ['time-tracker']);
   });
 
   it('counts onboarding-course and daily-challenge XP once each, whatever the browser sends', async () => {
     const jane = await account(app, 'Jane');
     await jane.patch('/api/me/learner/profile', { companyDone: ['time-tracker', 'cadence'] });
     await jane.patch('/api/me/learner/profile', { companyDone: ['time-tracker'] });
-    const daily = { dailyDone: { on: '2026-12-04', xp: 50 } };
-    await jane.patch('/api/me/learner/profile', daily);
-    await jane.patch('/api/me/learner/profile', daily);
+    // The browser can't pick the day: two different dates on one day still count once.
+    await jane.patch('/api/me/learner/profile', { dailyDone: { on: '2020-01-01', xp: 50 } });
+    await jane.patch('/api/me/learner/profile', { dailyDone: { on: '2020-01-02', xp: 50 } });
     const s = (await jane.get('/api/me/learner')).body.snapshot;
     assert.equal(s.bonusXp, 250);
-    assert.equal(s.dailyDoneOn, '2026-12-04');
+    assert.equal(s.dailyDoneOn, new Date().toISOString().slice(0, 10));
     const tooMuch = { dailyDone: { on: '2026-12-05', xp: 5000 } };
     assert.equal((await jane.patch('/api/me/learner/profile', tooMuch)).status, 400);
+  });
+
+  it('caps team-feed XP per day and ignores amounts the browser picks', async () => {
+    const jane = await account(app, 'Jane');
+    await jane.patch('/api/me/learner/profile', { addXp: 1000 });
+    assert.equal((await jane.get('/api/me/learner')).body.snapshot.bonusXp, 0);
+
+    // Five reviews (125 XP) on one day earn the daily feed cap of 100.
+    for (let i = 0; i < 5; i++) await jane.patch('/api/me/learner/profile', { feedXp: 'review' });
+    assert.equal((await jane.get('/api/me/learner')).body.snapshot.bonusXp, 100);
+    await jane.patch('/api/me/learner/profile', { feedXp: 'comment' });
+    assert.equal((await jane.get('/api/me/learner')).body.snapshot.bonusXp, 100);
   });
 
   it('refuses changes without the CSRF token', async () => {
@@ -132,7 +149,7 @@ describe('learner progress API', () => {
     const res = await request(app)
       .patch('/api/me/learner/profile')
       .set('Origin', ORIGIN)
-      .send({ addXp: 100 });
+      .send({ feedXp: 'review' });
     assert.ok([401, 403].includes(res.status));
     assert.equal((await jane.get('/api/me/learner')).body.snapshot.bonusXp, 0);
   });

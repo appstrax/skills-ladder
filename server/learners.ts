@@ -1,5 +1,5 @@
 import { courseXp } from '@shared/catalogue';
-import { COMPANY_COURSE_XP } from '@shared/learner-api';
+import { COMPANY_COURSE_XP, FEED_XP, MAX_FEED_XP_PER_DAY } from '@shared/learner-api';
 import type {
   AdminDecision,
   ChoosePath,
@@ -259,10 +259,6 @@ export async function updateProfile(userId: number, change: ProfileChange): Prom
       sets.push('onboarded = ?');
       params.push(change.onboarded ? 1 : 0);
     }
-    if (change.addXp) {
-      sets.push('bonus_xp = bonus_xp + ?');
-      params.push(change.addXp);
-    }
     if (sets.length) {
       await tx.execute(`UPDATE learner_profiles SET ${sets.join(', ')} WHERE user_id = ?`, [
         ...params,
@@ -282,11 +278,24 @@ export async function updateProfile(userId: number, change: ProfileChange): Prom
         ]);
       }
     }
+    const today = new Date().toISOString().slice(0, 10);
     if (change.dailyDone) {
       await tx.execute(
         `UPDATE learner_profiles SET bonus_xp = bonus_xp + ?, daily_done_on = ?
           WHERE user_id = ? AND (daily_done_on IS NULL OR daily_done_on <> ?)`,
-        [change.dailyDone.xp, change.dailyDone.on, userId, change.dailyDone.on]
+        [change.dailyDone.xp, today, userId, today]
+      );
+    }
+    if (change.feedXp) {
+      // Up to the day's cap. MySQL assigns left to right, so bonus_xp reads the old feed_xp.
+      const xp = FEED_XP[change.feedXp];
+      await tx.execute(
+        `UPDATE learner_profiles SET
+            bonus_xp = bonus_xp + GREATEST(0, LEAST(?, ? - IF(feed_xp_on <=> ?, feed_xp, 0))),
+            feed_xp = LEAST(?, IF(feed_xp_on <=> ?, feed_xp, 0) + ?),
+            feed_xp_on = ?
+          WHERE user_id = ?`,
+        [xp, MAX_FEED_XP_PER_DAY, today, MAX_FEED_XP_PER_DAY, today, xp, today, userId]
       );
     }
   });

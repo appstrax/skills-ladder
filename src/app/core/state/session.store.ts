@@ -9,11 +9,13 @@ import {
 } from '@ngrx/signals';
 
 import type { UserRole } from '@shared/auth-messages';
-import type {
-  LearnerSnapshot,
-  NewCompletionProof,
-  PersonalityResult,
-  ProfileChange,
+import {
+  FEED_XP,
+  type FeedAction,
+  type LearnerSnapshot,
+  type NewCompletionProof,
+  type PersonalityResult,
+  type ProfileChange,
 } from '@shared/learner-api';
 
 import { DEFAULT_PATH_ID } from '../data/career-paths.data';
@@ -495,17 +497,18 @@ export const SessionStore = signalStore(
         completeDailyChallenge(xp: number): boolean {
           if (store.dailyDoneOn() === today()) return false;
           patchState(store, { dailyDoneOn: today(), bonusXp: store.bonusXp() + xp });
-          // The server adds the XP itself, once per day.
-          sendProfile({ dailyDone: { on: today(), xp } });
+          // The server adds the XP itself, once per day by its own date.
+          sendProfile({ dailyDone: { xp } });
           return true;
         },
         restartOnboarding(): void {
           patchState(store, { onboarded: false });
           sendProfile({ onboarded: false });
         },
-        addXp(amount: number): void {
-          patchState(store, { bonusXp: store.bonusXp() + amount });
-          sendProfile({ addXp: amount });
+        /** XP for something done on the team feed; the API's answer applies its daily cap. */
+        earnFeedXp(action: FeedAction): void {
+          patchState(store, { bonusXp: store.bonusXp() + FEED_XP[action] });
+          sendProfile({ feedXp: action });
         },
         markNotificationsRead(): void {
           patchState(store, {

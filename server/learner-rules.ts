@@ -1,5 +1,7 @@
 import {
   CERTIFICATE_TYPES,
+  COMPANY_COURSE_IDS,
+  FEED_XP,
   MAX_CERTIFICATE_BYTES,
   MAX_DAILY_XP,
   type ChoosePath,
@@ -25,8 +27,6 @@ const isText = (v: unknown, max: number): v is string =>
   typeof v === 'string' && v.trim().length > 0 && v.length <= max;
 const isWhole = (v: unknown, min: number, max: number): v is number =>
   Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
-const isDay = (v: unknown): v is string =>
-  typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 const isType = (v: unknown): v is string => typeof v === 'string' && /^[EI][SN][TF][JP]$/.test(v);
 
 export function checkProfile(input: unknown): Checked<ProfileChange> {
@@ -53,19 +53,26 @@ export function checkProfile(input: unknown): Checked<ProfileChange> {
   }
   if ('dailyDone' in b) {
     const d = asBody(b['dailyDone']);
-    if (!isDay(d['on']) || !isWhole(d['xp'], 0, MAX_DAILY_XP)) return fail('Invalid challenge.');
-    change.dailyDone = { on: d['on'], xp: d['xp'] };
+    // The day is the API's own; any date the browser sends is ignored.
+    if (!isWhole(d['xp'], 0, MAX_DAILY_XP)) return fail('Invalid challenge.');
+    change.dailyDone = { xp: d['xp'] };
   }
   if ('companyDone' in b) {
     const list = b['companyDone'];
-    if (!Array.isArray(list) || list.length > 20 || !list.every(isId)) {
+    if (
+      !Array.isArray(list) ||
+      !list.every((id) => typeof id === 'string' && COMPANY_COURSE_IDS.includes(id))
+    ) {
       return fail('Invalid onboarding courses.');
     }
     change.companyDone = list;
   }
-  if ('addXp' in b) {
-    if (!isWhole(b['addXp'], 1, 1000)) return fail('XP must be a whole number from 1 to 1000.');
-    change.addXp = b['addXp'];
+  if ('feedXp' in b) {
+    const action = b['feedXp'];
+    if (typeof action !== 'string' || !Object.hasOwn(FEED_XP, action)) {
+      return fail('Unknown team-feed action.');
+    }
+    change.feedXp = action as keyof typeof FEED_XP;
   }
   return ok(change);
 }
