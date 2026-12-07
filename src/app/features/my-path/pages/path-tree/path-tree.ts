@@ -190,6 +190,10 @@ export class PathTree {
     this.treeView()?.preview(kind ?? pickCelebration());
   }
 
+  previewRungCelebration(): void {
+    this.treeView()?.previewRung();
+  }
+
   makeMine(): void {
     const p = this.path();
     if (!p || this.session.treeLocked()) return;
