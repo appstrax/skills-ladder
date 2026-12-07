@@ -49,7 +49,7 @@ export const NotificationsStore = signalStore(
         const reply = await api.get<{ notifications: ServerNotification[] }>('/api/notifications');
         if (started !== generation) return;
         // Signed out or API down: keep what we have rather than flashing an empty menu.
-        if (reply?.ok) patchState(store, { items: withReads(reply.body.notifications) });
+        if (reply?.ok) patchState(store, { items: withReads(reply.body.notifications ?? []) });
       },
       async markRead(id: number): Promise<void> {
         const before = generation;

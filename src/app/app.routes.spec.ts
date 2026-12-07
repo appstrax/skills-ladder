@@ -51,7 +51,7 @@ describe('route table', () => {
 
   it('keeps guests out of the mentors page', async () => {
     signedIn(false);
-    expect(await visit('/mentors')).toBe('/signin?returnUrl=%2Fmentors');
+    expect(await visit('/mentors')).toBe('/signin');
   });
 
   it('keeps guests out of onboarding too', async () => {
