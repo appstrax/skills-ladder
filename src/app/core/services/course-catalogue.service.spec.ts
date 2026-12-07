@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import type { Catalogue } from '@shared/catalogue';
 
 import { SEED_CATEGORIES, SEED_COURSES, SEED_LADDERS } from '../data/career-paths.data';
+import { ApiError } from './api-client';
 import { CatalogueApiService } from './catalogue-api.service';
 import { CourseCatalogueService } from './course-catalogue.service';
 
@@ -55,5 +56,16 @@ describe('CourseCatalogueService', () => {
     await reloading;
 
     expect(catalogue.ladders()[0].name).toBe('Saved');
+  });
+
+  // Someone else saved the path first: the next edit must start from their version.
+  it('reloads after a save is refused as out of date', async () => {
+    api.get.mockResolvedValue(named('Loaded', 1));
+    await catalogue.load();
+    api.saveLadder.mockRejectedValue(new ApiError('Someone changed this path.', 409));
+    api.get.mockResolvedValue(named('Theirs', 2));
+
+    expect(await catalogue.saveLadder(catalogue.ladders()[0])).toMatch(/changed/);
+    await vi.waitFor(() => expect(catalogue.ladders()[0].name).toBe('Theirs'));
   });
 });
