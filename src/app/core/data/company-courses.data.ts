@@ -1,7 +1,7 @@
 import { CompanyCourse } from '../models';
 
 /** Each onboarding course is worth the same: they're all required. */
-const COMPANY_COURSE_XP = 100;
+import { COMPANY_COURSE_XP } from '@shared/learner-api';
 
 // Placeholder: company onboarding courses. Lesson titles are stand-ins until the real
 // course content exists.

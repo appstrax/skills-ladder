@@ -22,7 +22,8 @@ export const AuthStore = signalStore(
     const notifications = inject(NotificationsStore);
     let restore: Promise<void> | null = null;
     let verifiedAt = 0;
-    const setUser = (user: AuthUser): void => {
+    /** Takes the account, then loads its progress, so pages and guards see both together. */
+    const setUser = async (user: AuthUser): Promise<void> => {
       verifiedAt = Date.now();
       const changed = store.user()?.id !== user.id;
       patchState(store, { user });
@@ -32,46 +33,54 @@ export const AuthStore = signalStore(
         notifications.reset();
         void notifications.load();
       }
+      await session.load();
     };
     return {
       /** Restores the signed-in user from the cookie session, if there is one. */
       loadMe(): Promise<void> {
-        restore ??= auth.checkSession().then((result) => {
-          if (typeof result === 'object') setUser(result);
+        restore ??= auth.checkSession().then(async (result) => {
+          if (typeof result === 'object') await setUser(result);
         });
         return restore;
       },
       /**
        * The signed-in user, re-checked with the API when the last check is old, so a session that
        * expired or was revoked is noticed on the next navigation. An unreachable API keeps the user.
+       * `fresh` always asks the API, for pages where a stale role matters.
        */
-      async verify(): Promise<AuthUser | null> {
+      async verify({ fresh = false } = {}): Promise<AuthUser | null> {
+        const checkedBefore = verifiedAt;
         await this.loadMe();
         const user = store.user();
-        if (!user || Date.now() - verifiedAt < SESSION_RECHECK_MS) return user;
+        // Restoring the session just asked the API, so that answer is already fresh.
+        const justChecked = verifiedAt !== checkedBefore;
+        const recent = Date.now() - verifiedAt < SESSION_RECHECK_MS;
+        if (!user || justChecked || (!fresh && recent)) return user;
         const result = await auth.checkSession();
         if (result === 'expired') {
           patchState(store, { user: null });
           notifications.reset();
+          session.forgetAccount();
           return null;
         }
-        if (typeof result === 'object') setUser(result);
+        if (typeof result === 'object') await setUser(result);
         return store.user();
       },
       async login(email: string, password: string): Promise<LoginResult> {
         const result = await auth.login(email, password);
-        if (result.ok) setUser(result.user);
+        if (result.ok) await setUser(result.user);
         return result;
       },
       async signup(input: SignupInput): Promise<SignupResult> {
         const result = await auth.signup(input);
-        if (result.ok) setUser(result.user);
+        if (result.ok) await setUser(result.user);
         return result;
       },
       async logout(): Promise<void> {
         await auth.logout();
         patchState(store, { user: null });
         notifications.reset();
+        session.forgetAccount();
         restore = Promise.resolve();
       },
     };

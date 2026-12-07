@@ -7,6 +7,7 @@ import {
   inject,
   input,
   linkedSignal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
@@ -62,6 +63,8 @@ export class PathTree {
   readonly stage = input<string>();
   /** ?module=<rung>-<group>: older links, before each branch was one course. */
   readonly module = input<string>();
+  /** ?edit=1 opens the ladder editor, as linked from the admin pages. */
+  readonly edit = input<string>();
 
   /** The saved ladder, as admins edit it. */
   readonly path = computed(() => this.paths.byId(this.pathId()));
@@ -134,6 +137,18 @@ export class PathTree {
     // Lets the navbar warn before switching role away from unsaved edits.
     effect(() => this.paths.unsavedEdits.set(this.dirty()));
     inject(DestroyRef).onDestroy(() => this.paths.unsavedEdits.set(false));
+    // Arriving from the admin pages: open the editor, then drop ?edit so a reload or Back
+    // doesn't reopen it.
+    effect(() => {
+      if (!this.edit() || !this.path()) return;
+      untracked(() => {
+        if (this.session.canAdmin()) {
+          this.session.useAdminView();
+          this.startEditing();
+        }
+        this.router.navigate([], { queryParams: { edit: null }, replaceUrl: true });
+      });
+    });
     // Edit mode is for admins only.
     effect(() => {
       if (!this.session.isAdmin() && this.editing()) this.stopEditing();

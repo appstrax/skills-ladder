@@ -1,0 +1,105 @@
+<div class="row wrap intro">
+  <p class="muted intro-text">
+    Add catalogue courses to a path here. To move or remove a course, open the ladder editor:
+    learners keep their finished courses and XP either way.
+  </p>
+  <button
+    type="button"
+    class="btn-page"
+    (click)="addingTo.set('')">
+    <app-icon
+      name="plus"
+      [size]="14" />Add course to a path
+  </button>
+</div>
+
+@for (p of summaries(); track p.id) {
+  <section
+    class="card stack path"
+    [id]="p.id"
+    [attr.aria-labelledby]="p.id + '-title'">
+    <div class="row wrap path-head">
+      <span class="stack path-name">
+        <h2
+          class="section-title"
+          [id]="p.id + '-title'">
+          {{ p.name }}
+        </h2>
+        <span class="caption muted">{{ p.rungs }} rungs, {{ p.courses }} courses</span>
+      </span>
+      <button
+        type="button"
+        class="btn-chip"
+        (click)="addingTo.set(p.id)">
+        Add course
+      </button>
+      <a
+        class="btn-chip"
+        [routerLink]="['/my-path', p.id]"
+        [queryParams]="{ edit: 1 }"
+        >Open ladder editor</a
+      >
+    </div>
+
+    <h3 class="label-caps stages-title">Career stages</h3>
+    @if (p.stages.length) {
+      <ul class="stages">
+        @for (s of p.stages; track s.id) {
+          <li class="stage">
+            <span class="stack stage-text">
+              <strong>{{ s.title }}</strong>
+              <span class="caption muted"
+                >After rung {{ s.afterRung + 1 }}, {{ s.rungName }}. +{{ s.xp }} XP</span
+              >
+            </span>
+            @if (confirming() === s.id) {
+              <span
+                class="row wrap confirm"
+                role="group"
+                [attr.aria-label]="'Delete ' + s.title + '?'">
+                <span class="caption">Delete it from the path for everyone?</span>
+                <button
+                  type="button"
+                  class="btn-chip btn-danger"
+                  (click)="deleteStage(p.id, s.id)">
+                  Delete stage
+                </button>
+                <button
+                  type="button"
+                  class="btn-chip"
+                  (click)="confirming.set(null)">
+                  Keep it
+                </button>
+              </span>
+            } @else {
+              <button
+                type="button"
+                class="btn-chip"
+                [attr.aria-label]="'Delete ' + s.title"
+                (click)="confirming.set(s.id)">
+                <app-icon
+                  name="trash"
+                  [size]="14" />Delete
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="caption muted">
+        No career stages. Add one in the
+        <a
+          [routerLink]="['/my-path', p.id]"
+          [queryParams]="{ edit: 1 }"
+          >ladder editor</a
+        >.
+      </p>
+    }
+  </section>
+}
+@if (addingTo() !== null) {
+  <app-add-course-panel
+    [pathId]="addingTo() || null"
+    (added)="added($event)"
+    (closed)="addingTo.set(null)" />
+}

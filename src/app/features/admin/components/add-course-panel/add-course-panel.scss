@@ -1,0 +1,120 @@
+:host {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: var(--scrim);
+  cursor: default;
+  animation: scrim-in var(--dur-base) var(--ease-out) both;
+}
+
+.drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  width: var(--drawer-width);
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  background: var(--card);
+  border-left: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  animation: slide-in-right var(--dur-slow) var(--ease-out) both;
+}
+
+.head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--brand-muted);
+}
+
+.title {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.section {
+  gap: 12px;
+  margin: 0;
+  padding: 20px 24px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+
+  legend {
+    float: left;
+    width: 100%;
+    margin-bottom: 4px;
+    padding: 0;
+  }
+}
+
+.picked {
+  gap: 12px;
+  align-items: center;
+}
+
+.picked-text {
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 280px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: color-mix(in oklab, var(--foreground) 8%, transparent);
+  }
+}
+
+.create {
+  align-self: flex-start;
+  gap: 8px;
+}
+
+.form-error {
+  margin: 16px 24px 0;
+  font-size: var(--text-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--destructive);
+}
+
+.actions {
+  gap: 8px;
+  padding: 20px 24px;
+}

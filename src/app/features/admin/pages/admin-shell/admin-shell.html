@@ -1,0 +1,23 @@
+<div class="page stack admin">
+  <nav
+    class="admin-nav"
+    aria-label="Admin sections">
+    @for (tab of tabs(); track tab.link) {
+      <a
+        class="admin-tab"
+        [routerLink]="tab.link"
+        routerLinkActive="is-active"
+        ariaCurrentWhenActive="page"
+        >{{ tab.label }}
+        @if (tab.waiting) {
+          <span
+            class="count-chip"
+            [attr.aria-label]="tab.waiting + ' waiting'"
+            >{{ tab.waiting }}</span
+          >
+        }
+      </a>
+    }
+  </nav>
+  <router-outlet />
+</div>

@@ -1,0 +1,37 @@
+.admin {
+  gap: var(--sp-6);
+}
+
+// A scrollable strip on narrow screens rather than wrapping into a jumble of rows.
+.admin-nav {
+  display: flex;
+  gap: var(--sp-1);
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: thin;
+}
+
+.admin-tab {
+  display: inline-flex;
+  flex: none;
+  gap: var(--sp-2);
+  align-items: center;
+  padding: 12px 14px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+  font-weight: var(--fw-semibold);
+  text-decoration: none;
+  white-space: nowrap;
+
+  &:hover {
+    color: var(--foreground);
+  }
+
+  &.is-active {
+    color: var(--foreground);
+    border-bottom-color: var(--brand);
+  }
+}

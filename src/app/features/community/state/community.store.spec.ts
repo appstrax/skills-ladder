@@ -119,7 +119,9 @@ describe('CommunityStore', () => {
     expect(fresh.editPost('other', { title: 'Hijacked title', body: 'Hijacked body text', tags: '' })).toMatch(/own/);
     expect(fresh.deletePost('other')).toBe(false);
     const session = TestBed.inject(SessionStore);
-    if (!session.isAdmin()) session.toggleAdmin();
+    // Only an admin account can use the admin view.
+    session.signIn({ firstName: 'Ada', lastName: 'Admin', role: 'admin' });
+    session.toggleAdmin();
     expect(fresh.deletePost('other')).toBe(true);
   });
 

@@ -9,7 +9,7 @@
   <nav
     class="nav"
     aria-label="Main">
-    @for (item of nav; track item.link) {
+    @for (item of nav(); track item.link) {
       <a
         [routerLink]="item.link"
         routerLinkActive="is-active"
@@ -29,17 +29,19 @@
   </nav>
 
   <div class="foot">
-    <button
-      type="button"
-      class="role-toggle"
-      [class.is-admin]="session.isAdmin()"
-      [attr.aria-pressed]="session.isAdmin()"
-      [title]="session.isAdmin() ? 'Switch to employee' : 'Switch to admin'"
-      (click)="toggleAdmin()">
-      <app-icon
-        name="shield"
-        [size]="14" /><span class="role-label">{{ session.isAdmin() ? 'Admin' : 'Employee' }}</span>
-    </button>
+    @if (session.canAdmin()) {
+      <button
+        type="button"
+        class="role-toggle"
+        [class.is-admin]="session.isAdmin()"
+        [attr.aria-pressed]="session.isAdmin()"
+        [title]="session.isAdmin() ? 'See the app as a learner' : 'Show admin tools'"
+        (click)="toggleAdmin()">
+        <app-icon
+          name="shield"
+          [size]="14" /><span class="role-label">{{ session.isAdmin() ? 'Admin' : 'Learner' }}</span>
+      </button>
+    }
 
     <div class="tools">
       <button
