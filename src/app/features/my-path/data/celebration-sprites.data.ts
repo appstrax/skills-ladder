@@ -130,7 +130,7 @@ export const SPARKLE = [
   '..G..',
 ];
 
-// Kong, for a finished rung: stands on the rung, then throws with his arms up.
+// Kong, for a finished rung: stands on the rung in his red tie, then throws with his arms up.
 // prettier-ignore
 export const KONG_IDLE = [
   '.....KKKKKK.....',
@@ -140,10 +140,10 @@ export const KONG_IDLE = [
   '...KFTKTTKTFK...',
   '...KFTTTTTTFK...',
   '..KKFFTKKTFFKK..',
-  '.KFFFFTTTTFFFFK.',
-  'KFFFFTTTTTTFFFFK',
-  'KFFKFTTTTTTFKFFK',
-  'KFFKFFTTTTFFKFFK',
+  '.KFFFFTRRTFFFFK.',
+  'KFFFFTTRRTTFFFFK',
+  'KFFKFTRRRRTFKFFK',
+  'KFFKFFTRRTFFKFFK',
   'KTTKFFFFFFFFKTTK',
   '.KK.KFFKKFFK.KK.',
   '...KTTK..KTTK...',
@@ -159,10 +159,10 @@ export const KONG_THROW = [
   '...KFTKTTKTFK...',
   '...KFTTTTTTFK...',
   '....KFTKKTFK....',
-  '...KFFTTTTFFK...',
-  '..KFFTTTTTTFFK..',
-  '..KFFTTTTTTFFK..',
-  '..KFFFTTTTFFFK..',
+  '...KFFTRRTFFK...',
+  '..KFFTTRRTTFFK..',
+  '..KFFTRRRRTFFK..',
+  '..KFFFTRRTFFFK..',
   '...KFFKKKKFFK...',
   '...KTTK..KTTK...',
 ];
