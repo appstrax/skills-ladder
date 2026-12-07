@@ -1,0 +1,151 @@
+// The scene runs for --rung-scene-ms (rungSceneMs): Kong drops in over RUNG_INTRO_MS (500ms),
+// throws a barrel every BARREL_GAP_MS (600ms), each flying --flight-ms, and leaves over the last
+// RUNG_OUTRO_MS (400ms). The host is a point at the rung box's top centre.
+
+:host {
+  --pixel-K: var(--sprite-ink);
+  --pixel-W: var(--sprite-dust);
+  --pixel-B: var(--sprite-beard);
+  --pixel-R: var(--sprite-red);
+  --pixel-H: var(--sprite-wood);
+  --pixel-G: var(--sprite-gold);
+  --pixel-F: var(--sprite-fur);
+  --pixel-T: var(--sprite-face);
+
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 3;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+// Stands on the rung box, his feet on its top edge.
+.kong {
+  position: absolute;
+  bottom: 0;
+  left: -32px;
+  width: 64px;
+  height: 56px;
+  animation:
+    kong-drop 500ms var(--ease-out) both,
+    kong-leave 400ms ease-in calc(var(--rung-scene-ms) - 400ms) forwards;
+
+  .frame {
+    position: absolute;
+    inset: 0;
+  }
+
+  // One throw per barrel: arms up as each barrel leaves his hands.
+  .frame--throw {
+    opacity: 0;
+    animation: kong-throw 600ms steps(1) 500ms var(--barrels);
+  }
+}
+
+.barrel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 30px;
+  height: 24px;
+  opacity: 0;
+  animation: barrel-roll var(--flight-ms) linear var(--delay) both;
+
+  .barrel-sprite {
+    width: 100%;
+    height: 100%;
+    animation: barrel-spin 300ms linear infinite;
+  }
+}
+
+// Bursts where the barrel lands, just before it disappears.
+.bonk {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 40px;
+  height: 40px;
+  opacity: 0;
+  translate: calc(var(--dx) - 20px) calc(var(--dy) - 20px);
+  animation: bonk 360ms var(--ease-out) calc(var(--delay) + var(--flight-ms) * 0.8) both;
+}
+
+@keyframes kong-drop {
+  0% {
+    translate: 0 -80px;
+    opacity: 0;
+  }
+  60% {
+    translate: 0 4px;
+    opacity: 1;
+  }
+  100% {
+    translate: 0 0;
+    opacity: 1;
+  }
+}
+
+@keyframes kong-leave {
+  0% {
+    translate: 0 0;
+    opacity: 1;
+  }
+  40% {
+    translate: 0 6px;
+  }
+  100% {
+    translate: 0 -90px;
+    opacity: 0;
+  }
+}
+
+@keyframes kong-throw {
+  0% {
+    opacity: 1;
+  }
+  45% {
+    opacity: 0;
+  }
+}
+
+// From Kong's hands down the trunk, then out along the branch to the card.
+@keyframes barrel-roll {
+  0% {
+    translate: -15px -70px;
+    opacity: 1;
+  }
+  40% {
+    translate: -15px calc(var(--dy) - 12px);
+  }
+  80% {
+    translate: calc(var(--dx) - 15px) calc(var(--dy) - 12px);
+    opacity: 1;
+  }
+  100% {
+    translate: calc(var(--dx) - 15px) calc(var(--dy) - 12px);
+    opacity: 0;
+  }
+}
+
+@keyframes barrel-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes bonk {
+  0% {
+    scale: 0.2;
+    opacity: 1;
+  }
+  60% {
+    scale: 1.3;
+    opacity: 1;
+  }
+  100% {
+    scale: 1.5;
+    opacity: 0;
+  }
+}
