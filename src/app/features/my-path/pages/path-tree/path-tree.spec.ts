@@ -2,7 +2,14 @@ import { TestBed } from '@angular/core/testing';
 import { NavigationEnd, provideRouter, Router, Scroll } from '@angular/router';
 import { Subject } from 'rxjs';
 
-import { DEFAULT_PATH_ID } from '../../../../core/data/career-paths.data';
+import {
+  DEFAULT_PATH_ID,
+  SEED_CATEGORIES,
+  SEED_COURSES,
+  SEED_LADDERS,
+} from '../../../../core/data/career-paths.data';
+import { CatalogueApiService } from '../../../../core/services/catalogue-api.service';
+import { CourseCatalogueService } from '../../../../core/services/course-catalogue.service';
 import { CareerPathsService } from '../../../../core/services/career-paths.service';
 import { SessionStore } from '../../../../core/state/session.store';
 import { PathTreeView } from '../../components/path-tree-view/path-tree-view';
@@ -101,5 +108,37 @@ describe('PathTree arriving at a rung', () => {
     events.next(new Scroll(new NavigationEnd(1, '/', '/'), null, null));
     await fixture.whenStable();
     expect(revealRung).toHaveBeenCalledExactlyOnceWith(2);
+  });
+});
+
+describe('PathTree ladder editor', () => {
+  // The catalogue reloads whenever the window regains focus, as a fresh copy of the same data.
+  it('keeps unsaved edits when the catalogue reloads', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const session = TestBed.inject(SessionStore);
+    session.skipCompanyOnboarding();
+    session.choosePath(DEFAULT_PATH_ID);
+    const api = TestBed.inject(CatalogueApiService);
+    vi.spyOn(api, 'get').mockImplementation(async () =>
+      structuredClone({ categories: SEED_CATEGORIES, courses: SEED_COURSES, paths: SEED_LADDERS })
+    );
+
+    session.signIn({ id: 1, firstName: 'Ada', lastName: 'Admin', role: 'admin' });
+    session.useAdminView();
+
+    const fixture = TestBed.createComponent(PathTree);
+    fixture.componentRef.setInput('pathId', DEFAULT_PATH_ID);
+    await fixture.whenStable();
+    const tree = fixture.componentInstance;
+    tree.startEditing();
+    tree.moveRung(0, 1);
+    expect(tree.dirty()).toBe(true);
+
+    await TestBed.inject(CourseCatalogueService).load();
+    await fixture.whenStable();
+    expect(tree.dirty()).toBe(true);
+    expect(tree.draft()!.rungs[1].name).toBe(
+      SEED_LADDERS.find((l) => l.id === DEFAULT_PATH_ID)!.rungs[0].name
+    );
   });
 });

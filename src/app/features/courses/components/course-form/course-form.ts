@@ -7,6 +7,7 @@ import {
   linkedSignal,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import { CatalogueCourse } from '../../../../core/models';
@@ -70,7 +71,12 @@ export class CourseForm {
     const { id: _id, archived: _archived, ...input } = c;
     return input;
   });
-  readonly value = linkedSignal(() => this.startingValue());
+  // Only another course resets the form: a catalogue reload (e.g. on window focus) brings a fresh
+  // copy of the same course, which mustn't throw away what's been typed.
+  readonly value = linkedSignal<string | null, CourseInput>({
+    source: () => this.course()?.id ?? null,
+    computation: () => untracked(() => this.startingValue()),
+  });
   readonly newCategory = signal('');
   readonly errors = signal<string[]>([]);
   /** Waiting for the API to save. */

@@ -134,7 +134,12 @@ export class PathTree {
   /** Waiting for the API to save the ladder. */
   readonly saving = signal(false);
   /** Unsaved edits; starts again from the saved ladder whenever that changes. */
-  readonly draft = linkedSignal<CareerPath | null>(() => this.path());
+  // Only another path resets it: a catalogue reload (e.g. on window focus) brings a fresh copy
+  // of the same ladder, which mustn't throw away what the admin has changed.
+  readonly draft = linkedSignal<string, CareerPath | null>({
+    source: this.pathId,
+    computation: () => untracked(() => this.path()),
+  });
   readonly shown = computed(() => (this.editing() ? this.draft() : this.learnerPath()));
   readonly dirty = computed(
     () => this.editing() && JSON.stringify(this.draft()) !== JSON.stringify(this.path())
