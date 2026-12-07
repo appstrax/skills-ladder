@@ -48,6 +48,9 @@ async function account(app: ReturnType<typeof buildApp>, first: string) {
     post: (url: string, data?: object) => send('post', url, data),
     patch: (url: string, data?: object) => send('patch', url, data),
     del: (url: string) => send('delete', url),
+    /** Signed in, but sends no CSRF token: what a forged cross-site request would look like. */
+    forged: (method: 'post' | 'patch', url: string, data?: object) =>
+      agent[method](url).set('Origin', ORIGIN).send(data),
   };
 }
 
@@ -142,16 +145,25 @@ describe('learner progress API', () => {
     assert.equal((await jane.get('/api/me/learner')).body.snapshot.bonusXp, 100);
   });
 
-  it('refuses changes without the CSRF token', async () => {
+  // Signed-in agents, so the token check itself is what refuses them, not a missing session.
+  it('refuses changes without the CSRF token, from learners and admins', async () => {
     const jane = await account(app, 'Jane');
-    const agent = request.agent(app);
-    await agent.get('/api/auth/csrf');
-    const res = await request(app)
-      .patch('/api/me/learner/profile')
-      .set('Origin', ORIGIN)
-      .send({ feedXp: 'review' });
-    assert.ok([401, 403].includes(res.status));
+    const ada = await account(app, 'Ada');
+    await setRole(ada.email, 'admin');
+
+    const res = await jane.forged('patch', '/api/me/learner/profile', { feedXp: 'review' });
+    assert.equal(res.status, 403);
     assert.equal((await jane.get('/api/me/learner')).body.snapshot.bonusXp, 0);
+
+    const asked = await jane.post('/api/me/learner/requests', {
+      courseId: PAID.id,
+      reason: 'For the client rollout',
+      start: 'Next week',
+    });
+    assert.equal(asked.status, 201);
+    const id = (await ada.get('/api/admin/review')).body.requests[0].id;
+    assert.equal((await ada.forged('post', `/api/admin/requests/${id}/approve`, {})).status, 403);
+    assert.equal((await ada.get('/api/admin/review')).body.requests.length, 1);
   });
 
   it('seeds only a learner’s first path, once, keeping their own records', async () => {

@@ -55,6 +55,8 @@ async function account(app: ReturnType<typeof buildApp>, first: string, admin = 
     get: (url: string) => agent.get(url),
     post: (url: string, data?: object) => send('post', url, data),
     put: (url: string, data?: object) => send('put', url, data),
+    /** Signed in, but sends no CSRF token: what a forged cross-site request would look like. */
+    forgedPut: (url: string, data?: object) => agent.put(url).set('Origin', ORIGIN).send(data),
   };
 }
 
@@ -154,6 +156,16 @@ describe('catalogue API', () => {
     it('is for admins only', async () => {
       const jane = await account(app, 'Jane');
       assert.equal((await save(jane, {})).status, 403);
+    });
+
+    it('needs the CSRF token, even from a signed-in admin', async () => {
+      const ada = await account(app, 'Ada', true);
+      const current: Catalogue = (await ada.get('/api/catalogue')).body;
+      const base = current.paths.find((p) => p.id === PATH.id)!;
+      const res = await ada.forgedPut(`/api/admin/paths/${PATH.id}`, { ...base, rungs: [] });
+      assert.equal(res.status, 403);
+      const after: Catalogue = (await ada.get('/api/catalogue')).body;
+      assert.equal(after.paths.find((p) => p.id === PATH.id)!.version, base.version);
     });
 
     it('adds a rung, even an empty one, and removes one, moving stages with their rungs', async () => {
