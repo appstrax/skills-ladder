@@ -1,10 +1,13 @@
 import {
+  barrelDelayMs,
   cardLook,
   CELEBRATION_GAP_MS,
   CELEBRATIONS,
   nextStartDelay,
   pickCelebration,
   previewTargetId,
+  rungKey,
+  rungSceneMs,
 } from './celebration.util';
 
 describe('pickCelebration', () => {
@@ -77,5 +80,21 @@ describe('previewTargetId', () => {
 
   it('returns null when there are no courses', () => {
     expect(previewTargetId([])).toBeNull();
+  });
+});
+
+describe('rung scene timing', () => {
+  it('runs a second, plus 600ms for each barrel', () => {
+    expect(rungSceneMs(0)).toBe(1000);
+    expect(rungSceneMs(3)).toBe(2800);
+  });
+
+  it('throws barrels 600ms apart after the drop in', () => {
+    expect(barrelDelayMs(0)).toBe(500);
+    expect(barrelDelayMs(2)).toBe(1700);
+  });
+
+  it('keys a rung by path and index', () => {
+    expect(rungKey('p', 3)).toBe('p:3');
   });
 });
