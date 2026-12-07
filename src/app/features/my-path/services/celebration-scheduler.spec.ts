@@ -137,7 +137,7 @@ describe('CelebrationScheduler', () => {
       scheduler.celebrateRung(1, barrels, done);
       expect(scheduler.rungPlaying().get(1)).toEqual(barrels);
 
-      vi.advanceTimersByTime(2432);
+      vi.advanceTimersByTime(2899);
       expect(done).not.toHaveBeenCalled();
       vi.advanceTimersByTime(1);
       expect(done).toHaveBeenCalledTimes(1);

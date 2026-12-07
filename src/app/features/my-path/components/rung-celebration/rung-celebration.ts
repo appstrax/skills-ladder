@@ -34,7 +34,19 @@ export class RungCelebration {
   readonly sceneMs = computed(() => rungSceneMs(this.barrels().length));
   readonly flightMs = BARREL_FLIGHT_MS;
   readonly delay = barrelDelayMs;
+  readonly spin = barrelSpinDeg;
   readonly sprites = { idle: KONG_IDLE, throw: KONG_THROW, barrel: BARREL, bonk: BONK };
+}
+
+/** How far above the rung box a barrel leaves Kong's hands; matches `barrel-roll` in the SCSS. */
+const THROW_HEIGHT_PX = 125;
+/** Distance a 50px barrel rolls in one turn. */
+const BARREL_CIRCUMFERENCE_PX = Math.PI * 50;
+
+/** How far a barrel turns on its way: down the trunk, then along the branch, rolling forwards. */
+export function barrelSpinDeg({ dx, dy }: BarrelTarget): number {
+  const rolled = Math.abs(dy + THROW_HEIGHT_PX) + Math.abs(dx);
+  return (dx < 0 ? -1 : 1) * (rolled / BARREL_CIRCUMFERENCE_PX) * 360;
 }
 
 /** A barrel's target: a card's centre measured from the rung box's top centre. */
