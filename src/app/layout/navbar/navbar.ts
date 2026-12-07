@@ -44,6 +44,7 @@ export class Navbar {
     { label: 'Courses', link: '/courses', icon: 'book' },
     { label: 'My path', link: '/my-path', icon: 'ladder' },
     { label: 'Mentors', link: '/mentors', icon: 'people' },
+    { label: 'Community', link: '/community', icon: 'message' },
   ];
 
   /** Switching to employee asks first if a ladder has unsaved edits, since they'd be lost. */
