@@ -235,6 +235,23 @@ export class PathTreeView {
     });
   }
 
+  /** Opens the course's rung if it's folded and scrolls the course to the middle of the screen. */
+  reveal(courseId: string): void {
+    const rung = this.tree().find((r) => r.courses.some((c) => c.id === courseId));
+    if (!rung) return;
+    if (this.isFolded(rung.index)) this.toggleRung(rung.index);
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector(`[data-course-id="${CSS.escape(courseId)}"]`)
+          ?.scrollIntoView({
+            behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+            block: 'center',
+          }),
+      { injector: this.injector }
+    );
+  }
+
   /**
    * Plays Kong's scene on the learner's rung (or the first) for admins to check: a barrel for
    * every course, finished or not, then the rung folds. Progress is left alone.
