@@ -53,6 +53,40 @@ describe('SessionStore completion celebrations', () => {
     store.logOut();
     expect(store.pendingCelebrations()).toEqual([]);
   });
+
+  describe('rungs', () => {
+    /** A rung the seed leaves with at least `min` unfinished courses, and those courses. */
+    function openRung(min: number) {
+      const path = TestBed.inject(CareerPathsService).byId(DEFAULT_PATH_ID)!;
+      const ri = path.rungs.findIndex(
+        (r) => r.courses.filter((c) => !store.courseRecords()[c.id]).length >= min
+      );
+      const courses = path.rungs[ri].courses.filter((c) => !store.courseRecords()[c.id]);
+      return { ri, courses };
+    }
+
+    it('queues a rung once its last course is celebrated', () => {
+      const { ri, courses } = openRung(1);
+      courses.forEach((c) => finishVerified(store, c));
+      courses.forEach((c) => store.markCelebrated(c.id));
+      expect(store.pendingRungCelebrations()).toEqual([`${DEFAULT_PATH_ID}:${ri}`]);
+    });
+
+    it('does not queue a rung that still has unfinished courses', () => {
+      const { courses } = openRung(2);
+      finishVerified(store, courses[0]);
+      store.markCelebrated(courses[0].id);
+      expect(store.pendingRungCelebrations()).toEqual([]);
+    });
+
+    it('forgets a rung once its scene has played', () => {
+      const { ri, courses } = openRung(1);
+      courses.forEach((c) => finishVerified(store, c));
+      courses.forEach((c) => store.markCelebrated(c.id));
+      store.markRungCelebrated(`${DEFAULT_PATH_ID}:${ri}`);
+      expect(store.pendingRungCelebrations()).toEqual([]);
+    });
+  });
 });
 
 describe('SessionStore company onboarding', () => {
