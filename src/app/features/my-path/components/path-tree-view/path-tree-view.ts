@@ -89,6 +89,8 @@ export class PathTreeView {
   readonly editable = input(false);
   /** Course or stage id to highlight while it's open in a panel. */
   readonly selectedId = input<string | null>(null);
+  /** Its drawer is open: the selected card stays bright and dims the rest of the page itself. */
+  readonly spotlight = input(false);
   /** Finished courses still waiting for their scene. */
   readonly celebrating = input<readonly string[]>([]);
   /** Something covers the tree (e.g. the course drawer), so scenes would play unseen. */

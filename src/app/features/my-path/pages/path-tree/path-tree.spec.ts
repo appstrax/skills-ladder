@@ -61,3 +61,22 @@ describe('PathTree arriving from a course', () => {
     expect(reveal).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('PathTree selection', () => {
+  it('marks the course whose drawer is open on the tree', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const session = TestBed.inject(SessionStore);
+    session.skipCompanyOnboarding();
+    session.choosePath(DEFAULT_PATH_ID);
+    const id = TestBed.inject(CareerPathsService).byId(DEFAULT_PATH_ID)!.rungs[0].courses[0].id;
+
+    const fixture = TestBed.createComponent(PathTree);
+    fixture.componentRef.setInput('pathId', DEFAULT_PATH_ID);
+    await fixture.whenStable();
+    expect(fixture.componentInstance.selectedId()).toBeNull();
+
+    fixture.componentRef.setInput('course', id);
+    await fixture.whenStable();
+    expect(fixture.componentInstance.selectedId()).toBe(id);
+  });
+});

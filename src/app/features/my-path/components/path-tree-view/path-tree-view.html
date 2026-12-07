@@ -136,6 +136,7 @@
             class="stage-card lift"
             [class]="'is-' + s.state"
             [class.is-selected]="s.id === selectedId()"
+            [class.is-spotlit]="spotlight() && s.id === selectedId()"
             (click)="stageSelected.emit(s.id)">
             <app-node-dot
               [state]="s.state"
@@ -180,6 +181,7 @@
       [class]="'tier-' + c.tierLevel + ' is-' + state"
       [class.is-next]="c.next"
       [class.is-selected]="c.id === selectedId()"
+      [class.is-spotlit]="spotlight() && c.id === selectedId()"
       [attr.data-course-id]="c.id"
       (click)="courseSelected.emit(c.id)">
       @if (editable()) {

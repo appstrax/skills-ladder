@@ -17,6 +17,8 @@ import { PathTreeView } from './path-tree-view';
     [path]="path()"
     [context]="context()"
     [editable]="editable()"
+    [selectedId]="selectedId()"
+    [spotlight]="spotlight()"
     [celebrating]="celebrating()"
     [paused]="paused()" />`,
 })
@@ -32,6 +34,8 @@ class Host {
   readonly paused = signal(false);
   readonly editable = signal(false);
   readonly mine = signal(true);
+  readonly selectedId = signal<string | null>(null);
+  readonly spotlight = signal(false);
   context(): TreeContext {
     return { records: this.session.courseRecords(), signedOff: [], mine: this.mine() };
   }
@@ -409,5 +413,34 @@ describe('PathTreeView folding with scenes to come', () => {
     session.markRungCelebrated(session.pendingRungCelebrations()[0]);
     await fixture.whenStable();
     expect(tree.isFolded(other.index)).toBe(false);
+  });
+});
+
+describe('PathTreeView spotlight', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    const session = TestBed.inject(SessionStore);
+    session.skipCompanyOnboarding();
+    session.choosePath(DEFAULT_PATH_ID);
+  });
+
+  // With a drawer open, the selected course stays bright while the rest of the page dims.
+  it('spotlights only the selected course, and only while its drawer is open', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const tree: PathTreeView = fixture.debugElement.children[0].componentInstance;
+    const id = tree.tree().find((r) => !tree.isFolded(r.index))!.courses[0].id;
+    const lit = () =>
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.is-spotlit')].map(
+        (el) => el.dataset['courseId']
+      );
+
+    fixture.componentInstance.selectedId.set(id);
+    await fixture.whenStable();
+    expect(lit()).toEqual([]);
+
+    fixture.componentInstance.spotlight.set(true);
+    await fixture.whenStable();
+    expect(lit()).toEqual([id]);
   });
 });

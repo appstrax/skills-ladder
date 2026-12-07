@@ -144,7 +144,9 @@ export class PathTree {
     source: this.pathId,
     computation: () => null,
   });
+  /** The course or stage open in a panel (editing) or the drawer, marked on the tree. */
   readonly selectedId = computed(() => {
+    if (!this.editing()) return this.detail() ? (this.course() ?? this.stage() ?? null) : null;
     const t = this.panel();
     return t && (t.kind === 'course' || t.kind === 'stage') ? t.id : null;
   });

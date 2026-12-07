@@ -326,6 +326,18 @@ app-completion-celebration {
   box-shadow: 0 0 0 3px var(--ring);
 }
 
+// The drawer's course or stage: it sits above the page and casts the dimming itself (a spread
+// shadow), so it's the one bright thing on the tree. The drawer (z-index 40) stays on top.
+.course-card.is-spotlit,
+.stage-card.is-spotlit {
+  position: relative;
+  z-index: 35;
+  box-shadow:
+    0 0 0 3px var(--ring),
+    0 0 24px 4px var(--ring),
+    0 0 0 100vmax var(--scrim);
+}
+
 .grip {
   flex: none;
   color: var(--muted-foreground);

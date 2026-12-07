@@ -97,13 +97,20 @@ export function courseDetail(path: CareerPath, ctx: TreeContext, id: string): Dr
     list: rung.courses
       .filter((c) => c.id !== id)
       .map((c) => {
-        const done = courseState(ctx.records, c) === 'done';
+        const cs = courseState(ctx.records, c);
+        const status =
+          cs === 'progress'
+            ? `${PROGRESS_LABEL.progress} · ${ctx.records[c.id]?.progress ?? 0}%`
+            : cs === 'open' && c.id === here.nextId
+              ? 'Up next'
+              : PROGRESS_LABEL[cs];
         return {
-          chip: String(c.weight),
-          tierLevel: tierFor(c.weight).level,
+          chip: cs === 'done' ? '✓' : '',
+          chipState: cs,
           title: c.title,
-          end: done ? 'Done' : c.id === here.nextId ? 'Up next' : `+${xpFor(c.weight)} XP`,
-          endDone: done,
+          status,
+          end: cs === 'done' ? 'Done' : `+${xpFor(c.weight)} XP`,
+          endDone: cs === 'done',
           link: `/courses/${c.id}`,
         };
       }),
