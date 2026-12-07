@@ -309,3 +309,41 @@ describe('PathTreeView rung preview', () => {
     expect(tree.isFolded(0)).toBe(true);
   });
 });
+
+describe('PathTreeView reveal', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    // jsdom has no CSS.escape; course ids need none inside a quoted attribute selector.
+    vi.stubGlobal('CSS', { escape: (s: string) => s });
+    Element.prototype.scrollIntoView = vi.fn();
+    const session = TestBed.inject(SessionStore);
+    session.skipCompanyOnboarding();
+    session.choosePath(DEFAULT_PATH_ID);
+  });
+
+  it('opens a folded rung and scrolls its course into view', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const tree: PathTreeView = fixture.debugElement.children[0].componentInstance;
+    const rung = tree.tree().find((r) => tree.isFolded(r.index))!;
+    const id = rung.courses[0].id;
+
+    tree.reveal(id);
+    await fixture.whenStable();
+    expect(tree.isFolded(rung.index)).toBe(false);
+    const card = (fixture.nativeElement as HTMLElement).querySelector(`[data-course-id="${id}"]`);
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts[0]).toBe(card);
+  });
+
+  it('does nothing for a course that is not on the path', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const tree: PathTreeView = fixture.debugElement.children[0].componentInstance;
+    expect(() => tree.reveal('nope')).not.toThrow();
+    await fixture.whenStable();
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+});

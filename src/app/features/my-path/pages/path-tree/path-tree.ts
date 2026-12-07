@@ -104,6 +104,8 @@ export class PathTree {
   });
 
   private readonly treeView = viewChild(PathTreeView);
+  /** The tree has been scrolled to the course the page was opened with. */
+  private revealed = false;
   /** Admin preview of the finished-course scenes; null kind picks one at random. */
   readonly previewOptions: readonly { label: string; kind: Celebration | null }[] = [
     { label: 'Random', kind: null },
@@ -137,6 +139,14 @@ export class PathTree {
   });
 
   constructor() {
+    // Arriving from a course page: show that course on the tree. Later clicks keep their place.
+    effect(() => {
+      const view = this.treeView();
+      const id = this.course();
+      if (this.revealed || !view || !id || this.editing()) return;
+      this.revealed = true;
+      untracked(() => view.reveal(id));
+    });
     // Lets the navbar warn before switching role away from unsaved edits.
     effect(() => this.paths.unsavedEdits.set(this.dirty()));
     inject(DestroyRef).onDestroy(() => this.paths.unsavedEdits.set(false));
