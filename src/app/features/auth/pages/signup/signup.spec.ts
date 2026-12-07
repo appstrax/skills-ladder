@@ -17,6 +17,7 @@ const USER = {
   lastName: 'Doe',
   username: 'jane_d',
   email: 'jane@appstrax.tech',
+  role: 'employee' as const,
 };
 const GROUPS = [['firstName', 'lastName', 'username'], ['email'], ['password']];
 

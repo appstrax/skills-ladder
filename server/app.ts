@@ -10,9 +10,13 @@ import { MESSAGES } from '@shared/auth-rules';
 
 import { config } from './config';
 import * as passwords from './passwords';
+import { adminRouter } from './routes/admin';
 import { authRouter, type AuthDeps } from './routes/auth';
 import { mentorsRouter } from './routes/mentors';
 import { notificationsRouter, usersRouter } from './routes/people';
+import { COMPLETION_BODY_LIMIT, learnerRouter } from './routes/learner';
+import { requireCsrf } from './security/csrf';
+import { requireUser } from './security/require-user';
 
 export interface AppOptions {
   /** Signup attempts per IP per hour (default 20: an office can share one address). */
@@ -96,12 +100,22 @@ export function buildApp(options: AppOptions = {}): express.Express {
     res.set('Cache-Control', 'no-store');
     next();
   });
-  app.use(express.json({ limit: '10kb' }));
   app.use(cookieParser());
+  // Certificates are bigger than everything else, so only their upload gets a larger allowance,
+  // and only once the sender is signed in and passed the CSRF check.
+  app.post(
+    '/api/me/learner/courses/:courseId/completion',
+    requireUser,
+    requireCsrf,
+    express.json({ limit: COMPLETION_BODY_LIMIT })
+  );
+  app.use(express.json({ limit: '10kb' }));
   app.use('/api/auth', authRouter(deps, { signupLimit, signupEmailLimit, loginLimit }));
   app.use('/api/mentors', mentorsRouter());
   app.use('/api/users', usersRouter());
   app.use('/api/notifications', notificationsRouter());
+  app.use('/api/admin', adminRouter());
+  app.use('/api/me/learner', learnerRouter());
   app.use('/api', (_req, res) => {
     res.status(404).json({ errors: { form: 'Not found.' } });
   });

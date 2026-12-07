@@ -24,7 +24,7 @@ export async function getSession(token: string): Promise<User | null> {
   if (!token) return null;
   const id = sha256(token);
   const rows = await query<PublicUserRow>(
-    `SELECT u.id, u.first_name, u.last_name, u.username, u.email
+    `SELECT u.id, u.first_name, u.last_name, u.username, u.email, u.role
        FROM sessions s
        JOIN users u ON u.id = s.user_id
       WHERE s.id = ?

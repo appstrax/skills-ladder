@@ -59,6 +59,7 @@ describe('users and sessions', () => {
       lastName: 'Doe',
       username: 'jane_d',
       email: 'jane@appstrax.tech',
+      role: 'employee',
     });
     assert.equal('passwordHash' in user, false);
     const found = await findUserByEmail('jane@appstrax.tech');
