@@ -52,6 +52,8 @@ export interface DrawerListItem {
   /** Tier level for course weight chips. */
   tierLevel?: number;
   title: string;
+  /** Where the learner is with it, under the title, e.g. "In progress · 40%". */
+  status?: string;
   end: string;
   endDone?: boolean;
   /** Opens the course. */

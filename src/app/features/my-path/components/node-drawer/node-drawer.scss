@@ -12,6 +12,10 @@
   background: var(--scrim);
   cursor: default;
   animation: scrim-in var(--dur-base) var(--ease-out) both;
+
+  &.is-clear {
+    background: transparent;
+  }
 }
 
 .drawer {
@@ -120,8 +124,33 @@
   font-weight: var(--fw-heavy);
 }
 
-.item-title {
+.item-text {
   flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+// Where the learner is with each course: in progress stands out, finished ones step back.
+.item.is-progress {
+  border: 2px solid var(--brand);
+  background: var(--brand-muted);
+
+  .item-status {
+    color: var(--foreground);
+    font-weight: var(--fw-bold);
+  }
+}
+
+.item.is-done .item-title {
+  color: var(--muted-foreground);
+}
+
+.item-status {
+  font-size: var(--text-xs);
+  color: var(--muted-foreground);
+}
+
+.item-title {
   font-size: var(--text-sm);
   font-weight: var(--fw-semibold);
 }

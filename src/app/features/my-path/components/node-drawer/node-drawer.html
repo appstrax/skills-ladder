@@ -1,6 +1,7 @@
 <button
   type="button"
   class="scrim"
+  [class.is-clear]="clearScrim()"
   aria-label="Close details"
   (click)="closed.emit()"></button>
 
@@ -57,11 +58,14 @@
         @if (x.link) {
           <a
             class="row item item--link"
+            [class]="x.chipState ? 'is-' + x.chipState : ''"
             [routerLink]="x.link">
             <ng-container *ngTemplateOutlet="item; context: { $implicit: x }" />
           </a>
         } @else {
-          <div class="row item">
+          <div
+            class="row item"
+            [class]="x.chipState ? 'is-' + x.chipState : ''">
             <ng-container *ngTemplateOutlet="item; context: { $implicit: x }" />
           </div>
         }
@@ -85,7 +89,12 @@
         >{{ x.chip }}</app-node-dot
       >
     }
-    <span class="item-title">{{ x.title }}</span>
+    <span class="stack item-text">
+      <span class="item-title">{{ x.title }}</span>
+      @if (x.status) {
+        <span class="item-status">{{ x.status }}</span>
+      }
+    </span>
     <span
       class="item-end"
       [class.is-done]="x.endDone"

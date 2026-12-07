@@ -18,6 +18,8 @@ import { NodeDot } from '../node-dot/node-dot';
 })
 export class NodeDrawer {
   readonly detail = input.required<DrawerDetail>();
+  /** The page dims itself around a spotlit card, so the scrim only catches clicks. */
+  readonly clearScrim = input(false);
   readonly closed = output<void>();
   readonly action = output<DrawerAction>();
 

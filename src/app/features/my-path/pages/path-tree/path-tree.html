@@ -146,6 +146,7 @@
         [context]="context()"
         [editable]="editing()"
         [selectedId]="selectedId()"
+        [spotlight]="detail() !== null && selectedId() !== null"
         [celebrating]="session.pendingCelebrations()"
         [paused]="detail() !== null"
         (courseSelected)="openCourse($event)"
@@ -159,6 +160,7 @@
   @if (detail(); as d) {
     <app-node-drawer
       [detail]="d"
+      [clearScrim]="selectedId() !== null"
       (closed)="close()"
       (action)="onAction($event)" />
   }
