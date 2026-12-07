@@ -103,7 +103,8 @@ describe('SessionStore', () => {
       store.completeWeeklyChallenge(50);
       const sent = (fake.api.updateProfile.mock.calls as unknown as [object][]).map((c) => c[0]);
       expect(sent).toContainEqual({ companyDone: [COMPANY_COURSES[0].id] });
-      expect(sent).toContainEqual({ dailyDone: { on: expect.any(String), xp: 50 } });
+      // The day is the API's: the browser only says the challenge is done.
+      expect(sent).toContainEqual({ dailyDone: { xp: 50 } });
       expect(sent.some((c) => c && 'addXp' in c)).toBe(false);
     });
 
@@ -137,9 +138,10 @@ describe('SessionStore', () => {
 
     it('sends profile changes to the API', () => {
       store.chooseCharacter('tinkerer');
-      store.addXp(50);
+      store.earnFeedXp('review');
       expect(fake.api.updateProfile).toHaveBeenCalledWith({ characterId: 'tinkerer' });
-      expect(fake.api.updateProfile).toHaveBeenCalledWith({ addXp: 50 });
+      // What was done, never an amount: the API decides the XP and caps it.
+      expect(fake.api.updateProfile).toHaveBeenCalledWith({ feedXp: 'review' });
     });
 
     it('shows a first path’s starting progress at once, and lets the API build its own', () => {

@@ -103,12 +103,12 @@ export interface ProfileChange {
   personality?: PersonalityResult | null;
   characterId?: string | null;
   onboarded?: boolean;
-  /** Today's daily challenge, done: its XP counts once per date. */
-  dailyDone?: { on: string; xp: number };
+  /** Today's daily challenge, done: its XP counts once per day, by the API's date. */
+  dailyDone?: { xp: number };
   /** Company onboarding courses finished: each earns COMPANY_COURSE_XP once. */
   companyDone?: string[];
-  /** XP to add for team-feed reviews and comments (never for courses or challenges). */
-  addXp?: number;
+  /** Something done on the team feed; the API decides its XP (FEED_XP) and caps it per day. */
+  feedXp?: FeedAction;
 }
 
 /** Choosing a path. The API adds placeholder progress for a learner's first path itself. */
@@ -174,5 +174,13 @@ export const CERTIFICATE_TYPES = ['application/pdf', 'image/png', 'image/jpeg'];
 export const MAX_COURSE_XP = 1000;
 /** XP for each company onboarding course. */
 export const COMPANY_COURSE_XP = 100;
+/** The company onboarding courses: only these earn COMPANY_COURSE_XP. */
+export const COMPANY_COURSE_IDS = ['time-tracker', 'code-capsules', 'cadence', 'appstrax-policy'];
+
+export type FeedAction = 'comment' | 'review';
+/** XP for each thing done on the team feed. */
+export const FEED_XP: Record<FeedAction, number> = { comment: 5, review: 25 };
+/** Most team-feed XP one day can earn. */
+export const MAX_FEED_XP_PER_DAY = 100;
 /** Most XP a daily challenge can award. */
 export const MAX_DAILY_XP = 200;

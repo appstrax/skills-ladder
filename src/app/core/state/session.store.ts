@@ -9,11 +9,13 @@ import {
 } from '@ngrx/signals';
 
 import type { UserRole } from '@shared/auth-messages';
-import type {
-  LearnerSnapshot,
-  NewCompletionProof,
-  PersonalityResult,
-  ProfileChange,
+import {
+  FEED_XP,
+  type FeedAction,
+  type LearnerSnapshot,
+  type NewCompletionProof,
+  type PersonalityResult,
+  type ProfileChange,
 } from '@shared/learner-api';
 
 import { DEFAULT_PATH_ID } from '../data/career-paths.data';
@@ -79,6 +81,12 @@ function seedPath(
     signedOff: [...new Set([...progress.signedOff, ...reached])],
     seededPaths: [...progress.seededPaths, path.id],
   };
+}
+
+/** The Monday of the week a YYYY-MM-DD date falls in. */
+function weekOfDay(day: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return toIsoDate(startOfWeek(new Date(y, m - 1, d)));
 }
 
 /** The Monday of the current week, used to tell whether this week's challenge is done. */
@@ -272,8 +280,8 @@ export const SessionStore = signalStore(
           onboarded: snapshot.onboarded,
           personality: snapshot.personality,
           characterId: snapshot.characterId,
-          // The API keeps one 'last challenge' date per learner; the weekly challenge stores its Monday.
-          weeklyDoneOn: snapshot.dailyDoneOn,
+          // The API keeps the date the challenge was last completed; here it counts as that week.
+          weeklyDoneOn: snapshot.dailyDoneOn ? weekOfDay(snapshot.dailyDoneOn) : null,
           bonusXp: snapshot.bonusXp,
           // Never backwards, or the next sync would announce the same decisions again.
           syncedAt: {
@@ -499,17 +507,18 @@ export const SessionStore = signalStore(
         completeWeeklyChallenge(xp: number): boolean {
           if (store.weeklyDoneOn() === weekOf()) return false;
           patchState(store, { weeklyDoneOn: weekOf(), bonusXp: store.bonusXp() + xp });
-          // The server adds the XP itself, once per distinct date (here, the week's Monday).
-          sendProfile({ dailyDone: { on: weekOf(), xp } });
+          // The server adds the XP itself, once per week, by its own UTC date.
+          sendProfile({ dailyDone: { xp } });
           return true;
         },
         restartOnboarding(): void {
           patchState(store, { onboarded: false });
           sendProfile({ onboarded: false });
         },
-        addXp(amount: number): void {
-          patchState(store, { bonusXp: store.bonusXp() + amount });
-          sendProfile({ addXp: amount });
+        /** XP for something done on the team feed; the API's answer applies its daily cap. */
+        earnFeedXp(action: FeedAction): void {
+          patchState(store, { bonusXp: store.bonusXp() + FEED_XP[action] });
+          sendProfile({ feedXp: action });
         },
         markNotificationsRead(): void {
           patchState(store, {

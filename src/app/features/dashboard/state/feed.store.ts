@@ -37,9 +37,7 @@ export const FeedStore = signalStore(
   { providedIn: 'root' },
   withState(initialState),
   withComputed((store, session = inject(SessionStore)) => {
-    const courseById = computed(
-      () => new Map(store.courses().map((c) => [c.id, c] as const))
-    );
+    const courseById = computed(() => new Map(store.courses().map((c) => [c.id, c] as const)));
 
     const myPaths = computed(() => [session.path().name, 'FDE Foundation']);
 
@@ -56,7 +54,12 @@ export const FeedStore = signalStore(
           const ar = a.kind === 'review' ? 1 : 0;
           const br = b.kind === 'review' ? 1 : 0;
           if (ar !== br) return br - ar;
-          if (ar) return (b.value ?? 0) - (a.value ?? 0) || (b.quality ?? 0) - (a.quality ?? 0) || a.ago - b.ago;
+          if (ar)
+            return (
+              (b.value ?? 0) - (a.value ?? 0) ||
+              (b.quality ?? 0) - (a.quality ?? 0) ||
+              a.ago - b.ago
+            );
           return likes(b) - likes(a) || a.ago - b.ago;
         });
       }
@@ -66,7 +69,9 @@ export const FeedStore = signalStore(
     const bestValue = computed<BestValueRow[]>(() => {
       // Aggregate seed ratings with reviews posted this session.
       const agg = new Map(
-        store.courses().map((c) => [c.id, { n: c.reviews, q: c.quality * c.reviews, v: c.value * c.reviews }])
+        store
+          .courses()
+          .map((c) => [c.id, { n: c.reviews, q: c.quality * c.reviews, v: c.value * c.reviews }])
       );
       store
         .posts()
@@ -90,55 +95,53 @@ export const FeedStore = signalStore(
 
     return { courseById, myPaths, visiblePosts, bestValue };
   }),
-  withMethods(
-    (store, service = inject(FeedService), session = inject(SessionStore)) => ({
-      load: rxMethod<void>(
-        pipe(
-          switchMap(() => service.getFeed()),
-          tap(({ courses, posts }) => {
-            if (!store.loaded()) patchState(store, { courses, posts, loaded: true });
-          })
-        )
-      ),
-      setFilter(filter: FeedFilter): void {
-        patchState(store, { filter });
-      },
-      setKind(kind: FeedKindFilter): void {
-        patchState(store, { kind });
-      },
-      toggleLike(postId: string): void {
-        const liked = { ...store.liked() };
-        if (liked[postId]) delete liked[postId];
-        else liked[postId] = true;
-        patchState(store, { liked });
-      },
-      addComment(postId: string, text: string): void {
-        patchState(store, {
-          posts: store
-            .posts()
-            .map((p) =>
-              p.id === postId ? { ...p, comments: [...p.comments, { by: 'You', text }] } : p
-            ),
-        });
-        session.addXp(5);
-      },
-      postReview(draft: ReviewDraft): void {
-        const post: FeedPost = {
-          id: `me-${Date.now()}`,
-          kind: 'review',
-          by: session.fullName(),
-          courseId: draft.courseId,
-          quality: draft.quality,
-          value: draft.value,
-          text: draft.text.trim(),
-          ago: 0,
-          likes: 0,
-          comments: [],
-          mine: true,
-        };
-        patchState(store, { posts: [post, ...store.posts()], filter: 'latest', kind: 'all' });
-        session.addXp(25);
-      },
-    })
-  )
+  withMethods((store, service = inject(FeedService), session = inject(SessionStore)) => ({
+    load: rxMethod<void>(
+      pipe(
+        switchMap(() => service.getFeed()),
+        tap(({ courses, posts }) => {
+          if (!store.loaded()) patchState(store, { courses, posts, loaded: true });
+        })
+      )
+    ),
+    setFilter(filter: FeedFilter): void {
+      patchState(store, { filter });
+    },
+    setKind(kind: FeedKindFilter): void {
+      patchState(store, { kind });
+    },
+    toggleLike(postId: string): void {
+      const liked = { ...store.liked() };
+      if (liked[postId]) delete liked[postId];
+      else liked[postId] = true;
+      patchState(store, { liked });
+    },
+    addComment(postId: string, text: string): void {
+      patchState(store, {
+        posts: store
+          .posts()
+          .map((p) =>
+            p.id === postId ? { ...p, comments: [...p.comments, { by: 'You', text }] } : p
+          ),
+      });
+      session.earnFeedXp('comment');
+    },
+    postReview(draft: ReviewDraft): void {
+      const post: FeedPost = {
+        id: `me-${Date.now()}`,
+        kind: 'review',
+        by: session.fullName(),
+        courseId: draft.courseId,
+        quality: draft.quality,
+        value: draft.value,
+        text: draft.text.trim(),
+        ago: 0,
+        likes: 0,
+        comments: [],
+        mine: true,
+      };
+      patchState(store, { posts: [post, ...store.posts()], filter: 'latest', kind: 'all' });
+      session.earnFeedXp('review');
+    },
+  }))
 );
