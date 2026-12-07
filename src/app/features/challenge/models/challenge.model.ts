@@ -14,7 +14,7 @@ export interface ChallengeFault {
   fixes: ChallengeFix[];
 }
 
-export interface DailyChallengeDef {
+export interface WeeklyChallengeDef {
   title: string;
   minutes: number;
   xp: number;

@@ -8,6 +8,8 @@ export interface SessionUser {
   levelXp: number;
   levelXpTarget: number;
   lifetimeXp: number;
+  /** Coin balance. Placeholder until coins can be earned and spent. */
+  coins: number;
   streakDays: number;
   bestStreak: number;
 }

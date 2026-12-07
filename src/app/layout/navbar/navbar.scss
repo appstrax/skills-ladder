@@ -1,0 +1,252 @@
+@use '../shell';
+
+// Mobile first: a bar across the top. From 861px wide it becomes a sidebar.
+:host {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: block;
+  flex: none;
+  height: var(--shell-top-offset);
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+}
+
+.side {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 0 var(--page-gutter);
+}
+
+.brand {
+  display: inline-flex;
+}
+
+.nav {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  font-size: var(--text-base);
+  font-weight: var(--fw-medium);
+
+  a {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    border-radius: var(--radius-lg);
+    white-space: nowrap;
+    color: var(--muted-foreground);
+    transition: background 0.15s, color 0.15s;
+
+    &:hover {
+      background: var(--muted);
+      color: var(--foreground);
+    }
+
+    &.is-active {
+      background: var(--brand-muted);
+      color: var(--foreground);
+      font-weight: var(--fw-semibold);
+
+      &::before {
+        content: '';
+        position: absolute;
+        left: 10px;
+        right: 10px;
+        bottom: 0;
+        height: 3px;
+        border-radius: 3px 3px 0 0;
+        background: var(--brand);
+      }
+    }
+  }
+}
+
+.nav-label {
+  // Icons only on the narrow bar; the text stays for screen readers.
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.nav-lock {
+  margin-left: auto;
+}
+
+.foot {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.role-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  font-weight: var(--fw-bold);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--foreground);
+  }
+
+  &.is-admin {
+    border-color: var(--brand);
+    background: var(--brand);
+    color: var(--brand-foreground);
+  }
+}
+
+.me {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: var(--radius-lg);
+  color: var(--foreground);
+
+  &:hover,
+  &.is-active {
+    background: var(--muted);
+  }
+}
+
+.me-text {
+  display: none;
+  flex-direction: column;
+  min-width: 0;
+
+  strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--text-sm);
+  }
+}
+
+.me-sub {
+  font-size: var(--text-xs);
+  color: var(--muted-foreground);
+}
+
+.me-sprite {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  background: var(--brand-muted);
+  box-shadow: 0 0 0 2px var(--brand);
+}
+
+@media (max-width: 640px) {
+  :host ::ng-deep app-logo .logo-word {
+    display: none;
+  }
+
+  // Just the shield on a phone; the label stays for screen readers.
+  .role-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+
+// ---- wide screens: the sidebar ---------------------------------------------------------
+@media (min-width: shell.$sidebar-min) {
+  :host {
+    width: var(--sidebar-width);
+    height: 100vh;
+    overflow-y: auto;
+    border-bottom: 0;
+    border-right: 1px solid var(--border);
+  }
+
+  .side {
+    min-height: 100%;
+    height: auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--sp-6);
+    padding: var(--sp-5) var(--sp-3);
+  }
+
+  .brand {
+    padding: 0 var(--sp-3);
+  }
+
+  .nav {
+    flex-direction: column;
+    gap: 4px;
+    overflow: visible;
+
+    a {
+      padding: 11px 12px;
+
+      &.is-active::before {
+        left: -12px;
+        right: auto;
+        top: 8px;
+        bottom: 8px;
+        width: 4px;
+        height: auto;
+        border-radius: 0 4px 4px 0;
+      }
+    }
+  }
+
+  .nav-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
+
+  .foot {
+    margin: auto 0 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--sp-3);
+    padding-top: var(--sp-4);
+    border-top: 1px solid var(--border);
+  }
+
+  .role-toggle {
+    align-self: flex-start;
+    margin: 0 var(--sp-2);
+  }
+
+  .tools {
+    padding: 0 var(--sp-2);
+  }
+
+  .me {
+    padding: 8px;
+  }
+
+  .me-text {
+    display: flex;
+  }
+}

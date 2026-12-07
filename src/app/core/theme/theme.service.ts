@@ -43,7 +43,7 @@ export class ThemeService {
     } catch {
       // ignore
     }
-    // Retro is the product's default look; light and dark are opt-in from the top bar.
+    // Retro is the product's default look; light and dark are opt-in from the navbar.
     return 'retro';
   }
 }

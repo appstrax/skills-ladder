@@ -14,16 +14,17 @@ import { NotificationMenu } from '../notification-menu/notification-menu';
 interface NavItem {
   label: string;
   link: string;
+  icon: IconName;
 }
 
 @Component({
-  selector: 'app-top-bar',
+  selector: 'app-navbar',
   imports: [RouterLink, RouterLinkActive, Logo, Icon, Avatar, CharacterSprite, NotificationMenu],
-  templateUrl: './top-bar.html',
-  styleUrl: './top-bar.scss',
+  templateUrl: './navbar.html',
+  styleUrl: './navbar.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class TopBar {
+export class Navbar {
   protected readonly session = inject(SessionStore);
   protected readonly theme = inject(ThemeService);
   private readonly router = inject(Router);
@@ -33,10 +34,9 @@ export class TopBar {
   readonly themeIcons: Record<ThemeMode, IconName> = { light: 'sun', dark: 'moon', retro: 'gamepad' };
 
   readonly nav: NavItem[] = [
-    { label: 'Dashboard', link: '/dashboard' },
-    { label: 'Courses', link: '/courses' },
-    { label: 'My path', link: '/my-path' },
-    { label: 'Leaderboard', link: '/leaderboard' },
+    { label: 'Dashboard', link: '/dashboard', icon: 'blocks' },
+    { label: 'Courses', link: '/courses', icon: 'book' },
+    { label: 'My path', link: '/my-path', icon: 'ladder' },
   ];
 
   /** Switching to employee asks first if a ladder has unsaved edits, since they'd be lost. */

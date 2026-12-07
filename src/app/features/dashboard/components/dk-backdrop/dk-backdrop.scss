@@ -1,0 +1,53 @@
+// Everything here is faint, so it never fights the content. Transform only.
+:host {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: -1;
+  pointer-events: none;
+  container-type: inline-size;
+  color: var(--brand);
+  opacity: 0.16;
+}
+
+.girder {
+  position: absolute;
+  left: -10%;
+  width: 120%;
+  height: 8px;
+  background: repeating-linear-gradient(90deg, currentColor 0 12px, transparent 12px 16px);
+  transform: rotate(var(--tilt));
+}
+
+.barrel {
+  position: absolute;
+  bottom: 8px;
+  left: 0;
+  width: 24px;
+  height: 24px;
+  animation: roll 18s linear infinite;
+  animation-direction: var(--dir);
+  animation-delay: calc(var(--n) * -9s);
+}
+
+.ladder {
+  position: absolute;
+  width: 28px;
+  border-inline: 3px solid currentColor;
+  background: repeating-linear-gradient(180deg, currentColor 0 3px, transparent 3px 14px);
+}
+
+@keyframes roll {
+  from {
+    transform: translateX(-6cqw);
+  }
+  to {
+    transform: translateX(calc(100cqw + 6cqw));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .barrel {
+    animation: none;
+  }
+}

@@ -7,16 +7,14 @@ export const MOCK_USER: SessionUser = {
   initials: 'JD',
   location: 'Johannesburg',
   climbingSince: 'March 2026',
-  level: 14,
-  levelXp: 2160,
+  level: 1,
+  levelXp: 0,
   levelXpTarget: 2500,
-  lifetimeXp: 8660,
-  streakDays: 12,
-  bestStreak: 21,
+  lifetimeXp: 0,
+  coins: 0,
+  streakDays: 0,
+  bestStreak: 0,
 };
 
-export const MOCK_NOTIFICATIONS: AppNotification[] = [
-  { id: 'n1', icon: 'clock', title: 'Daily challenge open', detail: '6h left to keep your streak', link: '/dashboard', unread: true },
-  { id: 'n2', icon: 'calendar', title: 'Weekly challenge ends Sunday', detail: '2 lessons to go', link: '/courses', unread: true },
-  { id: 'n3', icon: 'message', title: '2 replies to your post', detail: 'In Platform Engineering', link: '/dashboard', unread: true },
-];
+// No notifications yet. Swap for a notifications API later.
+export const MOCK_NOTIFICATIONS: AppNotification[] = [];

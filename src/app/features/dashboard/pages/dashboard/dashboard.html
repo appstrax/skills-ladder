@@ -1,103 +1,60 @@
 <div class="page stack">
-  <section class="top">
+  @if (theme.mode() === 'retro') {
+  <app-dk-backdrop />
+  }
+
+  <section
+    class="top rise"
+    style="--i: 0">
     @if (session.pathChosen()) {
-      <app-hero-card
-        class="top-hero"
-        [firstName]="session.user().firstName"
-        [pathName]="session.path().name"
-        [course]="heroCourse()" />
+    <app-hero-card
+      class="top-hero"
+      [firstName]="session.user().firstName"
+      [pathName]="session.path().name"
+      [rungLabel]="rungLabel()"
+      [course]="heroCourse()"
+      [character]="session.character()"
+      [level]="session.user().level"
+      [levelXp]="session.user().levelXp"
+      [levelXpTarget]="session.user().levelXpTarget" />
     } @else {
-      <app-onboarding-checklist
-        class="top-hero"
-        heading="Start here: company onboarding" />
+    <app-onboarding-checklist
+      class="top-hero"
+      heading="Start here: company onboarding" />
     }
-    <app-daily-challenge class="top-challenge" />
+    <app-weekly-challenge class="top-challenge" />
   </section>
 
-  <section class="split">
-    <div class="split-main stack main">
-      @if (session.pathChosen()) {
-        <div class="stack block">
-          <app-section-head
-            title="Continue learning"
-            [count]="inProgressCount() + ' in progress'"
-            link="/courses"
-            linkLabel="All courses" />
-          <div class="grid-cards">
-            @for (c of continueCourses(); track c.id) {
-              <app-course-card [course]="c" />
-            }
-          </div>
-        </div>
-      }
-
-      <div
-        id="feed"
-        class="stack block">
-        <div class="stack">
-          <span class="section-title">Team feed</span>
-          <span class="muted feed-lead"
-            >See what colleagues paid, what they got, and whether it was worth it.</span
-          >
-        </div>
-
-        <app-rate-course-form
-          class="card"
-          [courses]="feed.courses()"
-          (posted)="onReview($event)" />
-
-        <div class="row wrap toolbar">
-          <app-segmented-control
-            aria-label="Filter feed"
-            [options]="filterOptions"
-            [value]="feed.filter()"
-            (valueChange)="onFilter($event)" />
-          <app-filter-chips
-            aria-label="Post type"
-            [compact]="true"
-            [options]="kindOptions"
-            [value]="feed.kind()"
-            (valueChange)="onKind($event)" />
-          <span class="caption ml-auto">{{ feedNote() }}</span>
-        </div>
-
-        @for (p of feed.visiblePosts(); track p.id) {
-          <app-feed-post
-            class="fade-in"
-            [post]="p"
-            [course]="p.courseId ? feed.courseById().get(p.courseId) : undefined"
-            [liked]="!!feed.liked()[p.id]"
-            [myPaths]="feed.myPaths()"
-            [meName]="session.fullName()"
-            (like)="feed.toggleLike(p.id)"
-            (comment)="onComment(p.id, $event)" />
-        } @empty {
-          <div class="empty-state">No posts for this filter yet.</div>
-        }
-      </div>
+  <section
+    class="stats"
+    aria-label="Your stats">
+    @for (s of stats(); track s.label; let i = $index) {
+    <div
+      class="card stat lift rise"
+      [style.--i]="i + 1">
+      <span
+        class="stat-icon"
+        [class]="'stat-icon--' + s.icon"
+        ><app-icon
+          [name]="s.icon"
+          [size]="22"
+      /></span>
+      <span class="stat-body">
+        <span class="stat-value">{{ s.value }}</span>
+        <span class="stat-label">{{ s.label }}</span>
+        <span class="caption">{{ s.note }}</span>
+      </span>
     </div>
+    }
+  </section>
 
-    <aside class="split-aside stack aside">
-      <app-best-value-card [rows]="feed.bestValue()" />
-      <app-weekly-challenge-card />
-      <div class="card stack reminders">
-        <span class="card-title">Reminders</span>
-        @for (n of session.notifications(); track n.id) {
-          <a
-            class="row reminder"
-            [routerLink]="n.link">
-            <span
-              class="reminder-icon"
-              [class.is-brand]="n.icon === 'clock'"
-              ><app-icon [name]="n.icon"
-            /></span>
-            <span class="stack">
-              <span class="reminder-title">{{ n.title }}</span>
-              <span class="caption">{{ n.detail }}</span>
-            </span>
-          </a>
-        }
-      </div>
-    </aside>
+  <section
+    class="stack block rise"
+    style="--i: 6">
+    <app-section-head title="Leaderboard" />
+    @if (theme.mode() === 'retro') {
+    <app-dk-floor />
+    }
+    <app-leaderboard-card />
   </section>
 </div>
