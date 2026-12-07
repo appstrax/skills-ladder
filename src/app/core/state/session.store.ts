@@ -38,6 +38,7 @@ import {
   forLearner,
   milestoneReady,
   pathPercent,
+  rungState,
   seedRecords,
   sortedMilestones,
 } from '../utils/path-progress.util';
@@ -109,6 +110,8 @@ interface SessionState {
   seededPaths: string[];
   /** Courses verified since the learner last looked, waiting for their path tree animation. */
   pendingCelebrations: string[];
+  /** Rungs (`<pathId>:<rungIndex>`) finished by a celebrated course, waiting for their scene. */
+  pendingRungCelebrations: string[];
   /** The latest enrolment request per course. */
   enrolmentRequests: EnrolmentRequest[];
   onboarded: boolean;
@@ -129,7 +132,10 @@ interface SessionState {
 }
 
 /** What this browser keeps between visits: view choices, never progress. */
-type PersistedSession = Pick<SessionState, 'role' | 'pendingCelebrations' | 'syncedAt'>;
+type PersistedSession = Pick<
+  SessionState,
+  'role' | 'pendingCelebrations' | 'pendingRungCelebrations' | 'syncedAt'
+>;
 
 function readPersisted(): Partial<PersistedSession> {
   try {
@@ -166,6 +172,9 @@ const initialState: SessionState = {
   role: persisted.role ?? 'employee',
   pendingCelebrations: Array.isArray(persisted.pendingCelebrations)
     ? persisted.pendingCelebrations
+    : [],
+  pendingRungCelebrations: Array.isArray(persisted.pendingRungCelebrations)
+    ? persisted.pendingRungCelebrations
     : [],
   syncedAt: persisted.syncedAt ?? {},
   notifications: MOCK_NOTIFICATIONS,
@@ -385,8 +394,23 @@ export const SessionStore = signalStore(
         },
         /** The course's path tree animation has played (or was skipped for reduced motion). */
         markCelebrated(courseId: string): void {
+          // A course that finishes its rung queues the rung's own scene.
+          const path = forLearner(paths.byId(store.pathId())!, store.courseRecords());
+          const ri = path.rungs.findIndex((r) => r.courses.some((c) => c.id === courseId));
+          const rungDone = ri >= 0 && rungState(store.courseRecords(), path.rungs[ri]) === 'done';
+          const key = `${path.id}:${ri}`;
           patchState(store, {
             pendingCelebrations: store.pendingCelebrations().filter((id) => id !== courseId),
+            pendingRungCelebrations:
+              rungDone && !store.pendingRungCelebrations().includes(key)
+                ? [...store.pendingRungCelebrations(), key]
+                : store.pendingRungCelebrations(),
+          });
+        },
+        /** The rung's path tree scene has played (or was skipped, or no longer applies). */
+        markRungCelebrated(key: string): void {
+          patchState(store, {
+            pendingRungCelebrations: store.pendingRungCelebrations().filter((k) => k !== key),
           });
         },
         /** Asks an admin for a course. Resolves to an error message, or null when it was sent. */
@@ -460,7 +484,12 @@ export const SessionStore = signalStore(
         },
         /** Clears this browser's copy on sign out. The progress itself stays on the API. */
         logOut(): void {
-          patchState(store, { ...EMPTY_PROGRESS, role: 'employee', pendingCelebrations: [] });
+          patchState(store, {
+            ...EMPTY_PROGRESS,
+            role: 'employee',
+            pendingCelebrations: [],
+            pendingRungCelebrations: [],
+          });
         },
         /** Records today's daily challenge; XP is only awarded the first time each day. */
         completeDailyChallenge(xp: number): boolean {
@@ -492,6 +521,7 @@ export const SessionStore = signalStore(
         const snapshot: PersistedSession = {
           role: store.role(),
           pendingCelebrations: store.pendingCelebrations(),
+          pendingRungCelebrations: store.pendingRungCelebrations(),
           syncedAt: store.syncedAt(),
         };
         try {
