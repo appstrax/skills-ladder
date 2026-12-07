@@ -340,6 +340,31 @@ describe('PathTreeView reveal', () => {
     expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts[0]).toBe(card);
   });
 
+  it('opens a folded rung and scrolls its header to the top', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const tree: PathTreeView = fixture.debugElement.children[0].componentInstance;
+    const rung = tree.tree().find((r) => tree.isFolded(r.index))!;
+
+    tree.revealRung(rung.index);
+    await fixture.whenStable();
+    expect(tree.isFolded(rung.index)).toBe(false);
+    const box = (fixture.nativeElement as HTMLElement).querySelector(`[data-rung="${rung.index}"]`);
+    expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts[0]).toBe(box);
+    expect(vi.mocked(Element.prototype.scrollIntoView).mock.calls[0][0]).toEqual(
+      expect.objectContaining({ block: 'start' })
+    );
+  });
+
+  it('does nothing for a rung the path does not have', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const tree: PathTreeView = fixture.debugElement.children[0].componentInstance;
+    tree.revealRung(99);
+    await fixture.whenStable();
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+  });
+
   it('does nothing for a course that is not on the path', async () => {
     const fixture = TestBed.createComponent(Host);
     await fixture.whenStable();

@@ -80,3 +80,26 @@ describe('PathTree selection', () => {
     expect(fixture.componentInstance.selectedId()).toBe(id);
   });
 });
+
+describe('PathTree arriving at a rung', () => {
+  it('scrolls to the rung picked on the paths overview, once the router has scrolled', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const events = new Subject<Scroll>();
+    vi.spyOn(TestBed.inject(Router), 'events', 'get').mockReturnValue(events);
+    const session = TestBed.inject(SessionStore);
+    session.skipCompanyOnboarding();
+    session.choosePath(DEFAULT_PATH_ID);
+    const revealRung = vi.spyOn(PathTreeView.prototype, 'revealRung').mockImplementation(() => {});
+
+    const fixture = TestBed.createComponent(PathTree);
+    fixture.componentRef.setInput('pathId', DEFAULT_PATH_ID);
+    // The link names the rung as learners see it: "Rung 3" is ?rung=3.
+    fixture.componentRef.setInput('rung', '3');
+    await fixture.whenStable();
+    expect(revealRung).not.toHaveBeenCalled();
+
+    events.next(new Scroll(new NavigationEnd(1, '/', '/'), null, null));
+    await fixture.whenStable();
+    expect(revealRung).toHaveBeenCalledExactlyOnceWith(2);
+  });
+});

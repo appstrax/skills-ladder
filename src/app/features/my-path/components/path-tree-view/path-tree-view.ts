@@ -247,16 +247,23 @@ export class PathTreeView {
   /** Opens the course's rung if it's folded and scrolls the course to the middle of the screen. */
   reveal(courseId: string): void {
     const rung = this.tree().find((r) => r.courses.some((c) => c.id === courseId));
-    if (!rung) return;
-    if (this.isFolded(rung.index)) this.toggleRung(rung.index);
+    if (rung)
+      this.openAndScroll(rung.index, `[data-course-id="${CSS.escape(courseId)}"]`, 'center');
+  }
+
+  /** Opens a rung if it's folded and scrolls its header to the top, below the top bar. */
+  revealRung(rungIndex: number): void {
+    if (this.tree()[rungIndex])
+      this.openAndScroll(rungIndex, `[data-rung="${rungIndex}"]`, 'start');
+  }
+
+  private openAndScroll(rungIndex: number, selector: string, block: ScrollLogicalPosition): void {
+    if (this.isFolded(rungIndex)) this.toggleRung(rungIndex);
     afterNextRender(
       () =>
         this.host.nativeElement
-          .querySelector(`[data-course-id="${CSS.escape(courseId)}"]`)
-          ?.scrollIntoView({
-            behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-            block: 'center',
-          }),
+          .querySelector(selector)
+          ?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block }),
       { injector: this.injector }
     );
   }
