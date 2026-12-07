@@ -8,6 +8,15 @@ import { OnboardingShell } from './layout/onboarding-shell/onboarding-shell';
 
 export const routes: Routes = [
   {
+    // The front door: guests land here and choose to sign in or sign up. Signed-in users are
+    // sent on to the dashboard. It lays itself out, so it sits outside the onboarding shell.
+    path: '',
+    pathMatch: 'full',
+    title: 'Welcome · Skill Ladder',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/auth/pages/landing/landing').then((m) => m.Landing),
+  },
+  {
     // First run: welcome → personality test → character → ready. The path step is reached
     // later, once company onboarding unlocks career paths (and from Profile to change path).
     path: 'onboarding',

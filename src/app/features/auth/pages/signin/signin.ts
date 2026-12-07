@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { MESSAGES } from '@shared/auth-messages';
 
-import { safeReturnUrl } from '../../../../core/guards/return-url';
 import { AuthStore } from '../../../../core/state/auth.store';
 import { TextField } from '../../components/text-field/text-field';
 
@@ -17,7 +16,6 @@ import { TextField } from '../../components/text-field/text-field';
 export class Signin {
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
 
   readonly email = signal('');
   readonly password = signal('');
@@ -46,8 +44,7 @@ export class Signin {
       this.error.set(result.error);
       return;
     }
-    await this.router.navigateByUrl(
-      safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'))
-    );
+    // Always the dashboard, whatever page the guard interrupted.
+    await this.router.navigateByUrl('/dashboard');
   }
 }

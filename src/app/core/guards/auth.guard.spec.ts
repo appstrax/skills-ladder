@@ -44,9 +44,9 @@ describe('route guards', () => {
       expect(await runAuth()).toBe(true);
     });
 
-    it('sends a guest to /signin and remembers the page', async () => {
+    it('sends a guest to /signin', async () => {
       checkSession.mockResolvedValue('expired');
-      expect(url(await runAuth())).toBe('/signin?returnUrl=%2Fcourses');
+      expect(url(await runAuth())).toBe('/signin');
     });
 
     it('trusts a recent check without asking the API again', async () => {
@@ -60,9 +60,9 @@ describe('route guards', () => {
     it('signs the user out when the session has expired', async () => {
       await signedInAndStale();
       checkSession.mockResolvedValue('expired');
-      expect(url(await runAuth())).toBe('/signin?returnUrl=%2Fcourses');
+      expect(url(await runAuth())).toBe('/signin');
       // Stays signed out afterwards: a later navigation does not resurrect the user.
-      expect(url(await runAuth())).toBe('/signin?returnUrl=%2Fcourses');
+      expect(url(await runAuth())).toBe('/signin');
     });
 
     it('keeps the user when the API cannot be reached', async () => {
