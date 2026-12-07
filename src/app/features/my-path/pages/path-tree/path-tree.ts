@@ -64,6 +64,8 @@ export class PathTree {
   readonly course = input<string>();
   /** ?stage=<milestone id> */
   readonly stage = input<string>();
+  /** ?rung=<number>, counting from 1 as learners do: scrolls to that rung on arrival. */
+  readonly rung = input<string>();
   /** ?module=<rung>-<group>: older links, before each branch was one course. */
   readonly module = input<string>();
   /** ?edit=1 opens the ladder editor, as linked from the admin pages. */
@@ -106,7 +108,7 @@ export class PathTree {
   });
 
   private readonly treeView = viewChild(PathTreeView);
-  /** The tree has been scrolled to the course the page was opened with. */
+  /** The tree has been scrolled to the course or rung the page was opened with. */
   private revealed = false;
   /** The router has done its scroll for the arrival; anything scrolled before it is undone. */
   private readonly routerScrolled = toSignal(
@@ -152,13 +154,17 @@ export class PathTree {
   });
 
   constructor() {
-    // Arriving from a course page: show that course on the tree. Later clicks keep their place.
+    // Arriving from a course page or a rung on the paths overview: show that place on the tree.
+    // Later clicks keep their place.
     effect(() => {
       const view = this.treeView();
       const id = this.course();
-      if (this.revealed || !view || !id || this.editing() || !this.routerScrolled()) return;
+      const rung = Number(this.rung());
+      if (this.revealed || !view || this.editing() || !this.routerScrolled()) return;
+      if (id) untracked(() => view.reveal(id));
+      else if (Number.isInteger(rung) && rung >= 1) untracked(() => view.revealRung(rung - 1));
+      else return;
       this.revealed = true;
-      untracked(() => view.reveal(id));
     });
     // Lets the navbar warn before switching role away from unsaved edits.
     effect(() => this.paths.unsavedEdits.set(this.dirty()));
