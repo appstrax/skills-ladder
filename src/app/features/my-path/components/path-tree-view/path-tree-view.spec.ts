@@ -19,6 +19,7 @@ import { PathTreeView } from './path-tree-view';
     [editable]="editable()"
     [selectedId]="selectedId()"
     [spotlight]="spotlight()"
+    [startOpen]="startOpen()"
     [celebrating]="celebrating()"
     [paused]="paused()" />`,
 })
@@ -36,6 +37,7 @@ class Host {
   readonly mine = signal(true);
   readonly selectedId = signal<string | null>(null);
   readonly spotlight = signal(false);
+  readonly startOpen = signal(false);
   context(): TreeContext {
     return { records: this.session.courseRecords(), signedOff: [], mine: this.mine() };
   }
@@ -136,6 +138,16 @@ describe('PathTreeView folding', () => {
     for (const r of rungs) expect(tree.isFolded(r.index)).toBe(r.state === 'done');
     const open = rungs.filter((r) => r.state !== 'done').length;
     expect(el(fixture).querySelectorAll('.rung-courses').length).toBe(open);
+  });
+
+  // Onboarding's one rung is the page's whole content, so it starts open even when finished.
+  it('starts finished rungs open when asked to', async () => {
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.startOpen.set(true);
+    await fixture.whenStable();
+    const tree: PathTreeView = fixture.debugElement.children[0].componentInstance;
+    expect(tree.tree()[0].state).toBe('done');
+    expect(tree.isFolded(0)).toBe(false);
   });
 
   it('toggles a rung and remembers it', async () => {

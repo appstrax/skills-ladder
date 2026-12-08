@@ -18,7 +18,11 @@
       class="tree-panel"
       aria-label="All career paths">
       <div class="tree">
-        <div class="root inverse">
+        <!-- Where everyone starts, and the way back to the onboarding courses. -->
+        <a
+          class="root inverse lift"
+          routerLink="/company-onboarding"
+          aria-label="Open FDE Foundation onboarding courses">
           <span class="root-mark"
             ><app-icon
               name="ladder"
@@ -28,7 +32,7 @@
             <strong>FDE Foundation</strong>
             <span class="root-sub">Completed · where everyone starts</span>
           </div>
-        </div>
+        </a>
         <span class="stem is-lit"></span>
 
         <div class="columns">

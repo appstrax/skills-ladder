@@ -20,7 +20,7 @@ import {
 
 import { DEFAULT_PATH_ID } from '../data/career-paths.data';
 import { CHARACTERS } from '../data/characters.data';
-import { COMPANY_COURSES } from '../data/company-courses.data';
+import { COMPANY_COURSES, ONBOARDING_PATH_ID } from '../data/company-courses.data';
 import { MOCK_NOTIFICATIONS, MOCK_USER } from '../data/session.data';
 import {
   AppNotification,
@@ -357,11 +357,18 @@ export const SessionStore = signalStore(
         },
         /** The course's path tree animation has played (or was skipped for reduced motion). */
         markCelebrated(courseId: string): void {
-          // A course that finishes its rung queues the rung's own scene.
-          const path = forLearner(paths.byId(store.pathId())!, store.courseRecords());
-          const ri = path.rungs.findIndex((r) => r.courses.some((c) => c.id === courseId));
-          const rungDone = ri >= 0 && rungState(store.courseRecords(), path.rungs[ri]) === 'done';
-          const key = `${path.id}:${ri}`;
+          // A course that finishes its rung queues the rung's own scene. Onboarding is one rung.
+          let key: string;
+          let rungDone: boolean;
+          if (COMPANY_COURSES.some((c) => c.id === courseId)) {
+            key = `${ONBOARDING_PATH_ID}:0`;
+            rungDone = COMPANY_COURSES.every((c) => store.companyDone().includes(c.id));
+          } else {
+            const path = forLearner(paths.byId(store.pathId())!, store.courseRecords());
+            const ri = path.rungs.findIndex((r) => r.courses.some((c) => c.id === courseId));
+            rungDone = ri >= 0 && rungState(store.courseRecords(), path.rungs[ri]) === 'done';
+            key = `${path.id}:${ri}`;
+          }
           patchState(store, {
             pendingCelebrations: store.pendingCelebrations().filter((id) => id !== courseId),
             pendingRungCelebrations:
@@ -395,6 +402,8 @@ export const SessionStore = signalStore(
           patchState(store, {
             companyDone: [...store.companyDone(), courseId],
             bonusXp: store.bonusXp() + course.xp,
+            // Its card on the onboarding tree plays a scene, as a finished path course does.
+            pendingCelebrations: [...store.pendingCelebrations(), courseId],
           });
           // The server adds the course's XP itself, once.
           sendProfile({ companyDone: [courseId] });

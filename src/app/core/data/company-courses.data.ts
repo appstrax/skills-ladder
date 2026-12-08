@@ -5,6 +5,9 @@ import { COMPANY_COURSE_XP } from '@shared/learner-api';
 
 // Placeholder: company onboarding courses. Lesson titles are stand-ins until the real
 // course content exists.
+/** Onboarding is drawn as a one-rung path with this id (FDE Foundation), scenes and all. */
+export const ONBOARDING_PATH_ID = 'fde-foundation';
+
 export const COMPANY_COURSES: CompanyCourse[] = [
   {
     id: 'time-tracker',

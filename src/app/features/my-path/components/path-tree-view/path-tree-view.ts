@@ -95,6 +95,8 @@ export class PathTreeView {
   readonly celebrating = input<readonly string[]>([]);
   /** Something covers the tree (e.g. the course drawer), so scenes would play unseen. */
   readonly paused = input(false);
+  /** Finished rungs start open too, unless the viewer folded them (e.g. onboarding's one rung). */
+  readonly startOpen = input(false);
 
   readonly courseSelected = output<string>();
   readonly stageSelected = output<string>();
@@ -118,7 +120,10 @@ export class PathTreeView {
   /** Folded rung indexes as the viewer left them; reseeded only for another path. */
   private readonly folded = linkedSignal({
     source: () => this.path().id,
-    computation: (id) => untracked(() => initialFolded(this.tree(), readFolded(id), [])),
+    computation: (id) =>
+      untracked(() =>
+        initialFolded(this.tree(), readFolded(id) ?? (this.startOpen() ? [] : null), [])
+      ),
   });
   /** Rungs held open so their scenes can be seen: Kong's, or a course's still to play. */
   private readonly heldOpen = computed(() => {

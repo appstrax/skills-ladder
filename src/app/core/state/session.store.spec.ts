@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { DEFAULT_PATH_ID } from '../data/career-paths.data';
-import { COMPANY_COURSES } from '../data/company-courses.data';
+import { COMPANY_COURSES, ONBOARDING_PATH_ID } from '../data/company-courses.data';
 import { CareerPathsService } from '../services/career-paths.service';
 import { SessionStore } from './session.store';
 import { finishVerified, snapshotOf } from './session.store.testing';
@@ -100,6 +100,26 @@ describe('SessionStore company onboarding', () => {
     expect(store.completeCompanyCourse(COMPANY_COURSES[0].id)).toBe(true);
     expect(store.completeCompanyCourse(COMPANY_COURSES[0].id)).toBe(false);
     expect(store.totalXp()).toBe(before + xp);
+  });
+
+  // Onboarding is drawn as a path tree, with the same scenes for finishing a course.
+  it('queues each completed course’s scene, then Kong’s once onboarding is done', () => {
+    const [first, ...rest] = COMPANY_COURSES;
+    store.completeCompanyCourse(first.id);
+    store.completeCompanyCourse(first.id);
+    expect(store.pendingCelebrations()).toEqual([first.id]);
+    store.markCelebrated(first.id);
+    expect(store.pendingCelebrations()).toEqual([]);
+    expect(store.pendingRungCelebrations()).toEqual([]);
+
+    rest.forEach((c) => store.completeCompanyCourse(c.id));
+    rest.forEach((c) => store.markCelebrated(c.id));
+    expect(store.pendingRungCelebrations()).toEqual([`${ONBOARDING_PATH_ID}:0`]);
+  });
+
+  it('has no scenes for courses skipped past', () => {
+    store.skipCompanyOnboarding();
+    expect(store.pendingCelebrations()).toEqual([]);
   });
 
   it('awards the XP of every course still to do when onboarding is skipped', () => {
