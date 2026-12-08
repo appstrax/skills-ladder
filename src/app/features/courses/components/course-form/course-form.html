@@ -158,6 +158,47 @@
       Gives a certificate on completion
     </label>
 
+    @if (placeable() && !course()) {
+      <fieldset class="stack place">
+        <legend class="field-label">Place on a path (optional)</legend>
+        <label class="field">
+          <span class="caption">Career path</span>
+          <select
+            class="select"
+            (change)="placePathId.set($any($event.target).value)">
+            <option
+              value=""
+              [selected]="!placePathId()">
+              Not on a path yet
+            </option>
+            @for (p of allPaths(); track p.id) {
+              <option
+                [value]="p.id"
+                [selected]="p.id === placePathId()">
+                {{ p.name }}
+              </option>
+            }
+          </select>
+        </label>
+        @if (placePath(); as p) {
+          <label class="field">
+            <span class="caption">Rung</span>
+            <select
+              class="select"
+              (change)="placeRung.set(+$any($event.target).value)">
+              @for (r of p.rungs; track $index; let ri = $index) {
+                <option
+                  [value]="ri"
+                  [selected]="ri === placeRung()">
+                  Rung {{ ri + 1 }}, {{ r.name }}
+                </option>
+              }
+            </select>
+          </label>
+        }
+      </fieldset>
+    }
+
     @if (errors().length) {
       <ul
         class="errors"
