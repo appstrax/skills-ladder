@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 import { toPixelRuns } from '../pixel-sprite/pixel-art.util';
 
-/** `kong-tie` and `kong-throw` are Kong in a tie, standing and throwing, for My Path's rung scene. */
-export type DkKind = 'kong' | 'kong-tie' | 'kong-throw' | 'jumpman' | 'barrel';
+/** `kong-stand` and `kong-throw` are Kong standing and throwing, for My Path's rung scene. */
+export type DkKind = 'kong' | 'kong-stand' | 'kong-throw' | 'jumpman' | 'barrel';
 
 interface Sprite {
   box: string;
@@ -38,17 +38,9 @@ const KONG = [
   'BB.BB..BB.BB',
 ];
 const KONG_COLOURS = { B: '#8a4b1b', T: '#e8b27a', K: '#000000' };
-/** His tie: red, with a gold band like the arcade Kong's. */
-const TIE_COLOURS = { ...KONG_COLOURS, R: '#d8343c', G: '#ffcc33' };
 
-/** The tie, by Kong row: from the knot at his neck down his chest. */
-const TIE: Record<number, string> = { 5: 'RR', 6: 'RR', 7: 'GG', 8: 'RR' };
-
-/** Kong in his tie, padded to the throwing frame's size so the two swap in place. */
-const KONG_TIE = [
-  ...Array<string>(3).fill('.'.repeat(14)),
-  ...KONG.map((row, y) => `.${TIE[y] ? row.slice(0, 5) + TIE[y] + row.slice(7) : row}.`),
-];
+/** Kong padded to the throwing frame's size, so the two swap in place. */
+const KONG_STAND = [...Array<string>(3).fill('.'.repeat(14)), ...KONG.map((row) => `.${row}.`)];
 
 /** The same Kong with both arms over his head, a barrel about to leave his hands. */
 // prettier-ignore
@@ -61,10 +53,10 @@ const KONG_THROW = [
   'BBBTTKTTKTTBBB',
   'BBBTTTTTTTTBBB',
   'BB.BBTTTTBB.BB',
-  '.BBBBBRRBBBBB.',
-  '...BTTRRTTB...',
-  '...BTTGGTTB...',
-  '...BBBRRBBB...',
+  '.BBBBBBBBBBBB.',
+  '...BTTBBTTB...',
+  '...BTTBBTTB...',
+  '...BBBBBBBB...',
   '....BBBBBB....',
   '....BB..BB....',
 ];
@@ -72,8 +64,8 @@ const KONG_THROW = [
 // Built once; every instance reads from here.
 const SPRITES: Record<Exclude<DkKind, 'barrel'>, Sprite> = {
   kong: sprite(KONG, KONG_COLOURS),
-  'kong-tie': sprite(KONG_TIE, TIE_COLOURS),
-  'kong-throw': sprite(KONG_THROW, TIE_COLOURS),
+  'kong-stand': sprite(KONG_STAND, KONG_COLOURS),
+  'kong-throw': sprite(KONG_THROW, KONG_COLOURS),
   jumpman: sprite(
     [
       '..RRRR..',
