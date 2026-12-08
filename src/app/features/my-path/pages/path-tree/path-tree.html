@@ -162,7 +162,9 @@
       [detail]="d"
       [clearScrim]="selectedId() !== null"
       (closed)="close()"
-      (action)="onAction($event)" />
+      (action)="onAction($event)"
+      (requested)="enrolmentRequested()"
+      (cancelRequest)="cancelEnrolment($event)" />
   }
 
   @if (editing() && draft() && panel(); as target) {

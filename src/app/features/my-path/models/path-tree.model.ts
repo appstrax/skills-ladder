@@ -1,4 +1,5 @@
-import { ProgressState } from '../../../core/models';
+import { EnrolmentRequest, ProgressState } from '../../../core/models';
+import { CourseAction } from '../../../core/utils/course-action.util';
 import { CourseRecords } from '../../../core/utils/path-progress.util';
 
 /** Whose progress the tree shows. */
@@ -7,6 +8,8 @@ export interface TreeContext {
   signedOff: readonly string[];
   /** The learner's own path: marks where they are and what to do next. */
   mine: boolean;
+  /** The learner's enrolment requests, latest per course, so the drawer matches the course page. */
+  requests?: readonly EnrolmentRequest[];
 }
 
 /** One course as a branch off the trunk. */
@@ -70,6 +73,16 @@ export interface DrawerAction {
   link?: string;
   fragment?: string;
   toast?: string;
+  /** A course action the drawer carries out itself, e.g. starting or requesting the course. */
+  course?: CourseAction;
+}
+
+/** A paid course's enrolment, for requesting it from the drawer. */
+export interface DrawerEnrolment {
+  courseId: string;
+  price: number;
+  /** The admin's note on a denied request, shown until the learner asks again. */
+  deniedNote?: string;
 }
 
 export interface DrawerDetail {
@@ -86,4 +99,5 @@ export interface DrawerDetail {
   people: string[];
   peopleTitle: string;
   action: DrawerAction;
+  enrolment?: DrawerEnrolment;
 }

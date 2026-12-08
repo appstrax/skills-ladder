@@ -1,0 +1,40 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.head,
+.actions {
+  gap: var(--sp-3);
+}
+
+.summary {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+
+  > div {
+    display: flex;
+    gap: var(--sp-4);
+    padding: var(--sp-3) 0;
+    border-bottom: 1px solid var(--border);
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  dt {
+    flex: none;
+    width: 110px;
+    font-size: var(--text-sm);
+    color: var(--muted-foreground);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: var(--fw-semibold);
+    overflow-wrap: anywhere;
+  }
+}

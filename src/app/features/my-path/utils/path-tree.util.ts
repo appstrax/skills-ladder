@@ -10,6 +10,11 @@ import {
   rungState,
   sortedMilestones,
 } from '../../../core/utils/path-progress.util';
+import {
+  COURSE_ACTION_LABEL,
+  CourseAction,
+  courseAction,
+} from '../../../core/utils/course-action.util';
 import { tierFor, xpFor } from '../../../core/utils/tier.util';
 import { DrawerAction, DrawerDetail, TreeContext, TreeRung } from '../models/path-tree.model';
 import { findCourse } from './ladder-edit.util';
@@ -75,11 +80,11 @@ export function courseDetail(path: CareerPath, ctx: TreeContext, id: string): Dr
   const state = courseState(ctx.records, course);
   const tier = tierFor(course.weight);
 
-  const action: DrawerAction =
-    state === 'done'
-      ? { label: 'Write a review', link: '/dashboard', fragment: 'feed' }
-      : // The course page decides between start, continue and request enrolment.
-        { label: 'Open course', link: `/courses/${id}` };
+  // The same action as the course page, so the two never disagree.
+  const latest = ctx.requests?.find((r) => r.courseId === id);
+  const next = courseAction(state, course.price, latest);
+  const action = drawerAction(next, id);
+  const denied = latest?.status === 'denied' && state === 'open';
 
   return {
     kind: 'course',
@@ -117,7 +122,28 @@ export function courseDetail(path: CareerPath, ctx: TreeContext, id: string): Dr
     peopleTitle: 'Completed by',
     people: peopleFrom(path, ri),
     action,
+    enrolment:
+      course.price > 0 && state === 'open'
+        ? {
+            courseId: id,
+            price: course.price,
+            deniedNote: denied ? latest.decision?.note || 'No reason was given.' : undefined,
+          }
+        : undefined,
   };
+}
+
+function drawerAction(next: CourseAction, courseId: string): DrawerAction {
+  const label = COURSE_ACTION_LABEL[next];
+  switch (next) {
+    case 'review':
+      return { label, link: '/dashboard', fragment: 'feed' };
+    // The course page has the lessons and the "Mark as finished" form.
+    case 'continue':
+      return { label, link: `/courses/${courseId}` };
+    default:
+      return { label, course: next };
+  }
 }
 
 export function stageDetail(

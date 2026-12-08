@@ -30,7 +30,13 @@ import { TreeLock } from '../../components/tree-lock/tree-lock';
 import { Celebration } from '../../models/celebration.model';
 import { DrawerAction, TreeContext } from '../../models/path-tree.model';
 import { CELEBRATION_LABEL, CELEBRATIONS, pickCelebration } from '../../utils/celebration.util';
-import { addMilestone, ladderErrors, moveCourse, moveRung } from '../../utils/ladder-edit.util';
+import {
+  addMilestone,
+  findCourse,
+  ladderErrors,
+  moveCourse,
+  moveRung,
+} from '../../utils/ladder-edit.util';
 import { courseDetail, stageDetail } from '../../utils/path-tree.util';
 
 /**
@@ -83,6 +89,7 @@ export class PathTree {
     records: this.session.courseRecords(),
     signedOff: this.session.signedOff(),
     mine: this.isMine(),
+    requests: this.session.enrolmentRequests(),
   }));
   readonly pct = computed(() =>
     this.learnerPath() ? pathPercent(this.learnerPath()!, this.session.courseRecords()) : 0
@@ -216,8 +223,28 @@ export class PathTree {
   }
 
   onAction(action: DrawerAction): void {
+    if (action.course === 'start') return this.startCourse();
     if (action.toast) this.toast.show(action.toast, 'info');
     this.close();
+  }
+
+  /** Starts the free course open in the drawer; the drawer stays open on Continue course. */
+  private startCourse(): void {
+    const p = this.learnerPath();
+    const id = this.course();
+    const course = p && id ? findCourse(p, id)?.course : null;
+    if (!course || this.session.treeLocked()) return;
+    this.session.startCourse(course);
+    this.toast.show(`Started ${course.title}`);
+  }
+
+  enrolmentRequested(): void {
+    this.toast.show('Enrolment request sent to your manager');
+  }
+
+  async cancelEnrolment(courseId: string): Promise<void> {
+    const failed = await this.session.cancelEnrolment(courseId);
+    this.toast.show(failed ?? 'Enrolment request cancelled', 'info');
   }
 
   previewCelebration(kind: Celebration | null): void {
