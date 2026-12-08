@@ -3,7 +3,6 @@ import { Routes } from '@angular/router';
 import { adminGuard } from './core/guards/admin.guard';
 import { authGuard, guestGuard } from './core/guards/auth.guard';
 import { CareerPathGuard } from './core/guards/career-path.guard';
-import { OnboardingGuard } from './core/guards/onboarding.guard';
 import { AppShell } from './layout/app-shell';
 import { OnboardingShell } from './layout/onboarding-shell/onboarding-shell';
 
@@ -35,7 +34,7 @@ export const routes: Routes = [
   },
   {
     path: '',
-    canActivate: [authGuard, OnboardingGuard],
+    canActivate: [authGuard],
     component: AppShell,
     children: [
       {

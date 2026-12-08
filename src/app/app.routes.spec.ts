@@ -114,6 +114,11 @@ describe('route table', () => {
     expect(await visit('/admin/completions')).toBe('/admin/completions');
   });
 
+  it('takes a signed-in account that hasn’t onboarded straight to the dashboard', async () => {
+    signedIn(true, 'employee', { onboarded: false });
+    expect(await visit('/dashboard')).toBe('/dashboard');
+  });
+
   it('lets an admin who hasn’t done their own onboarding open the admin pages', async () => {
     signedIn(true, 'admin', { onboarded: false });
     expect(await visit('/admin')).toBe('/admin/requests');
