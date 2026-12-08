@@ -18,11 +18,20 @@ const env = process.env['NODE_ENV'] ?? 'development';
 // production. Fail at startup instead of at the first request.
 if (env === 'production') required('PUBLIC_ORIGIN');
 
+/**
+ * The browser origin as the Origin header spells it: scheme and host, no path or trailing slash.
+ * A bare host (easy to set on a hosting dashboard) is read as https.
+ */
+export function normalizeOrigin(value: string): string {
+  const trimmed = value.trim().replace(/\/+$/, '');
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
 export const config = {
   isProduction: env === 'production',
   port: Number(process.env['PORT'] ?? 3000),
   /** The browser origin allowed to call state-changing endpoints. */
-  publicOrigin: process.env['PUBLIC_ORIGIN'] ?? 'http://localhost:4200',
+  publicOrigin: normalizeOrigin(process.env['PUBLIC_ORIGIN'] ?? 'http://localhost:4200'),
   trustProxy: process.env['TRUST_PROXY'] === 'true',
   allowedEmailDomains: (process.env['ALLOWED_EMAIL_DOMAINS'] ?? DEFAULT_EMAIL_DOMAINS.join(','))
     .split(',')
