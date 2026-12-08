@@ -1,6 +1,7 @@
 import type { LearnerSnapshot } from '@shared/learner-api';
 
 import { PathCourse } from '../models';
+import { latestDecisionAt } from '../utils/learner-news.util';
 import { xpFor } from '../utils/tier.util';
 import { SessionStore } from './session.store';
 
@@ -20,7 +21,6 @@ export function snapshotOf(store: Store, over: Partial<LearnerSnapshot> = {}): L
     courseRecords: store.courseRecords(),
     enrolmentRequests: store.enrolmentRequests(),
     signedOff: store.signedOff(),
-    seededPaths: store.seededPaths(),
     ...over,
   };
 }
@@ -34,7 +34,10 @@ export function finishVerified(store: Store, course: PathCourse): void {
   // A first sync, so the verification below counts as news.
   store.hydrate(snapshotOf(store));
   const xp = xpFor(course.weight);
-  const later = new Date(Date.now() + 60_000).toISOString();
+  // Strictly after any decision already synced, or a second call in the same millisecond
+  // wouldn't count as news.
+  const synced = Date.parse(latestDecisionAt(snapshotOf(store))) || 0;
+  const later = new Date(Math.max(Date.now() + 60_000, synced + 1)).toISOString();
   store.hydrate(
     snapshotOf(store, {
       bonusXp: store.bonusXp() + xp,

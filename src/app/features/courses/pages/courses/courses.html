@@ -3,17 +3,6 @@
     eyebrow="Course catalogue"
     title="Pick your next climb"
     lead="Every course has a category and a weight from 1 to 10. Heavier courses take longer and earn more XP.">
-    <label class="search">
-      <app-icon
-        name="search"
-        [size]="16" />
-      <span class="sr-only">Search courses</span>
-      <input
-        type="search"
-        placeholder="Search courses or categories"
-        [value]="q() ?? ''"
-        (input)="onSearch($any($event.target).value)" />
-    </label>
     @if (session.isAdmin()) {
       <button
         type="button"
@@ -35,6 +24,17 @@
       [value]="tierValue()"
       (valueChange)="onTier($event)" />
     <div class="row wrap selects">
+      <label class="search">
+        <app-icon
+          name="search"
+          [size]="16" />
+        <span class="sr-only">Search courses</span>
+        <input
+          type="search"
+          placeholder="Search courses or categories"
+          [value]="q() ?? ''"
+          (input)="onSearch($any($event.target).value)" />
+      </label>
       <label class="row path-select">
         <span class="caption">Category</span>
         <select
@@ -103,6 +103,8 @@
 
 @if (adding()) {
   <app-course-form
+    [placeable]="true"
+    (placed)="placement = $event"
     (saved)="added($event)"
     (closed)="adding.set(false)" />
 }

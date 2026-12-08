@@ -95,7 +95,6 @@ export interface LearnerSnapshot {
   /** The latest request per course. */
   enrolmentRequests: EnrolmentRequest[];
   signedOff: string[];
-  seededPaths: string[];
 }
 
 /** Profile fields a learner sets themselves. Omitted fields stay as they are. */

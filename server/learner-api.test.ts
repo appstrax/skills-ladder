@@ -88,7 +88,6 @@ describe('learner progress API', () => {
       courseRecords: {},
       enrolmentRequests: [],
       signedOff: [],
-      seededPaths: [],
     });
   });
 
@@ -139,12 +138,16 @@ describe('learner progress API', () => {
     // Earlier the same week: already done, so no second payment.
     const monday = new Date();
     monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
-    await query('UPDATE learner_profiles SET daily_done_on = ?', [monday.toISOString().slice(0, 10)]);
+    await query('UPDATE learner_profiles SET daily_done_on = ?', [
+      monday.toISOString().slice(0, 10),
+    ]);
     await jane.patch('/api/me/learner/profile', { dailyDone: { xp: 50 } });
     assert.equal((await jane.get('/api/me/learner')).body.snapshot.bonusXp, 50);
     // The Sunday before: a new week, so it pays again.
     monday.setUTCDate(monday.getUTCDate() - 1);
-    await query('UPDATE learner_profiles SET daily_done_on = ?', [monday.toISOString().slice(0, 10)]);
+    await query('UPDATE learner_profiles SET daily_done_on = ?', [
+      monday.toISOString().slice(0, 10),
+    ]);
     await jane.patch('/api/me/learner/profile', { dailyDone: { xp: 50 } });
     assert.equal((await jane.get('/api/me/learner')).body.snapshot.bonusXp, 100);
   });
@@ -182,24 +185,22 @@ describe('learner progress API', () => {
     assert.equal((await ada.get('/api/admin/review')).body.requests.length, 1);
   });
 
-  it('seeds only a learner’s first path, once, keeping their own records', async () => {
+  // Progress only comes from the learner's own courses: no placeholder head start.
+  it('chooses a path without starting or finishing anything', async () => {
     const path = SEED_LADDERS.find((p) => p.id === 'platform-engineering')!;
     const firstCourse = path.rungs[0].courseIds[0];
     const jane = await account(app, 'Jane');
     await jane.post(`/api/me/learner/courses/${firstCourse}/start`);
-    await jane.post('/api/me/learner/path', { pathId: path.id });
-    const first = (await jane.get('/api/me/learner')).body.snapshot;
-    // Built by the server: rungs 1 and 2 finished, part of rung 3, and the stage they reach.
+    const first = (await jane.post('/api/me/learner/path', { pathId: path.id })).body.snapshot;
+    assert.equal(first.pathId, path.id);
+    assert.equal(first.pathChosen, true);
+    assert.deepEqual(Object.keys(first.courseRecords), [firstCourse]);
     assert.equal(first.courseRecords[firstCourse].progress, 0);
-    assert.equal(first.courseRecords[path.rungs[1].courseIds[0]].progress, 100);
-    assert.deepEqual(first.signedOff, [path.milestones[0].id]);
+    assert.deepEqual(first.signedOff, []);
 
-    const again = await jane.post('/api/me/learner/path', { pathId: 'security' });
-    const s = again.body.snapshot;
-    assert.equal(s.pathId, 'security');
-    assert.equal(s.pathChosen, true);
-    assert.deepEqual(Object.keys(s.courseRecords).sort(), Object.keys(first.courseRecords).sort());
-    assert.deepEqual(s.seededPaths, [path.id]);
+    const again = (await jane.post('/api/me/learner/path', { pathId: 'security' })).body.snapshot;
+    assert.equal(again.pathId, 'security');
+    assert.deepEqual(Object.keys(again.courseRecords), [firstCourse]);
     assert.equal((await jane.post('/api/me/learner/path', { pathId: 'nowhere' })).status, 409);
   });
 

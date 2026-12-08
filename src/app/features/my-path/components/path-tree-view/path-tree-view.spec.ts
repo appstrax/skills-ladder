@@ -41,6 +41,16 @@ class Host {
   }
 }
 
+/** Finishes a rung the only real way, verified course by course, with its scenes already seen. */
+function finishRung(session: InstanceType<typeof SessionStore>, ri: number): void {
+  const path = TestBed.inject(CareerPathsService).byId(DEFAULT_PATH_ID)!;
+  for (const c of path.rungs[ri].courses) {
+    finishVerified(session, c);
+    session.markCelebrated(c.id);
+  }
+  for (const key of session.pendingRungCelebrations()) session.markRungCelebrated(key);
+}
+
 // Reduced motion makes a celebration finish synchronously, so these tests need no timers.
 describe('PathTreeView celebrations', () => {
   let session: InstanceType<typeof SessionStore>;
@@ -116,6 +126,7 @@ describe('PathTreeView folding', () => {
     const session = TestBed.inject(SessionStore);
     session.skipCompanyOnboarding();
     session.choosePath(DEFAULT_PATH_ID);
+    finishRung(session, 0);
   });
 
   it('starts finished rungs folded', async () => {
@@ -323,6 +334,7 @@ describe('PathTreeView reveal', () => {
     const session = TestBed.inject(SessionStore);
     session.skipCompanyOnboarding();
     session.choosePath(DEFAULT_PATH_ID);
+    finishRung(session, 0);
   });
 
   it('opens a folded rung and scrolls its course into view', async () => {
@@ -389,6 +401,7 @@ describe('PathTreeView folding with scenes to come', () => {
     const session = TestBed.inject(SessionStore);
     session.skipCompanyOnboarding();
     session.choosePath(DEFAULT_PATH_ID);
+    finishRung(session, 0);
   });
 
   afterEach(() => vi.restoreAllMocks());

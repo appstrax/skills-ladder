@@ -241,6 +241,12 @@
     }
   }
 
+  // The search box shows its own focus (above); a second dashed outline on the input inside
+  // would draw a box within the box.
+  .search input:focus-visible {
+    outline: none;
+  }
+
   // ---- shared components ---------------------------------------------------
   // Health-bar segments.
   app-progress-bar {

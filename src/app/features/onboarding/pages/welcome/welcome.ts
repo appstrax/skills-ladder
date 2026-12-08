@@ -24,7 +24,7 @@ export class Welcome {
 
   readonly pillars: Pillar[] = [
     { icon: 'shield', title: 'Onboarding first', text: 'Four company courses unlock the career paths.' },
-    { icon: 'ladder', title: 'Then climb one ladder', text: 'Every path has six rungs, from Foundations to a Capstone.' },
+    { icon: 'ladder', title: 'Then climb one ladder', text: 'Every path has four rungs, from Foundation to Senior.' },
     { icon: 'trophy', title: 'Depth beats breadth', text: 'Your rank grows fastest on the path you choose.' },
   ];
 }

@@ -3,8 +3,15 @@
   padding-top: var(--sp-2);
 }
 
+// New course sits in the top right corner.
+app-page-header {
+  align-items: flex-start;
+}
+
+// Search sits with the category and path filters, since all three narrow the same list.
 .search {
-  min-width: 280px;
+  // Wide enough for the placeholder in the arcade theme's pixel font too.
+  min-width: 320px;
 }
 
 .toolbar {

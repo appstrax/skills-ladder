@@ -21,8 +21,8 @@ describe('SessionStore completion celebrations', () => {
     store.choosePath(DEFAULT_PATH_ID);
   });
 
-  it('does not celebrate placeholder progress from choosing a path', () => {
-    expect(Object.values(store.courseRecords()).some((r) => r.progress >= 100)).toBe(true);
+  it('has nothing to celebrate just from choosing a path', () => {
+    expect(store.courseRecords()).toEqual({});
     expect(store.pendingCelebrations()).toEqual([]);
   });
 

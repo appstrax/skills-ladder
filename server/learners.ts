@@ -15,7 +15,7 @@ import type {
   ReviewQueue,
 } from '@shared/learner-api';
 
-import { findCourse, readCatalogue, startingProgress } from './catalogue';
+import { findCourse, findPath } from './catalogue';
 import { query, transaction, type Tx } from './db';
 
 // Learner progress: what each learner has done, and the requests and completions admins review.
@@ -172,7 +172,7 @@ function toClaim(current: CompletionRow, history: PastDecision[]): CompletionCla
 
 /** Everything stored about one learner; an empty climb when they have no profile yet. */
 export async function snapshot(userId: number): Promise<LearnerSnapshot> {
-  const [profiles, company, signoffs, seeded, records, requests, completions] = await Promise.all([
+  const [profiles, company, signoffs, records, requests, completions] = await Promise.all([
     query<ProfileRow>('SELECT * FROM learner_profiles WHERE user_id = ?', [userId]),
     query<{ course_id: string }>(
       'SELECT course_id FROM learner_company_courses WHERE user_id = ? ORDER BY done_at, course_id',
@@ -180,10 +180,6 @@ export async function snapshot(userId: number): Promise<LearnerSnapshot> {
     ),
     query<{ milestone_id: string }>(
       'SELECT milestone_id FROM learner_signoffs WHERE user_id = ? ORDER BY signed_at, milestone_id',
-      [userId]
-    ),
-    query<{ path_id: string }>(
-      'SELECT path_id FROM learner_seeded_paths WHERE user_id = ? ORDER BY path_id',
       [userId]
     ),
     query<RecordRow>(
@@ -227,7 +223,6 @@ export async function snapshot(userId: number): Promise<LearnerSnapshot> {
       toRequest(current, history)
     ),
     signedOff: signoffs.map((s) => s.milestone_id),
-    seededPaths: seeded.map((s) => s.path_id),
   };
 }
 
@@ -309,45 +304,16 @@ export async function updateProfile(userId: number, change: ProfileChange): Prom
   });
 }
 
-/**
- * Picks a path. A learner's first path gets its placeholder progress, once: the seed comes from
- * the browser, so it's only trusted for a new learner's starting point.
- */
+/** Picks a path. Progress only ever comes from the learner's own courses. */
 export async function choosePath(userId: number, input: ChoosePath): Promise<void> {
-  const catalogue = await readCatalogue();
-  const ladder = catalogue.paths.find((p) => p.id === input.pathId);
-  if (!ladder) throw new LearnerRuleError('That career path doesn’t exist.');
-  const seed = startingProgress(ladder, new Map(catalogue.courses.map((c) => [c.id, c])));
+  if (!(await findPath(input.pathId))) {
+    throw new LearnerRuleError('That career path doesn’t exist.');
+  }
   await ensureProfile(userId);
-  await transaction(async (tx) => {
-    await tx.execute('UPDATE learner_profiles SET path_id = ?, path_chosen = 1 WHERE user_id = ?', [
-      input.pathId,
-      userId,
-    ]);
-    const [earlier] = (await tx.execute(
-      'SELECT path_id FROM learner_seeded_paths WHERE user_id = ? LIMIT 1',
-      [userId]
-    )) as unknown as [{ path_id: string }[]];
-    if (earlier[0]) return;
-    await tx.execute('INSERT INTO learner_seeded_paths (user_id, path_id) VALUES (?, ?)', [
-      userId,
-      input.pathId,
-    ]);
-    // The learner's own records win over the seed.
-    for (const r of seed.records) {
-      await tx.execute(
-        `INSERT IGNORE INTO course_records (user_id, course_id, title, xp, progress)
-         VALUES (?, ?, ?, ?, ?)`,
-        [userId, r.courseId, r.title, r.xp, r.progress]
-      );
-    }
-    for (const id of seed.reached) {
-      await tx.execute(
-        'INSERT IGNORE INTO learner_signoffs (user_id, milestone_id) VALUES (?, ?)',
-        [userId, id]
-      );
-    }
-  });
+  await query('UPDATE learner_profiles SET path_id = ?, path_chosen = 1 WHERE user_id = ?', [
+    input.pathId,
+    userId,
+  ]);
 }
 
 /** A catalogue course the learner may ask for or start; its title and XP come from here. */
