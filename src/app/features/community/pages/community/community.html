@@ -49,11 +49,23 @@
 
       @if (store.tagCounts().length) {
       <h2>Labels</h2>
+      <label class="label-search">
+        <app-icon
+          name="search"
+          [size]="16" />
+        <input
+          type="search"
+          placeholder="Search labels"
+          aria-label="Search labels"
+          autocomplete="off"
+          [value]="labelQuery()"
+          (input)="setLabelQuery($event)" />
+      </label>
       <div
         class="labels"
         role="group"
         aria-label="Filter by label">
-        @for (l of store.tagCounts(); track l.tag) {
+        @for (l of labels(); track l.tag) {
         <button
           type="button"
           class="label"
@@ -62,8 +74,13 @@
           #{{ l.tag }}
           <span class="n">{{ l.count }}</span>
         </button>
+        } @empty {
+        <p class="dim no-labels">No labels match “{{ labelQuery().trim() }}”.</p>
         }
       </div>
+      @if (!labelQuery().trim() && store.tagCounts().length > labels().length) {
+      <p class="dim more-labels">Search to find {{ store.tagCounts().length - labels().length }} more.</p>
+      }
       } @if (filtered()) {
       <button
         type="button"
