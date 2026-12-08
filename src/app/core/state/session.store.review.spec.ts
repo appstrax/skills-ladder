@@ -144,12 +144,14 @@ describe('SessionStore', () => {
       expect(fake.api.updateProfile).toHaveBeenCalledWith({ feedXp: 'review' });
     });
 
-    it('shows a first path’s starting progress at once, and lets the API build its own', () => {
+    // Progress only comes from the learner's own courses: no placeholder head start.
+    it('chooses a path without starting or finishing any course', () => {
       store.skipCompanyOnboarding();
       store.choosePath(DEFAULT_PATH_ID);
       expect(fake.api.choosePath).toHaveBeenCalledWith({ pathId: DEFAULT_PATH_ID });
       expect(store.pathChosen()).toBe(true);
-      expect(Object.keys(store.courseRecords()).length).toBeGreaterThan(0);
+      expect(store.courseRecords()).toEqual({});
+      expect(store.signedOff()).toEqual([]);
     });
 
     it('asks for a course by id; the API takes its title and XP from the catalogue', async () => {

@@ -13,7 +13,7 @@ import {
 import { Icon } from '../../../../shared/components/icon/icon';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { ToastService } from '../../../../shared/components/toast/toast.service';
-import { CourseForm } from '../../components/course-form/course-form';
+import { CourseForm, Placement } from '../../components/course-form/course-form';
 import { DifficultyScale } from '../../components/difficulty-scale/difficulty-scale';
 
 /**
@@ -60,6 +60,7 @@ export class Courses {
       .flatMap((c) => this.paths.course(c.id, records, this.session.pathId()) ?? []);
   });
 
+  /** Filtered, easiest first: by points, then title. */
   readonly courses = computed(() => {
     const q = this.query();
     const category = this.category();
@@ -68,13 +69,16 @@ export class Courses {
       .filter((c) => !this.tierValue() || tierFor(c.weight).level === this.tierValue())
       .filter(
         (c) => !q || c.title.toLowerCase().includes(q) || c.category.toLowerCase().includes(q)
-      );
+      )
+      .sort((a, b) => a.weight - b.weight || a.title.localeCompare(b.title));
   });
 
   readonly doneCount = computed(() => this.all().filter((c) => c.status === 'done').length);
 
   /** Admin: the new-course panel is open. */
   readonly adding = signal(false);
+  /** Where the new course was put, if anywhere; sent just before it's saved. */
+  placement: Placement | null = null;
 
   setParams(params: Record<string, string | number | null>): void {
     this.router.navigate([], {
@@ -106,6 +110,14 @@ export class Courses {
 
   added(id: string): void {
     this.adding.set(false);
+    const placement = this.placement;
+    this.placement = null;
+    // A refused placement stays up longer: the admin has a step left to do.
+    if (placement) {
+      return placement.ok
+        ? this.toast.show(placement.message)
+        : this.toast.show(placement.message, 'info', 8000);
+    }
     this.toast.show(`Added ${this.catalogue.byId(id)?.title ?? 'the course'} to the catalogue`);
   }
 }

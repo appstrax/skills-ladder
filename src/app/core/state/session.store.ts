@@ -24,7 +24,6 @@ import { COMPANY_COURSES } from '../data/company-courses.data';
 import { MOCK_NOTIFICATIONS, MOCK_USER } from '../data/session.data';
 import {
   AppNotification,
-  CareerPath,
   CourseRecord,
   EnrolmentRequest,
   PathCourse,
@@ -38,10 +37,8 @@ import { latestDecisionAt, newsSince } from '../utils/learner-news.util';
 import {
   currentRungIndex,
   forLearner,
-  milestoneReady,
   pathPercent,
   rungState,
-  seedRecords,
   sortedMilestones,
 } from '../utils/path-progress.util';
 import { utcWeekStart } from '../utils/date.util';
@@ -58,30 +55,6 @@ const STORAGE_KEY = 'skills-ladder.session';
 const NEWS_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type { UserRole };
-
-type ProgressSlice = Pick<SessionState, 'courseRecords' | 'signedOff' | 'seededPaths'>;
-
-/**
- * Placeholder progress, added once per path the first time it's chosen so a new path isn't
- * empty. The learner's own records win over the seed. Milestones the seed alone reaches count
- * as signed off.
- */
-function seedPath(
-  path: CareerPath,
-  progress: ProgressSlice
-): (ProgressSlice & { seed: Record<string, CourseRecord>; reached: string[] }) | null {
-  if (progress.seededPaths.includes(path.id)) return null;
-  const seed = seedRecords(path);
-  // Only the seed counts as signed off; the learner's own work still needs a manager.
-  const reached = path.milestones.filter((m) => milestoneReady(path, seed, m)).map((m) => m.id);
-  return {
-    seed,
-    reached,
-    courseRecords: { ...seed, ...progress.courseRecords },
-    signedOff: [...new Set([...progress.signedOff, ...reached])],
-    seededPaths: [...progress.seededPaths, path.id],
-  };
-}
 
 /** The UTC Monday of the week a YYYY-MM-DD date falls in. */
 function weekOfDay(day: string): string {
@@ -113,8 +86,6 @@ interface SessionState {
   courseRecords: Record<string, CourseRecord>;
   /** Ids of milestones a manager has signed off. */
   signedOff: string[];
-  /** Paths that already got their placeholder starting progress. */
-  seededPaths: string[];
   /** Courses verified since the learner last looked, waiting for their path tree animation. */
   pendingCelebrations: string[];
   /** Rungs (`<pathId>:<rungIndex>`) finished by a celebrated course, waiting for their scene. */
@@ -160,7 +131,6 @@ const EMPTY_PROGRESS = {
   companyDone: [],
   courseRecords: {},
   signedOff: [],
-  seededPaths: [],
   enrolmentRequests: [],
   onboarded: false,
   personality: null,
@@ -274,7 +244,6 @@ export const SessionStore = signalStore(
           companyDone: snapshot.companyDone,
           courseRecords: snapshot.courseRecords,
           signedOff: snapshot.signedOff,
-          seededPaths: snapshot.seededPaths,
           enrolmentRequests: snapshot.enrolmentRequests,
           onboarded: snapshot.onboarded,
           personality: snapshot.personality,
@@ -359,26 +328,9 @@ export const SessionStore = signalStore(
           if (!store.canAdmin()) return;
           patchState(store, { role: store.role() === 'admin' ? 'employee' : 'admin' });
         },
-        /**
-         * Picks a path. The first one shows placeholder starting progress at once; the API
-         * builds the same itself and its copy then replaces this one.
-         */
+        /** Picks a path. Progress only ever comes from the learner's own courses. */
         choosePath(pathId: string): void {
-          const path = paths.byId(pathId);
-          const seeded =
-            path &&
-            store.seededPaths().length === 0 &&
-            seedPath(path, {
-              courseRecords: store.courseRecords(),
-              signedOff: store.signedOff(),
-              seededPaths: store.seededPaths(),
-            });
-          if (seeded) {
-            const { seed: _seed, reached: _reached, ...progress } = seeded;
-            patchState(store, { pathId, pathChosen: true, ...progress });
-          } else {
-            patchState(store, { pathId, pathChosen: true });
-          }
+          patchState(store, { pathId, pathChosen: true });
           send(() => api.choosePath({ pathId }));
         },
         /**

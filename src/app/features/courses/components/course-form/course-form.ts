@@ -10,7 +10,8 @@ import {
   untracked,
 } from '@angular/core';
 
-import { CatalogueCourse } from '../../../../core/models';
+import { CareerPath, CatalogueCourse } from '../../../../core/models';
+import { CareerPathsService } from '../../../../core/services/career-paths.service';
 import {
   CourseCatalogueService,
   CourseInput,
@@ -23,6 +24,7 @@ import {
   xpFor,
 } from '../../../../core/utils/tier.util';
 import { Icon } from '../../../../shared/components/icon/icon';
+import { addCourse } from '../../../my-path/utils/ladder-edit.util';
 
 const NEW_CATEGORY = '__new';
 
@@ -39,6 +41,12 @@ const BLANK: CourseInput = {
   certificate: false,
 };
 
+/** What happened when a new course was also put on a path. */
+export interface Placement {
+  ok: boolean;
+  message: string;
+}
+
 /** Side panel where admins add a catalogue course or edit one. */
 @Component({
   selector: 'app-course-form',
@@ -50,12 +58,18 @@ const BLANK: CourseInput = {
 })
 export class CourseForm {
   protected readonly catalogue = inject(CourseCatalogueService);
+  private readonly paths = inject(CareerPathsService);
 
   /** The course to edit; null to add a new one. */
   readonly course = input<CatalogueCourse | null>(null);
 
+  /** A new course can also go straight onto a path's rung (optional). */
+  readonly placeable = input(false);
+
   /** Id of the course that was added or saved. */
   readonly saved = output<string>();
+  /** Sent before `saved` when a new course was also put on a path, or failed to be. */
+  readonly placed = output<Placement>();
   readonly closed = output<void>();
 
   readonly newCategoryValue = NEW_CATEGORY;
@@ -84,12 +98,23 @@ export class CourseForm {
 
   readonly addingCategory = computed(() => this.value().categoryId === NEW_CATEGORY);
 
+  readonly allPaths = this.paths.paths;
+  /** Path to put a new course on; empty leaves it in the catalogue only. */
+  readonly placePathId = signal('');
+  readonly placePath = computed(() => this.paths.byId(this.placePathId()) ?? null);
+  /** Rung on that path; another path starts on its first rung. */
+  readonly placeRung = linkedSignal({ source: this.placePathId, computation: () => 0 });
+
   /** The values the form opened with, to tell whether anything has been typed. */
   private readonly initial = computed(() => JSON.stringify(this.startingValue()));
 
   /** Escape closes the form, unless it would throw away what's been typed. */
   onEscape(): void {
-    if (JSON.stringify(this.value()) === this.initial() && !this.newCategory()) {
+    if (
+      JSON.stringify(this.value()) === this.initial() &&
+      !this.newCategory() &&
+      !this.placePathId()
+    ) {
       this.closed.emit();
     }
   }
@@ -137,12 +162,38 @@ export class CourseForm {
         if (failed) return this.errors.set([failed]);
         this.saved.emit(existing.id);
       } else {
+        // Read the placement first: adding to the catalogue recomputes the paths.
+        const path = this.placePath();
+        const rungIndex = this.placeRung();
         const course = await this.catalogue.add(input);
         if (typeof course === 'string') return this.errors.set([course]);
+        // The course exists now, so a refused placement is reported, not retried from here:
+        // sending the form again would add a second copy.
+        if (path) this.placed.emit(await this.place(path, rungIndex, course));
         this.saved.emit(course.id);
       }
     } finally {
       this.saving.set(false);
     }
+  }
+
+  private async place(
+    path: CareerPath,
+    rungIndex: number,
+    course: CatalogueCourse
+  ): Promise<Placement> {
+    const rung = path.rungs[rungIndex];
+    const failed = rung
+      ? await this.paths.save(addCourse(path, rungIndex, course))
+      : 'No such rung.';
+    return failed
+      ? {
+          ok: false,
+          message: `Added ${course.title} to the catalogue, but not to ${path.name}: ${failed} Add it from Admin, Paths and courses.`,
+        }
+      : {
+          ok: true,
+          message: `Added ${course.title} to ${path.name}, rung ${rungIndex + 1} (${rung.name})`,
+        };
   }
 }
