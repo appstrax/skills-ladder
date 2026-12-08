@@ -2,58 +2,110 @@
   <app-step-indicator [step]="2" />
   <h1 class="hero-title">How do you play?</h1>
   <p class="lead">
-    Five quick questions. We'll suggest characters that fit how you work, then you pick the one
-    you want to be.
+    Quick questions about how you work. We'll suggest characters that fit, then you pick
+    the one you want to be.
   </p>
 </section>
 
 <div class="quiz card">
-  <div class="quiz-head">
-    <span class="caption tabular">Question {{ index() + 1 }} of {{ questions.length }}</span>
-    <span
-      class="pips"
-      aria-hidden="true">
-      @for (q of questions; track $index) {
-        <span
-          [class.done]="$index < index()"
-          [class.current]="$index === index()"></span>
+  @if (loading()) {
+    <p class="caption">Loading the questions…</p>
+  } @else if (question(); as q) {
+    <div class="quiz-head">
+      <span class="caption tabular">Question {{ index() + 1 }} of {{ questions().length }}</span>
+      <progress
+        class="bar"
+        [value]="index()"
+        [max]="questions().length"
+        aria-label="Test progress"></progress>
+    </div>
+
+    <h2 class="prompt">Which sounds more like you?</h2>
+
+    <div
+      class="traits"
+      aria-live="polite">
+      <span>{{ q.leftTrait }}</span>
+      <span>{{ q.rightTrait }}</span>
+    </div>
+
+    <div
+      class="scale"
+      role="group"
+      [attr.aria-label]="q.leftTrait + ' or ' + q.rightTrait">
+      @for (s of scale; track s.value) {
+        <button
+          type="button"
+          class="step lift"
+          [class.is-selected]="answers()[q.id] === s.value"
+          [disabled]="scoring()"
+          [attr.aria-label]="s.value + ' of 5, ' + s.label"
+          (click)="answer(s.value)">
+          {{ s.value }}
+        </button>
       }
-    </span>
-  </div>
-
-  @let q = question();
-  <h2
-    class="prompt"
-    aria-live="polite">
-    {{ q.prompt }}
-  </h2>
-
-  <div
-    class="answers"
-    [class.answers--grid]="q.options.length > 2">
-    @for (o of q.options; track o.label; let oi = $index) {
+    </div>
+    <p class="caption scale-hint">1 = the left, 5 = the right, 3 = neither</p>
+    @if (index() > 0) {
       <button
         type="button"
-        class="answer lift"
-        [class.is-selected]="answers()[index()] === oi"
-        (click)="answer(oi)">
-        <span class="answer-key">{{ 'ABCD'[oi] }}</span>
-        <span>{{ o.label }}</span>
+        class="btn-chip previous"
+        aria-label="Previous question"
+        title="Previous question"
+        [disabled]="scoring()"
+        (click)="previous()">
+        ←
       </button>
     }
-  </div>
+  }
+
+  @if (error(); as message) {
+    <p
+      class="error"
+      role="alert">
+      {{ message }}
+    </p>
+  }
+  @if (error() && !questions().length) {
+    <button
+      type="button"
+      class="btn-page-secondary"
+      (click)="load()">
+      Try again
+    </button>
+  }
 </div>
+
+<p class="caption credit">
+  Scored by
+  <a
+    href="https://openjung.org"
+    target="_blank"
+    rel="noopener noreferrer">
+    OpenJung
+  </a>
+  , adapted from the
+  <a
+    href="https://openpsychometrics.org/tests/OJTS/development/OEJTS1.2.pdf"
+    target="_blank"
+    rel="noopener noreferrer">
+    Open Extended Jungian Type Scales
+  </a>
+  (CC BY-NC-SA 4.0). For self-reflection, not an official MBTI® result.
+</p>
 
 <div class="row actions">
   <button
     type="button"
     class="btn-page-secondary"
+    [disabled]="scoring()"
     (click)="back()">
     Back
   </button>
   <button
     type="button"
     class="btn-chip"
+    [disabled]="scoring()"
     (click)="skip()">
     Skip the test
   </button>

@@ -13,18 +13,28 @@ const STORAGE_KEY = 'skills-ladder.theme.v2';
 export class ThemeService {
   private readonly document = inject(DOCUMENT);
 
+  /** The learner's saved choice. */
   readonly mode = signal<ThemeMode>(this.initialMode());
+  /** A theme a page holds the app in, whatever the saved choice. It is never saved. */
+  private readonly forced = signal<ThemeMode | null>(null);
 
   constructor() {
     effect(() => {
-      const mode = this.mode();
-      this.document.documentElement.dataset['theme'] = mode;
+      this.document.documentElement.dataset['theme'] = this.forced() ?? this.mode();
+    });
+    effect(() => {
       try {
-        localStorage.setItem(STORAGE_KEY, mode);
+        localStorage.setItem(STORAGE_KEY, this.mode());
       } catch {
         // ignore
       }
     });
+  }
+
+  /** Shows `mode` until the returned function is called, leaving the saved choice alone. */
+  force(mode: ThemeMode): () => void {
+    this.forced.set(mode);
+    return () => this.forced.set(null);
   }
 
   /** The theme the next toggle() will switch to. */
