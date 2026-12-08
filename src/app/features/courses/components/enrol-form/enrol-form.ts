@@ -13,6 +13,7 @@ import {
 
 import { SessionStore } from '../../../../core/state/session.store';
 import { formatRand } from '../../../../core/utils/format.util';
+import { ToastService } from '../../../../shared/components/toast/toast.service';
 
 /** Asks an admin for a paid course, with a reason and a preferred start. */
 @Component({
@@ -23,6 +24,7 @@ import { formatRand } from '../../../../core/utils/format.util';
 })
 export class EnrolForm {
   private readonly session = inject(SessionStore);
+  private readonly toast = inject(ToastService);
 
   readonly courseId = input.required<string>();
   readonly title = input.required<string>();
@@ -65,6 +67,8 @@ export class EnrolForm {
       return;
     }
     this.error.set('');
+    // Shown here, so the learner hears about it even if the form has closed meanwhile.
+    this.toast.show('Enrolment request sent to your manager');
     this.sent.emit();
   }
 }

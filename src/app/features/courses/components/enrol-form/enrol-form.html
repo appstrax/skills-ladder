@@ -58,6 +58,7 @@
   <button
     type="button"
     class="btn-page-secondary"
+    [disabled]="sending()"
     (click)="cancelled.emit()">
     Cancel
   </button>

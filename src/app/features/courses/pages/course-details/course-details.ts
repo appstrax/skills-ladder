@@ -20,7 +20,12 @@ import {
   proofLinkError,
   readProofFile,
 } from '../../../../core/utils/completion-proof.util';
-import { COURSE_ACTION_LABEL, courseAction } from '../../../../core/utils/course-action.util';
+import {
+  COURSE_ACTION_LABEL,
+  courseAction,
+  deniedRequest,
+  latestRequest,
+} from '../../../../core/utils/course-action.util';
 import { courseOverview } from '../../../../core/utils/course-overview.util';
 import { formatRand } from '../../../../core/utils/format.util';
 import { AHEAD_LABEL, isAhead, PROGRESS_LABEL } from '../../../../core/utils/path-progress.util';
@@ -103,8 +108,8 @@ export class CourseDetails {
   readonly priceLabel = computed(() => formatRand(this.overview()?.price ?? 0));
 
   /** The latest enrolment request for this course, whatever its outcome. */
-  private readonly latestRequest = computed(
-    () => this.session.enrolmentRequests().find((r) => r.courseId === this.id()) ?? null
+  private readonly latestRequest = computed(() =>
+    latestRequest(this.session.enrolmentRequests(), this.id())
   );
   /** A request still waiting for an admin. */
   readonly request = computed(() => {
@@ -112,10 +117,9 @@ export class CourseDetails {
     return r?.status === 'pending' ? r : null;
   });
   /** A denied request, while the course is still not started. */
-  readonly denied = computed(() => {
-    const r = this.latestRequest();
-    return r?.status === 'denied' && this.course()?.status === 'open' ? r : null;
-  });
+  readonly denied = computed(() =>
+    deniedRequest(this.course()?.status ?? 'open', this.latestRequest())
+  );
 
   /** The learner's claim to have finished, once sent. */
   readonly completion = computed(() => this.session.courseRecords()[this.id()]?.completion ?? null);
@@ -236,15 +240,9 @@ export class CourseDetails {
     }
   }
 
+  /** The form focuses its reason box, which brings it into view. */
   openRequest(): void {
     this.formOpen.set(true);
-    // Let the form render, then bring it into view.
-    setTimeout(() => document.getElementById('enrol')?.scrollIntoView({ behavior: 'smooth' }));
-  }
-
-  requestSent(): void {
-    this.formOpen.set(false);
-    this.toast.show('Enrolment request sent to your manager');
   }
 
   /** Archived courses leave the catalogue and the path picker, but stay on paths using them. */

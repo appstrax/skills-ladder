@@ -122,7 +122,7 @@
         [courseId]="e.courseId"
         [title]="detail().title"
         [price]="e.price"
-        (sent)="sent()"
+        (sent)="enrolling.set(false)"
         (cancelled)="enrolling.set(false)" />
     } @else {
       @if (detail().enrolment?.deniedNote; as note) {
@@ -144,7 +144,8 @@
         <button
           type="button"
           class="btn-chip"
-          (click)="cancelRequest.emit(detail().enrolment!.courseId)">
+          [disabled]="busy()"
+          (click)="action.emit(detail().action)">
           Cancel request
         </button>
       } @else if (detail().action.link) {

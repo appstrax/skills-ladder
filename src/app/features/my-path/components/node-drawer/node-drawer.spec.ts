@@ -42,8 +42,6 @@ describe('NodeDrawer enrolment', () => {
     const request = vi
       .spyOn(TestBed.inject(SessionStore), 'requestEnrolment')
       .mockResolvedValue(null);
-    const requested = vi.fn();
-    drawer.requested.subscribe(requested);
     show(detail({ label: 'Request enrolment', course: 'request' }));
 
     button('Request enrolment')!.click();
@@ -59,25 +57,41 @@ describe('NodeDrawer enrolment', () => {
       reason: 'For the runbooks on the client project',
       start: 'As soon as possible',
     });
-    expect(requested).toHaveBeenCalled();
     expect(drawer.enrolling()).toBe(false);
   });
 
   it('starts a free course through the page', () => {
     const action = vi.fn();
     drawer.action.subscribe(action);
-    show({ ...detail({ label: 'Start course', course: 'start' }), enrolment: undefined });
+    const start = { label: 'Start course', course: 'start' as const, courseId: 'a' };
+    show({ ...detail(start), enrolment: undefined });
     button('Start course')!.click();
-    expect(action).toHaveBeenCalledWith({ label: 'Start course', course: 'start' });
+    expect(action).toHaveBeenCalledWith(start);
   });
 
-  it('shows a pending request, which can be cancelled', () => {
-    const cancel = vi.fn();
-    drawer.cancelRequest.subscribe(cancel);
-    show(detail({ label: 'Request pending', course: 'pending' }));
+  it('shows a pending request, which can be cancelled once at a time', () => {
+    const action = vi.fn();
+    drawer.action.subscribe(action);
+    const pending = { label: 'Request pending', course: 'pending' as const, courseId: 'a' };
+    show(detail(pending));
     expect(button('Request pending')!.disabled).toBe(true);
     button('Cancel request')!.click();
-    expect(cancel).toHaveBeenCalledWith('a');
+    expect(action).toHaveBeenCalledWith(pending);
+
+    fixture.componentRef.setInput('busy', true);
+    fixture.detectChanges();
+    expect(button('Cancel request')!.disabled).toBe(true);
+  });
+
+  // Escape mustn't close the drawer over a reason the learner is typing.
+  it('stays open on Escape while the request form is open', () => {
+    const closed = vi.fn();
+    drawer.closed.subscribe(closed);
+    show(detail({ label: 'Request enrolment', course: 'request' }));
+    button('Request enrolment')!.click();
+    fixture.detectChanges();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(closed).not.toHaveBeenCalled();
   });
 
   it('shows why a request was denied, and lets the learner ask again', () => {

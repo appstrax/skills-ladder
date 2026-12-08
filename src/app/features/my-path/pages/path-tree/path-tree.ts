@@ -89,7 +89,6 @@ export class PathTree {
     records: this.session.courseRecords(),
     signedOff: this.session.signedOff(),
     mine: this.isMine(),
-    requests: this.session.enrolmentRequests(),
   }));
   readonly pct = computed(() =>
     this.learnerPath() ? pathPercent(this.learnerPath()!, this.session.courseRecords()) : 0
@@ -102,7 +101,9 @@ export class PathTree {
     // Older ?module= links open the first course of that group.
     const courseId =
       this.course() ?? (this.module() ? `${p.id}.${this.module()!.replace('-', '.')}.0` : null);
-    if (courseId) return courseDetail(p, this.context(), courseId);
+    if (courseId) {
+      return courseDetail(p, this.context(), courseId, this.session.enrolmentRequests());
+    }
     const stage = this.stage();
     if (stage) {
       // Older links used the rung index the stage follows.
@@ -223,27 +224,31 @@ export class PathTree {
   }
 
   onAction(action: DrawerAction): void {
-    if (action.course === 'start') return this.startCourse();
+    if (action.course === 'start' && action.courseId) return this.startCourse(action.courseId);
+    if (action.course === 'pending' && action.courseId) {
+      return void this.cancelEnrolment(action.courseId);
+    }
     if (action.toast) this.toast.show(action.toast, 'info');
     this.close();
   }
 
-  /** Starts the free course open in the drawer; the drawer stays open on Continue course. */
-  private startCourse(): void {
+  /** Starts a free course from the drawer, which stays open on Continue course. */
+  private startCourse(id: string): void {
     const p = this.learnerPath();
-    const id = this.course();
-    const course = p && id ? findCourse(p, id)?.course : null;
+    const course = p ? findCourse(p, id)?.course : null;
     if (!course || this.session.treeLocked()) return;
     this.session.startCourse(course);
     this.toast.show(`Started ${course.title}`);
   }
 
-  enrolmentRequested(): void {
-    this.toast.show('Enrolment request sent to your manager');
-  }
+  /** Waiting for the API to withdraw a request. */
+  readonly cancelling = signal(false);
 
-  async cancelEnrolment(courseId: string): Promise<void> {
+  private async cancelEnrolment(courseId: string): Promise<void> {
+    if (this.cancelling()) return;
+    this.cancelling.set(true);
     const failed = await this.session.cancelEnrolment(courseId);
+    this.cancelling.set(false);
     this.toast.show(failed ?? 'Enrolment request cancelled', 'info');
   }
 

@@ -1,4 +1,4 @@
-import { EnrolmentRequest, ProgressState } from '../../../core/models';
+import { ProgressState } from '../../../core/models';
 import { CourseAction } from '../../../core/utils/course-action.util';
 import { CourseRecords } from '../../../core/utils/path-progress.util';
 
@@ -8,8 +8,6 @@ export interface TreeContext {
   signedOff: readonly string[];
   /** The learner's own path: marks where they are and what to do next. */
   mine: boolean;
-  /** The learner's enrolment requests, latest per course, so the drawer matches the course page. */
-  requests?: readonly EnrolmentRequest[];
 }
 
 /** One course as a branch off the trunk. */
@@ -75,6 +73,8 @@ export interface DrawerAction {
   toast?: string;
   /** A course action the drawer carries out itself, e.g. starting or requesting the course. */
   course?: CourseAction;
+  /** The course the action is for. */
+  courseId?: string;
 }
 
 /** A paid course's enrolment, for requesting it from the drawer. */

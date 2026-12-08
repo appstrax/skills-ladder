@@ -14,19 +14,17 @@ import { NodeDot } from '../node-dot/node-dot';
   imports: [NgTemplateOutlet, RouterLink, Icon, Avatar, NodeDot, EnrolForm],
   templateUrl: './node-drawer.html',
   styleUrl: './node-drawer.scss',
-  host: { '(document:keydown.escape)': 'closed.emit()' },
+  host: { '(document:keydown.escape)': 'onEscape()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NodeDrawer {
   readonly detail = input.required<DrawerDetail>();
   /** The page dims itself around a spotlit card, so the scrim only catches clicks. */
   readonly clearScrim = input(false);
+  /** The page is carrying out the action, e.g. withdrawing a request. */
+  readonly busy = input(false);
   readonly closed = output<void>();
   readonly action = output<DrawerAction>();
-  /** The learner sent an enrolment request from the drawer. */
-  readonly requested = output<void>();
-  /** The learner withdrew the pending request for this course id. */
-  readonly cancelRequest = output<string>();
 
   /** The request form is open; it closes when another course opens. */
   readonly enrolling = linkedSignal({
@@ -39,9 +37,9 @@ export class NodeDrawer {
     else this.action.emit(action);
   }
 
-  sent(): void {
-    this.enrolling.set(false);
-    this.requested.emit();
+  /** Escape leaves the drawer, but not while the request form may hold a typed reason. */
+  onEscape(): void {
+    if (!this.enrolling()) this.closed.emit();
   }
 
   readonly labels = PROGRESS_LABEL;

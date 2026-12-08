@@ -25,3 +25,19 @@ export function courseAction(
   if (latest?.status === 'pending') return 'pending';
   return price > 0 ? 'request' : 'start';
 }
+
+/** The latest enrolment request for a course, whatever its outcome. */
+export function latestRequest(
+  requests: readonly EnrolmentRequest[],
+  courseId: string
+): EnrolmentRequest | null {
+  return requests.find((r) => r.courseId === courseId) ?? null;
+}
+
+/** A denied request, shown only while the course is still not started. */
+export function deniedRequest(
+  status: ProgressState,
+  latest: EnrolmentRequest | null
+): EnrolmentRequest | null {
+  return latest?.status === 'denied' && status === 'open' ? latest : null;
+}

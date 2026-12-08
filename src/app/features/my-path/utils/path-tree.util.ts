@@ -10,10 +10,13 @@ import {
   rungState,
   sortedMilestones,
 } from '../../../core/utils/path-progress.util';
+import { EnrolmentRequest } from '../../../core/models';
 import {
   COURSE_ACTION_LABEL,
   CourseAction,
   courseAction,
+  deniedRequest,
+  latestRequest,
 } from '../../../core/utils/course-action.util';
 import { tierFor, xpFor } from '../../../core/utils/tier.util';
 import { DrawerAction, DrawerDetail, TreeContext, TreeRung } from '../models/path-tree.model';
@@ -71,7 +74,13 @@ function peopleFrom(path: CareerPath, fromRung: number): string[] {
     .slice(0, 10);
 }
 
-export function courseDetail(path: CareerPath, ctx: TreeContext, id: string): DrawerDetail | null {
+/** `requests` are the learner's enrolment requests, so the drawer matches the course page. */
+export function courseDetail(
+  path: CareerPath,
+  ctx: TreeContext,
+  id: string,
+  requests: readonly EnrolmentRequest[] = []
+): DrawerDetail | null {
   const at = findCourse(path, id);
   if (!at) return null;
   const { ri, course } = at;
@@ -81,10 +90,9 @@ export function courseDetail(path: CareerPath, ctx: TreeContext, id: string): Dr
   const tier = tierFor(course.weight);
 
   // The same action as the course page, so the two never disagree.
-  const latest = ctx.requests?.find((r) => r.courseId === id);
-  const next = courseAction(state, course.price, latest);
-  const action = drawerAction(next, id);
-  const denied = latest?.status === 'denied' && state === 'open';
+  const latest = latestRequest(requests, id);
+  const action = drawerAction(courseAction(state, course.price, latest), id);
+  const denied = deniedRequest(state, latest);
 
   return {
     kind: 'course',
@@ -127,7 +135,7 @@ export function courseDetail(path: CareerPath, ctx: TreeContext, id: string): Dr
         ? {
             courseId: id,
             price: course.price,
-            deniedNote: denied ? latest.decision?.note || 'No reason was given.' : undefined,
+            deniedNote: denied ? denied.decision?.note || 'No reason was given.' : undefined,
           }
         : undefined,
   };
@@ -142,7 +150,7 @@ function drawerAction(next: CourseAction, courseId: string): DrawerAction {
     case 'continue':
       return { label, link: `/courses/${courseId}` };
     default:
-      return { label, course: next };
+      return { label, course: next, courseId };
   }
 }
 

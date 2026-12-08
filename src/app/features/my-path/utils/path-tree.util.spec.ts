@@ -51,20 +51,17 @@ describe('courseDetail action', () => {
     expect(courseDetail(path, ctx, 'a')?.action).toEqual({
       label: 'Start course',
       course: 'start',
+      courseId: 'a',
     });
     const a = courseDetail(paid, ctx, 'a')!;
-    expect(a.action).toEqual({ label: 'Request enrolment', course: 'request' });
+    expect(a.action).toEqual({ label: 'Request enrolment', course: 'request', courseId: 'a' });
     expect(a.enrolment).toEqual({ courseId: 'a', price: 900, deniedNote: undefined });
   });
 
   it('shows a pending request, and a denied one’s note with a fresh request', () => {
-    const pending = courseDetail(paid, { ...ctx, requests: [request('a', 'pending')] }, 'a')!;
-    expect(pending.action).toEqual({ label: 'Request pending', course: 'pending' });
-    const denied = courseDetail(
-      paid,
-      { ...ctx, requests: [request('a', 'denied', 'Not this quarter')] },
-      'a'
-    )!;
+    const pending = courseDetail(paid, ctx, 'a', [request('a', 'pending')])!;
+    expect(pending.action).toEqual({ label: 'Request pending', course: 'pending', courseId: 'a' });
+    const denied = courseDetail(paid, ctx, 'a', [request('a', 'denied', 'Not this quarter')])!;
     expect(denied.action.course).toBe('request');
     expect(denied.enrolment?.deniedNote).toBe('Not this quarter');
   });

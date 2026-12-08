@@ -429,7 +429,7 @@
           [courseId]="e.id"
           [title]="e.title"
           [price]="e.price"
-          (sent)="requestSent()"
+          (sent)="formOpen.set(false)"
           (cancelled)="formOpen.set(false)" />
       </section>
     }
