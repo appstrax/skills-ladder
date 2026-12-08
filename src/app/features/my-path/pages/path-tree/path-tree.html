@@ -162,6 +162,7 @@
       [detail]="d"
       [clearScrim]="selectedId() !== null"
       (closed)="close()"
+      [busy]="cancelling()"
       (action)="onAction($event)" />
   }
 

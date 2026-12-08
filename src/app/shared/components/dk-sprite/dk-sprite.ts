@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { toPixelRuns } from '../../../../shared/components/pixel-sprite/pixel-art.util';
+import { toPixelRuns } from '../pixel-sprite/pixel-art.util';
 
-export type DkKind = 'kong' | 'jumpman' | 'barrel';
+/** `kong-stand` and `kong-throw` are Kong standing and throwing, for My Path's rung scene. */
+export type DkKind = 'kong' | 'kong-stand' | 'kong-throw' | 'jumpman' | 'barrel';
 
 interface Sprite {
   box: string;
@@ -23,24 +24,48 @@ function sprite(rows: string[], palette: Record<string, string>): Sprite {
   };
 }
 
+const KONG = [
+  '..BBBBBBBB..',
+  '.BBTTTTTTBB.',
+  '.BTTKTTKTTB.',
+  '.BTTTTTTTTB.',
+  '..BBTTTTBB..',
+  'BBBBBBBBBBBB',
+  'BBBTTBBTTBBB',
+  'BBBTTBBTTBBB',
+  'BBBBBBBBBBBB',
+  'BB.BBBBBB.BB',
+  'BB.BB..BB.BB',
+];
+const KONG_COLOURS = { B: '#8a4b1b', T: '#e8b27a', K: '#000000' };
+
+/** Kong padded to the throwing frame's size, so the two swap in place. */
+const KONG_STAND = [...Array<string>(3).fill('.'.repeat(14)), ...KONG.map((row) => `.${row}.`)];
+
+/** The same Kong with both arms over his head, a barrel about to leave his hands. */
+// prettier-ignore
+const KONG_THROW = [
+  'TT..........TT',
+  'BB..........BB',
+  'BB..........BB',
+  'BB.BBBBBBBB.BB',
+  'BBBBTTTTTTBBBB',
+  'BBBTTKTTKTTBBB',
+  'BBBTTTTTTTTBBB',
+  'BB.BBTTTTBB.BB',
+  '.BBBBBBBBBBBB.',
+  '...BTTBBTTB...',
+  '...BTTBBTTB...',
+  '...BBBBBBBB...',
+  '....BBBBBB....',
+  '....BB..BB....',
+];
+
 // Built once; every instance reads from here.
-const SPRITES: Record<'kong' | 'jumpman', Sprite> = {
-  kong: sprite(
-    [
-      '..BBBBBBBB..',
-      '.BBTTTTTTBB.',
-      '.BTTKTTKTTB.',
-      '.BTTTTTTTTB.',
-      '..BBTTTTBB..',
-      'BBBBBBBBBBBB',
-      'BBBTTBBTTBBB',
-      'BBBTTBBTTBBB',
-      'BBBBBBBBBBBB',
-      'BB.BBBBBB.BB',
-      'BB.BB..BB.BB',
-    ],
-    { B: '#8a4b1b', T: '#e8b27a', K: '#000000' }
-  ),
+const SPRITES: Record<Exclude<DkKind, 'barrel'>, Sprite> = {
+  kong: sprite(KONG, KONG_COLOURS),
+  'kong-stand': sprite(KONG_STAND, KONG_COLOURS),
+  'kong-throw': sprite(KONG_THROW, KONG_COLOURS),
   jumpman: sprite(
     [
       '..RRRR..',
@@ -57,7 +82,10 @@ const SPRITES: Record<'kong' | 'jumpman', Sprite> = {
   ),
 };
 
-/** Small pixel art from Donkey Kong. Purely decorative. The barrel rolls on its own. */
+/**
+ * Small pixel art from Donkey Kong. Purely decorative. The barrel rolls on its own unless
+ * `spinning` is off, for scenes that turn it themselves.
+ */
 @Component({
   selector: 'app-dk-sprite',
   template: `
@@ -75,6 +103,7 @@ const SPRITES: Record<'kong' | 'jumpman', Sprite> = {
     } @else {
       <svg
         class="barrel"
+        [class.is-spinning]="spinning()"
         viewBox="0 0 10 10"
         aria-hidden="true">
         <circle
@@ -102,11 +131,11 @@ const SPRITES: Record<'kong' | 'jumpman', Sprite> = {
       width: 100%;
       height: 100%;
     }
-    .barrel {
+    .barrel.is-spinning {
       animation: spin 1s linear infinite;
     }
     @media (prefers-reduced-motion: reduce) {
-      .barrel {
+      .barrel.is-spinning {
         animation: none;
       }
     }
@@ -115,6 +144,8 @@ const SPRITES: Record<'kong' | 'jumpman', Sprite> = {
 })
 export class DkSprite {
   readonly kind = input.required<DkKind>();
+  /** The barrel turns by itself. */
+  readonly spinning = input(true);
 
   protected readonly art = computed(() => {
     const kind = this.kind();

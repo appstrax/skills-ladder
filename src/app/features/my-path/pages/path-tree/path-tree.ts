@@ -30,7 +30,13 @@ import { TreeLock } from '../../components/tree-lock/tree-lock';
 import { Celebration } from '../../models/celebration.model';
 import { DrawerAction, TreeContext } from '../../models/path-tree.model';
 import { CELEBRATION_LABEL, CELEBRATIONS, pickCelebration } from '../../utils/celebration.util';
-import { addMilestone, ladderErrors, moveCourse, moveRung } from '../../utils/ladder-edit.util';
+import {
+  addMilestone,
+  findCourse,
+  ladderErrors,
+  moveCourse,
+  moveRung,
+} from '../../utils/ladder-edit.util';
 import { courseDetail, stageDetail } from '../../utils/path-tree.util';
 
 /**
@@ -95,7 +101,9 @@ export class PathTree {
     // Older ?module= links open the first course of that group.
     const courseId =
       this.course() ?? (this.module() ? `${p.id}.${this.module()!.replace('-', '.')}.0` : null);
-    if (courseId) return courseDetail(p, this.context(), courseId);
+    if (courseId) {
+      return courseDetail(p, this.context(), courseId, this.session.enrolmentRequests());
+    }
     const stage = this.stage();
     if (stage) {
       // Older links used the rung index the stage follows.
@@ -216,8 +224,32 @@ export class PathTree {
   }
 
   onAction(action: DrawerAction): void {
+    if (action.course === 'start' && action.courseId) return this.startCourse(action.courseId);
+    if (action.course === 'pending' && action.courseId) {
+      return void this.cancelEnrolment(action.courseId);
+    }
     if (action.toast) this.toast.show(action.toast, 'info');
     this.close();
+  }
+
+  /** Starts a free course from the drawer, which stays open on Continue course. */
+  private startCourse(id: string): void {
+    const p = this.learnerPath();
+    const course = p ? findCourse(p, id)?.course : null;
+    if (!course || this.session.treeLocked()) return;
+    this.session.startCourse(course);
+    this.toast.show(`Started ${course.title}`);
+  }
+
+  /** Waiting for the API to withdraw a request. */
+  readonly cancelling = signal(false);
+
+  private async cancelEnrolment(courseId: string): Promise<void> {
+    if (this.cancelling()) return;
+    this.cancelling.set(true);
+    const failed = await this.session.cancelEnrolment(courseId);
+    this.cancelling.set(false);
+    this.toast.show(failed ?? 'Enrolment request cancelled', 'info');
   }
 
   previewCelebration(kind: Celebration | null): void {

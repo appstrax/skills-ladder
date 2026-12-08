@@ -3,14 +3,9 @@
 // RUNG_OUTRO_MS (400ms). The host is a point at the rung box's top centre.
 
 :host {
-  --pixel-K: var(--sprite-ink);
   --pixel-W: var(--sprite-dust);
-  --pixel-B: var(--sprite-beard);
   --pixel-R: var(--sprite-red);
-  --pixel-H: var(--sprite-wood);
   --pixel-G: var(--sprite-gold);
-  --pixel-F: var(--sprite-fur);
-  --pixel-T: var(--sprite-face);
 
   position: absolute;
   top: 0;
@@ -21,7 +16,7 @@
   pointer-events: none;
 }
 
-// Stands on the rung box, his feet on its top edge.
+// Stands on the rung box, his feet on its top edge. The frames keep their square shape, centred.
 .kong {
   position: absolute;
   bottom: 0;

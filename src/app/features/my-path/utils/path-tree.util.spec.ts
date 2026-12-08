@@ -1,9 +1,16 @@
-import { CareerPath } from '../../../core/models';
+import { CareerPath, EnrolmentRequest } from '../../../core/models';
 import { TreeContext } from '../models/path-tree.model';
 import { courseDetail } from './path-tree.util';
 
 describe('courseDetail action', () => {
-  const course = (id: string) => ({ id, title: id, weight: 2, categoryId: 'c', archived: false });
+  const course = (id: string) => ({
+    id,
+    title: id,
+    weight: 2,
+    categoryId: 'c',
+    archived: false,
+    price: 0,
+  });
   const path = {
     id: 'p',
     name: 'Path',
@@ -18,20 +25,56 @@ describe('courseDetail action', () => {
     mine: true,
   };
 
-  it('opens the course page for a course not yet finished, whatever its state', () => {
-    // The course page decides between start, continue and request enrolment.
+  const request = (courseId: string, status: 'pending' | 'denied', note = '') =>
+    ({
+      id: 1,
+      courseId,
+      reason: 'For the client work',
+      start: 'Next week',
+      requestedOn: '2026-12-08',
+      status,
+      decision: status === 'denied' ? { by: 'Ada', at: '2026-12-08', note } : null,
+      history: [],
+    }) as unknown as EnrolmentRequest;
+  const paid = {
+    ...path,
+    rungs: [
+      {
+        ...path.rungs[0],
+        courses: [{ ...course('a'), price: 900 }, ...path.rungs[0].courses.slice(1)],
+      },
+    ],
+  } as CareerPath;
+
+  // The drawer shows the same action as the course page.
+  it('starts a free course, and asks to enrol on a paid one', () => {
     expect(courseDetail(path, ctx, 'a')?.action).toEqual({
-      label: 'Open course',
-      link: '/courses/a',
+      label: 'Start course',
+      course: 'start',
+      courseId: 'a',
     });
+    const a = courseDetail(paid, ctx, 'a')!;
+    expect(a.action).toEqual({ label: 'Request enrolment', course: 'request', courseId: 'a' });
+    expect(a.enrolment).toEqual({ courseId: 'a', price: 900, deniedNote: undefined });
+  });
+
+  it('shows a pending request, and a denied one’s note with a fresh request', () => {
+    const pending = courseDetail(paid, ctx, 'a', [request('a', 'pending')])!;
+    expect(pending.action).toEqual({ label: 'Request pending', course: 'pending', courseId: 'a' });
+    const denied = courseDetail(paid, ctx, 'a', [request('a', 'denied', 'Not this quarter')])!;
+    expect(denied.action.course).toBe('request');
+    expect(denied.enrolment?.deniedNote).toBe('Not this quarter');
+  });
+
+  it('continues a started course on its course page', () => {
     expect(courseDetail(path, ctx, 'b')?.action).toEqual({
-      label: 'Open course',
+      label: 'Continue course',
       link: '/courses/b',
     });
   });
 
   it('asks for a review once the course is finished', () => {
-    expect(courseDetail(path, ctx, 'c')?.action.label).toBe('Write a review');
+    expect(courseDetail(path, ctx, 'c')?.action.label).toBe('Review this course');
   });
 
   // The rung's other courses each show where the learner is with them.

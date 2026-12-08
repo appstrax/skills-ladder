@@ -86,7 +86,7 @@
               type="button"
               class="btn-page"
               disabled>
-              Request sent
+              {{ cta() }}
             </button>
           } @else {
             <button
@@ -421,75 +421,16 @@
           }
         </div>
       </section>
-    } @else if (formOpen()) {
+    } @else if (formOpen() && entry(); as e) {
       <section
         id="enrol"
-        class="card stack enrol">
-        <div class="row wrap enrol-head">
-          <span class="card-title">Request enrolment</span>
-          <span class="caption"
-            >Your manager approves requests, and the company covers the cost.</span
-          >
-        </div>
-        <dl class="enrol-summary">
-          <div>
-            <dt>Course</dt>
-            <dd>{{ c.title }}</dd>
-          </div>
-          <div>
-            <dt>Cost</dt>
-            <dd>{{ priceLabel() }}</dd>
-          </div>
-          <div>
-            <dt>Approver</dt>
-            <dd>Your manager</dd>
-          </div>
-        </dl>
-        <label class="field">
-          <span class="field-label">Why do you want to take this course?</span>
-          <textarea
-            class="textarea"
-            rows="3"
-            placeholder="How it helps your path, or the client work it supports"
-            [value]="reason()"
-            (input)="reason.set($any($event.target).value)"></textarea>
-        </label>
-        <label class="field">
-          <span class="field-label">Preferred start</span>
-          <select
-            class="select"
-            (change)="start.set($any($event.target).value)">
-            @for (s of startOptions; track s) {
-              <option
-                [value]="s"
-                [selected]="s === start()">
-                {{ s }}
-              </option>
-            }
-          </select>
-        </label>
-        @if (formError(); as e) {
-          <p
-            class="form-error"
-            role="alert">
-            {{ e }}
-          </p>
-        }
-        <div class="row wrap enrol-actions">
-          <button
-            type="button"
-            class="btn-page"
-            [disabled]="sending()"
-            (click)="sendRequest()">
-            Send request
-          </button>
-          <button
-            type="button"
-            class="btn-page-secondary"
-            (click)="formOpen.set(false)">
-            Cancel
-          </button>
-        </div>
+        class="card enrol">
+        <app-enrol-form
+          [courseId]="e.id"
+          [title]="e.title"
+          [price]="e.price"
+          (sent)="formOpen.set(false)"
+          (cancelled)="formOpen.set(false)" />
       </section>
     }
 

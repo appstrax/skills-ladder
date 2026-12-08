@@ -20,6 +20,12 @@ import {
   proofLinkError,
   readProofFile,
 } from '../../../../core/utils/completion-proof.util';
+import {
+  COURSE_ACTION_LABEL,
+  courseAction,
+  deniedRequest,
+  latestRequest,
+} from '../../../../core/utils/course-action.util';
 import { courseOverview } from '../../../../core/utils/course-overview.util';
 import { formatRand } from '../../../../core/utils/format.util';
 import { AHEAD_LABEL, isAhead, PROGRESS_LABEL } from '../../../../core/utils/path-progress.util';
@@ -29,6 +35,7 @@ import { ProgressBar } from '../../../../shared/components/progress-bar/progress
 import { ToastService } from '../../../../shared/components/toast/toast.service';
 import { WeightPips } from '../../../../shared/components/weight-pips/weight-pips';
 import { CourseForm } from '../../components/course-form/course-form';
+import { EnrolForm } from '../../components/enrol-form/enrol-form';
 
 /**
  * A catalogue course: overview, enrolment request, outline and the other courses on its rung.
@@ -36,7 +43,7 @@ import { CourseForm } from '../../components/course-form/course-form';
  */
 @Component({
   selector: 'app-course-details',
-  imports: [DatePipe, RouterLink, Icon, ProgressBar, WeightPips, CourseForm],
+  imports: [DatePipe, RouterLink, Icon, ProgressBar, WeightPips, CourseForm, EnrolForm],
   templateUrl: './course-details.html',
   styleUrl: './course-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -101,8 +108,8 @@ export class CourseDetails {
   readonly priceLabel = computed(() => formatRand(this.overview()?.price ?? 0));
 
   /** The latest enrolment request for this course, whatever its outcome. */
-  private readonly latestRequest = computed(
-    () => this.session.enrolmentRequests().find((r) => r.courseId === this.id()) ?? null
+  private readonly latestRequest = computed(() =>
+    latestRequest(this.session.enrolmentRequests(), this.id())
   );
   /** A request still waiting for an admin. */
   readonly request = computed(() => {
@@ -110,10 +117,9 @@ export class CourseDetails {
     return r?.status === 'pending' ? r : null;
   });
   /** A denied request, while the course is still not started. */
-  readonly denied = computed(() => {
-    const r = this.latestRequest();
-    return r?.status === 'denied' && this.course()?.status === 'open' ? r : null;
-  });
+  readonly denied = computed(() =>
+    deniedRequest(this.course()?.status ?? 'open', this.latestRequest())
+  );
 
   /** The learner's claim to have finished, once sent. */
   readonly completion = computed(() => this.session.courseRecords()[this.id()]?.completion ?? null);
@@ -132,29 +138,14 @@ export class CourseDetails {
   readonly finishError = linkedSignal({ source: this.id, computation: () => '' });
   readonly sending = signal(false);
   /**
-   * Paid courses need manager approval before they start; free ones start straight away.
-   * Either way the learner's rung never blocks a course.
+   * What the learner can do next, as the path drawer shows it too. The learner's rung never
+   * blocks a course.
    */
-  readonly needsEnrolment = computed(
-    () => this.course()?.status === 'open' && (this.overview()?.price ?? 0) > 0
+  readonly nextAction = computed(() =>
+    courseAction(this.course()?.status ?? 'open', this.overview()?.price ?? 0, this.latestRequest())
   );
-
-  readonly startOptions = ['As soon as possible', 'Next week', 'Next month', 'Next quarter'];
-  readonly formOpen = signal(false);
-  readonly reason = signal('');
-  readonly start = signal(this.startOptions[0]);
-  readonly formError = signal('');
-
-  readonly cta = computed(() => {
-    switch (this.course()?.status) {
-      case 'done':
-        return 'Review this course';
-      case 'progress':
-        return 'Continue course';
-      default:
-        return this.needsEnrolment() ? 'Request enrolment' : 'Start course';
-    }
-  });
+  readonly cta = computed(() => COURSE_ACTION_LABEL[this.nextAction()]);
+  readonly formOpen = linkedSignal({ source: this.id, computation: () => false });
 
   readonly outline = computed(() =>
     Array.from({ length: this.course()?.lessons ?? 0 }, (_, i) => {
@@ -177,7 +168,7 @@ export class CourseDetails {
   primary(): void {
     const c = this.course();
     if (!c || this.session.treeLocked()) return;
-    if (this.needsEnrolment()) {
+    if (this.nextAction() === 'request') {
       this.openRequest();
     } else if (c.status === 'open') {
       this.session.startCourse(this.entry()!);
@@ -249,35 +240,9 @@ export class CourseDetails {
     }
   }
 
+  /** The form focuses its reason box, which brings it into view. */
   openRequest(): void {
     this.formOpen.set(true);
-    // Let the form render, then bring it into view.
-    setTimeout(() => document.getElementById('enrol')?.scrollIntoView({ behavior: 'smooth' }));
-  }
-
-  async sendRequest(): Promise<void> {
-    const reason = this.reason().trim();
-    if (reason.length < 10) {
-      this.formError.set(
-        'Say in a sentence why you want this course, so your manager can approve it.'
-      );
-      return;
-    }
-    if (this.sending()) return;
-    this.sending.set(true);
-    const failed = await this.session.requestEnrolment({
-      courseId: this.id(),
-      reason,
-      start: this.start(),
-    });
-    this.sending.set(false);
-    if (failed) {
-      this.formError.set(failed);
-      return;
-    }
-    this.formOpen.set(false);
-    this.formError.set('');
-    this.toast.show('Enrolment request sent to your manager');
   }
 
   /** Archived courses leave the catalogue and the path picker, but stay on paths using them. */
@@ -294,7 +259,6 @@ export class CourseDetails {
       this.toast.show(failed, 'info');
       return;
     }
-    this.reason.set('');
     this.toast.show('Enrolment request cancelled', 'info');
   }
 

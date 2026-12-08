@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
+import { DkSprite } from '../../../../shared/components/dk-sprite/dk-sprite';
 import { PixelSprite } from '../../../../shared/components/pixel-sprite/pixel-sprite';
-import { BARREL, BONK, KONG_IDLE, KONG_THROW } from '../../data/celebration-sprites.data';
+import { BONK } from '../../data/celebration-sprites.data';
 import { Point } from '../../utils/glide.util';
 import { BARREL_FLIGHT_MS, barrelDelayMs, rungSceneMs } from '../../utils/celebration.util';
 
@@ -17,7 +18,7 @@ export interface BarrelTarget {
  */
 @Component({
   selector: 'app-rung-celebration',
-  imports: [PixelSprite],
+  imports: [DkSprite, PixelSprite],
   templateUrl: './rung-celebration.html',
   styleUrl: './rung-celebration.scss',
   host: {
@@ -35,7 +36,7 @@ export class RungCelebration {
   readonly flightMs = BARREL_FLIGHT_MS;
   readonly delay = barrelDelayMs;
   readonly spin = barrelSpinDeg;
-  readonly sprites = { idle: KONG_IDLE, throw: KONG_THROW, barrel: BARREL, bonk: BONK };
+  readonly bonk = BONK;
 }
 
 /** How far above the rung box a barrel leaves Kong's hands; matches `barrel-roll` in the SCSS. */

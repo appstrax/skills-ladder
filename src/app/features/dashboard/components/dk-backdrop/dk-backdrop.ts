@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 
-import { DkSprite } from '../dk-sprite/dk-sprite';
+import { DkSprite } from '../../../../shared/components/dk-sprite/dk-sprite';
 
 /** Faint girders, ladders and rolling barrels behind the page. Purely decorative. */
 @Component({

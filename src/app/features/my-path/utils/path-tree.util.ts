@@ -10,6 +10,14 @@ import {
   rungState,
   sortedMilestones,
 } from '../../../core/utils/path-progress.util';
+import { EnrolmentRequest } from '../../../core/models';
+import {
+  COURSE_ACTION_LABEL,
+  CourseAction,
+  courseAction,
+  deniedRequest,
+  latestRequest,
+} from '../../../core/utils/course-action.util';
 import { tierFor, xpFor } from '../../../core/utils/tier.util';
 import { DrawerAction, DrawerDetail, TreeContext, TreeRung } from '../models/path-tree.model';
 import { findCourse } from './ladder-edit.util';
@@ -66,7 +74,13 @@ function peopleFrom(path: CareerPath, fromRung: number): string[] {
     .slice(0, 10);
 }
 
-export function courseDetail(path: CareerPath, ctx: TreeContext, id: string): DrawerDetail | null {
+/** `requests` are the learner's enrolment requests, so the drawer matches the course page. */
+export function courseDetail(
+  path: CareerPath,
+  ctx: TreeContext,
+  id: string,
+  requests: readonly EnrolmentRequest[] = []
+): DrawerDetail | null {
   const at = findCourse(path, id);
   if (!at) return null;
   const { ri, course } = at;
@@ -75,11 +89,10 @@ export function courseDetail(path: CareerPath, ctx: TreeContext, id: string): Dr
   const state = courseState(ctx.records, course);
   const tier = tierFor(course.weight);
 
-  const action: DrawerAction =
-    state === 'done'
-      ? { label: 'Write a review', link: '/dashboard', fragment: 'feed' }
-      : // The course page decides between start, continue and request enrolment.
-        { label: 'Open course', link: `/courses/${id}` };
+  // The same action as the course page, so the two never disagree.
+  const latest = latestRequest(requests, id);
+  const action = drawerAction(courseAction(state, course.price, latest), id);
+  const denied = deniedRequest(state, latest);
 
   return {
     kind: 'course',
@@ -117,7 +130,28 @@ export function courseDetail(path: CareerPath, ctx: TreeContext, id: string): Dr
     peopleTitle: 'Completed by',
     people: peopleFrom(path, ri),
     action,
+    enrolment:
+      course.price > 0 && state === 'open'
+        ? {
+            courseId: id,
+            price: course.price,
+            deniedNote: denied ? denied.decision?.note || 'No reason was given.' : undefined,
+          }
+        : undefined,
   };
+}
+
+function drawerAction(next: CourseAction, courseId: string): DrawerAction {
+  const label = COURSE_ACTION_LABEL[next];
+  switch (next) {
+    case 'review':
+      return { label, link: '/dashboard', fragment: 'feed' };
+    // The course page has the lessons and the "Mark as finished" form.
+    case 'continue':
+      return { label, link: `/courses/${courseId}` };
+    default:
+      return { label, course: next, courseId };
+  }
 }
 
 export function stageDetail(
