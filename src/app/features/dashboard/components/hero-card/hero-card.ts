@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { Character, Course } from '../../../../core/models';
 import { CharacterSprite } from '../../../../shared/components/character-sprite/character-sprite';
-import { DkSprite } from '../dk-sprite/dk-sprite';
+import { DkSprite } from '../../../../shared/components/dk-sprite/dk-sprite';
 import { ProgressBar } from '../../../../shared/components/progress-bar/progress-bar';
 
 /** The player header: who you are, where you are on your path, and what to do next. */

@@ -13,7 +13,7 @@ describe('RungCelebration', () => {
     await fixture.whenStable();
 
     const host: HTMLElement = fixture.nativeElement;
-    const barrels = host.querySelectorAll<HTMLElement>('.barrel');
+    const barrels = host.querySelectorAll<HTMLElement>(':scope > .barrel');
     expect(barrels.length).toBe(3);
     expect(barrels[1].style.getPropertyValue('--dx')).toBe('140px');
     expect(barrels[1].style.getPropertyValue('--dy')).toBe('160px');

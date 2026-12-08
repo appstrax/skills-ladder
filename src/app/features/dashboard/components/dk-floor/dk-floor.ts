@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 
-import { DkSprite } from '../dk-sprite/dk-sprite';
+import { DkSprite } from '../../../../shared/components/dk-sprite/dk-sprite';
 
 /** Seconds into the roll each barrel starts, so they are spread along the girder. */
 const DELAYS = [-2, -5.5];
