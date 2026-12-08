@@ -35,5 +35,7 @@ export const config = {
     user: required('DB_USER'),
     password: required('DB_PASSWORD'),
     ssl: process.env['DB_SSL'] === 'true',
+    /** Lets a local MySQL 8 container hand over its RSA key for password auth; leave off on TLS hosts. */
+    allowPublicKeyRetrieval: process.env['DB_ALLOW_PUBLIC_KEY_RETRIEVAL'] === 'true',
   },
 } as const;

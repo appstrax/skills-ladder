@@ -9,6 +9,7 @@ export const pool = mysql.createPool({
   user: config.db.user,
   password: config.db.password,
   ssl: config.db.ssl ? {} : undefined,
+  allowPublicKeyRetrieval: config.db.allowPublicKeyRetrieval,
   connectionLimit: 10,
   timezone: 'Z',
   charset: 'utf8mb4',
