@@ -1,5 +1,4 @@
 import {
-  courseXp,
   type Catalogue,
   type CatalogueCourse,
   type CourseCategory,
@@ -297,43 +296,4 @@ export async function seedCatalogue(): Promise<boolean> {
     }
     return true;
   });
-}
-
-// ---- placeholder progress -------------------------------------------------------------------
-
-/** Share of rung 3 a new learner starts with, course by course. */
-const RUNG3_START = [100, 100, 100, 100, 45, 10];
-
-/**
- * Placeholder starting progress for a learner's first path, so a new path isn't empty: the
- * first two rungs finished and part of the third. Stages the seed alone reaches count as
- * signed off. Built here, never taken from the browser.
- */
-export function startingProgress(
-  ladder: StoredLadder,
-  courses: Map<string, CatalogueCourse>
-): {
-  records: { courseId: string; title: string; xp: number; progress: number }[];
-  reached: string[];
-} {
-  const records: { courseId: string; title: string; xp: number; progress: number }[] = [];
-  const done = new Set<string>();
-  ladder.rungs.slice(0, 3).forEach((rung, ri) =>
-    rung.courseIds.forEach((courseId, ci) => {
-      const course = courses.get(courseId);
-      if (!course) return;
-      const progress = ri < 2 ? 100 : (RUNG3_START[ci] ?? 0);
-      if (!progress) return;
-      records.push({ courseId, title: course.title, xp: courseXp(course.weight), progress });
-      if (progress === 100) done.add(courseId);
-    })
-  );
-  const reached = ladder.milestones
-    .filter((m) =>
-      ladder.rungs
-        .slice(0, m.afterRung + 1)
-        .every((r) => r.courseIds.every((id) => done.has(id) || courses.get(id)?.archived))
-    )
-    .map((m) => m.id);
-  return { records, reached };
 }

@@ -193,6 +193,24 @@ describe('catalogue API', () => {
       assert.deepEqual(four.milestones, []);
     });
 
+    // The seed has no career stages: admins add their own, and courses to any rung.
+    it('adds a career stage after Junior and a course to Senior', async () => {
+      const ada = await account(app, 'Ada', true);
+      assert.deepEqual(PATH.milestones, []);
+      const extra = SEED_COURSES.find((c) => !PATH.rungs.some((r) => r.courseIds.includes(c.id)))!;
+      const stage = { id: `${PATH.id}.stage-0`, title: 'Rollout Engineer', afterRung: 1, xp: 250 };
+      const res = await save(ada, {
+        milestones: [stage],
+        rungs: PATH.rungs.map((r, i) =>
+          i === 3 ? { ...r, courseIds: [...r.courseIds, extra.id] } : r
+        ),
+      });
+      assert.equal(res.status, 200);
+      const saved = (res.body as Catalogue).paths.find((p) => p.id === PATH.id)!;
+      assert.deepEqual(saved.milestones, [stage]);
+      assert.deepEqual(saved.rungs[3].courseIds.at(-1), extra.id);
+    });
+
     it('refuses ladders that would break the path', async () => {
       const ada = await account(app, 'Ada', true);
       const twice = PATH.rungs[0].courseIds[0];

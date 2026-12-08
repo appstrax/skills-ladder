@@ -27,7 +27,6 @@ const PAST_ONBOARDING = {
   courseRecords: {},
   enrolmentRequests: [],
   signedOff: [],
-  seededPaths: [],
 };
 
 /** The real route table with the API stubbed, to check which guard stands in front of which page. */

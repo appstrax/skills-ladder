@@ -42,7 +42,6 @@ const snapshot = (over: Partial<LearnerSnapshot>): LearnerSnapshot => ({
   courseRecords: {},
   enrolmentRequests: [],
   signedOff: [],
-  seededPaths: [],
   ...over,
 });
 

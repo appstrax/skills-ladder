@@ -123,23 +123,6 @@ export function milestoneState(
   return milestoneReady(path, records, m) ? 'progress' : 'open';
 }
 
-/**
- * Placeholder starting progress for a newly chosen path: rungs 1–2 done, rung 3 under way.
- * Replace with real progress from the API when it exists.
- */
-export function seedRecords(path: CareerPath): Record<string, CourseRecord> {
-  const records: Record<string, CourseRecord> = {};
-  const rung3Pct = [100, 100, 100, 100, 45, 10];
-  path.rungs.slice(0, 3).forEach((r, ri) =>
-    r.courses.forEach((c, ci) => {
-      const progress = ri < 2 ? 100 : (rung3Pct[ci] ?? 0);
-      if (!progress) return;
-      records[c.id] = { title: c.title, xp: xpFor(c.weight), progress, finishedOn: null };
-    })
-  );
-  return records;
-}
-
 /** A catalogue course with the learner's progress, and its place on a path if it has one. */
 export function toCourse(
   c: CatalogueCourse,
