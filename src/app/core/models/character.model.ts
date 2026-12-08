@@ -1,6 +1,3 @@
-/** One of the four personality scales, written as the letter pair it scores. */
-export type PersonalityLetter = 'E' | 'I' | 'S' | 'N' | 'T' | 'F' | 'J' | 'P';
-
 /** Head piece drawn on top of a character's sprite. */
 export type Headgear =
   | 'hair'
@@ -34,15 +31,4 @@ export interface Character {
   suits: string[];
   headgear: Headgear;
   palette: SpritePalette;
-}
-
-export interface QuizOption {
-  label: string;
-  /** Letters this answer scores, with weights. */
-  scores: Partial<Record<PersonalityLetter, number>>;
-}
-
-export interface QuizQuestion {
-  prompt: string;
-  options: QuizOption[];
 }
