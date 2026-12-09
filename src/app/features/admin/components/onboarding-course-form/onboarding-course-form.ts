@@ -148,14 +148,13 @@ export class OnboardingCourseForm {
     if (errors.length) return;
     this.saving.set(true);
     try {
-      const input = v;
       const existing = this.course();
       if (existing) {
-        const failed = await this.catalogue.updateOnboarding(existing.id, input);
+        const failed = await this.catalogue.updateOnboarding(existing.id, v);
         if (failed) return this.errors.set([failed]);
         this.saved.emit(existing.id);
       } else {
-        const course = await this.catalogue.addOnboarding(input);
+        const course = await this.catalogue.addOnboarding(v);
         if (typeof course === 'string') return this.errors.set([course]);
         this.saved.emit(course.id);
       }

@@ -30,8 +30,9 @@ Branch: `feature/SLHD-64-onboarding-course-crud`, stacked on SLHD-61 (PR #17).
 - **Client:** course page redesigned around steps (inputs per proof kind; banners for waiting,
   verified, sent back). Onboarding tree: no folding, card captions "N steps · M min" with review
   tags, trunk ends in "Continue to your path" / "Choose your path" / locked. Admin: step editor in
-  the course form; onboarding proof section on Admin → Completions. News and completion scenes
-  fire on verify.
+  the course form; proof is reviewed in a Company onboarding section on the learner's profile,
+  and Admin → Completions lists who is waiting with a link there. News and completion scenes fire
+  on verify. Skipping onboarding is refused for anyone but an admin.
 
 ## Verification
 

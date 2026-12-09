@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
 import type { OnboardingClaim } from '@shared/learner-api';
 
@@ -25,6 +25,8 @@ describe('CompanyCoursePage', () => {
     session = TestBed.inject(SessionStore);
     submit = vi.spyOn(session, 'submitOnboarding').mockResolvedValue(null);
     vi.spyOn(TestBed.inject(ToastService), 'show');
+    // The page goes back to the onboarding tree after a send, which isn't routed here.
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
   });
 
   async function render(id = 'cadence') {
@@ -148,6 +150,52 @@ describe('CompanyCoursePage', () => {
       'https://cadence.example/ticket/1'
     );
     expect(el.querySelector('button[type="submit"]')?.textContent).toContain('Send again');
+  });
+
+  // A course an admin added arrives with the catalogue, after the learner's snapshot.
+  it('fills in proof sent back once the course arrives', async () => {
+    session.hydrate(
+      snapshotOf(session, {
+        onboarding: {
+          'onboarding-4': claim({
+            status: 'rejected',
+            steps: [
+              {
+                stepId: 'send-a-claim',
+                title: 'Send a claim',
+                expected: '',
+                proof: { kind: 'link', url: 'https://expenses.example/claim/1' },
+              },
+            ],
+            review: { by: 'Ada Admin', at: '2026-12-08T11:00:00.000Z', note: 'Wrong claim.' },
+          }),
+        },
+      })
+    );
+    const catalogue = TestBed.inject(CourseCatalogueService);
+    await catalogue.load();
+    const { fixture, page, el } = await render('onboarding-4');
+    expect(page.course()).toBeNull();
+
+    await catalogue.addOnboarding({
+      title: 'Expense claims',
+      icon: 'coins',
+      summary: 'Claim back what you spend on client work.',
+      minutes: 15,
+      steps: [
+        {
+          id: 'send-a-claim',
+          title: 'Send a claim',
+          instructions: '',
+          expected: 'A link to your claim.',
+          proof: 'link',
+        },
+      ],
+    });
+    await fixture.whenStable();
+    expect(el.querySelector<HTMLInputElement>('input[type="url"]')?.value).toBe(
+      'https://expenses.example/claim/1'
+    );
   });
 
   it('shows a course that’s verified as done', async () => {

@@ -208,7 +208,6 @@ export interface CompletionReview {
   history: PastDecision[];
 }
 
-/** Everything waiting for an admin, oldest first, plus the latest decisions. */
 /** Onboarding proof waiting for review, or reviewed, as the admin review lists show it. */
 export interface OnboardingReview extends OnboardingClaim {
   learner: LearnerRef;
@@ -216,6 +215,7 @@ export interface OnboardingReview extends OnboardingClaim {
   courseTitle: string;
 }
 
+/** Everything waiting for an admin, oldest first, plus the latest decisions. */
 export interface ReviewQueue {
   requests: RequestReview[];
   completions: CompletionReview[];
