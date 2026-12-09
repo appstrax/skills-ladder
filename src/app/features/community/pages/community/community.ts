@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { SessionStore } from '../../../../core/state/session.store';
@@ -9,7 +9,7 @@ import { PostCard } from '../../components/post-card/post-card';
 import { PostComposer } from '../../components/post-composer/post-composer';
 import { FeedSort, FeedTab } from '../../models/community.model';
 import { CommunityStore } from '../../state/community.store';
-import { labelKey, TAB_LABEL } from '../../utils/community.util';
+import { labelKey, matchLabels, TAB_LABEL } from '../../utils/community.util';
 
 /** The community feed: a post box on top and the company's posts below, with filters beside them. */
 @Component({
@@ -41,8 +41,18 @@ export class Community {
   );
   readonly filtered = computed(() => this.store.tab() !== 'all' || this.store.tag() !== null);
 
+  /** What the person has typed in the label search. */
+  protected readonly labelQuery = signal('');
+  protected readonly labels = computed(() =>
+    matchLabels(this.store.tagCounts(), this.labelQuery(), this.store.tag())
+  );
+
   readonly isActiveTag = (tag: string): boolean =>
     this.store.tag() !== null && labelKey(this.store.tag()!) === labelKey(tag);
+
+  setLabelQuery(event: Event): void {
+    this.labelQuery.set((event.target as HTMLInputElement).value);
+  }
 
   setSort(event: Event): void {
     this.store.setSort((event.target as HTMLSelectElement).value as FeedSort);

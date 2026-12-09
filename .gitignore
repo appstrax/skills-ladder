@@ -72,8 +72,10 @@ pnpm-lock.yaml
 .pnpm-store/
 
 # Local tooling and AI agent state
-.claude/settings.local.json
-.claude/scratch/
+# .claude/ holds Claude Code worktrees, installed skills and personal settings
+.claude/
+.agents/
+skills-lock.json
 .sync/
 *.tgz
 docs/superpowers/

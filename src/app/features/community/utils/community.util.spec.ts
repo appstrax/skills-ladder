@@ -6,6 +6,7 @@ import {
   parseTags,
   readSavedPosts,
   tabCounts,
+  matchLabels,
   tagCounts,
 } from './community.util';
 
@@ -102,5 +103,28 @@ describe('community util', () => {
   it('counts tabs within the active label', () => {
     const posts = [post({ id: 'a', kind: 'question', tags: ['x'] }), post({ id: 'b', kind: 'question', tags: ['y'] })];
     expect(tabCounts(posts, 'X')).toMatchObject({ all: 1, questions: 1 });
+  });
+});
+
+describe('matchLabels', () => {
+  const labels = [
+    { tag: 'Cloud & DevOps' },
+    { tag: 'Tips' },
+    { tag: 'Security' },
+    { tag: 'General' },
+    { tag: 'Design' },
+  ];
+
+  it('lists only the first three (the most used) for an empty search', () => {
+    expect(matchLabels(labels, '  ')).toEqual(labels.slice(0, 3));
+  });
+
+  it('searches every label, not just the top ones, ignoring case and a leading #', () => {
+    expect(matchLabels(labels, '#DES')).toEqual([{ tag: 'Design' }]);
+  });
+
+  it('keeps the label being filtered on, wherever it ranks', () => {
+    expect(matchLabels(labels, '', 'design')).toEqual([...labels.slice(0, 3), { tag: 'Design' }]);
+    expect(matchLabels(labels, 'sec', 'tips')).toEqual([{ tag: 'Tips' }, { tag: 'Security' }]);
   });
 });

@@ -156,6 +156,28 @@ export function tagCounts(posts: readonly CommunityPost[]): { tag: string; count
   return [...counts.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
 
+/** How many labels the filter lists before anything is typed in the label search. */
+export const TOP_LABELS = 3;
+
+/**
+ * The labels to list. With nothing typed: the first `limit` (the caller passes them most used
+ * first). With a search: every label whose name contains it, ignoring case. The label `keep`
+ * (the one being filtered on) is always listed.
+ */
+export function matchLabels<T extends { tag: string }>(
+  labels: readonly T[],
+  query: string,
+  keep: string | null = null,
+  limit: number = TOP_LABELS,
+): T[] {
+  const needle = labelKey(query.replace(/^#/, ''));
+  const kept = keep === null ? null : labelKey(keep);
+  return labels.filter(
+    (l, i) =>
+      (needle ? labelKey(l.tag).includes(needle) : i < limit) || labelKey(l.tag) === kept,
+  );
+}
+
 /** How many posts each tab holds (within the active label, if any). */
 export function tabCounts(posts: readonly CommunityPost[], tag: string | null = null): Record<FeedTab, number> {
   const counts: Record<FeedTab, number> = { all: 0, achievements: 0, questions: 0, discussions: 0, reviews: 0 };
