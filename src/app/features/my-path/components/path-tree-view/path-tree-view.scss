@@ -3,8 +3,6 @@
 }
 
 .tree-panel {
-  // Celebration sprites walk in from beside a card; keep them from widening the page.
-  overflow-x: clip;
   padding: 36px 24px;
   background: var(--card);
   border: 1px solid var(--border);
