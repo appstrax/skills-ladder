@@ -79,6 +79,13 @@ export interface PersonalityResult {
   closeCode: string | null;
 }
 
+/** One pair of opposite statements in the personality test. The learner answers 1 (left) to 5 (right). */
+export interface PersonalityQuestion {
+  id: number;
+  leftTrait: string;
+  rightTrait: string;
+}
+
 /** Everything the API keeps about one learner's climb. */
 export interface LearnerSnapshot {
   personality: PersonalityResult | null;
