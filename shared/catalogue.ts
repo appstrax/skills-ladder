@@ -71,11 +71,78 @@ export interface StoredLadder {
   version?: number;
 }
 
+/** Icons an admin can give an onboarding course. */
+export const ONBOARDING_ICONS = [
+  'clock',
+  'servers',
+  'calendar',
+  'shield',
+  'book',
+  'people',
+  'cloud',
+  'blocks',
+  'target',
+  'message',
+  'coins',
+  'star',
+] as const;
+export type OnboardingIcon = (typeof ONBOARDING_ICONS)[number];
+
+/** What a step asks the learner to send: a tick, a screenshot, or a link. */
+export const STEP_PROOF_KINDS = ['confirm', 'screenshot', 'link'] as const;
+export type StepProofKind = (typeof STEP_PROOF_KINDS)[number];
+
+/** One thing to do in an onboarding course, and the proof that shows it was done. */
+export interface OnboardingStep {
+  /** Stable within its course: proof is sent against it. */
+  id: string;
+  title: string;
+  /** How to do it; may be empty. */
+  instructions: string;
+  /** What good proof shows. The learner reads it before sending; the admin reviews against it. */
+  expected: string;
+  proof: StepProofKind;
+}
+
+/**
+ * A company onboarding course (FDE Foundation): everyone does them before choosing a path. Each
+ * is worth COMPANY_COURSE_XP, paid when an admin verifies the proof.
+ */
+export interface OnboardingCourse {
+  /** Stable id: submissions are recorded against it. */
+  id: string;
+  title: string;
+  icon: OnboardingIcon;
+  summary: string;
+  minutes: number;
+  steps: OnboardingStep[];
+  /** Hidden from onboarding; learners keep what they earned from it. */
+  archived: boolean;
+}
+
+/** A step as an admin sends it: a new step has no id until the API gives it one. */
+export type OnboardingStepInput = Omit<OnboardingStep, 'id'> & { id?: string };
+
+/** A new or edited onboarding course: the API manages the ids and the archived flag. */
+export interface OnboardingCourseInput {
+  title: string;
+  icon: OnboardingIcon;
+  summary: string;
+  minutes: number;
+  steps: OnboardingStepInput[];
+}
+
+/** Steps per course; also bounds how many screenshots one submission can carry. */
+export const MAX_ONBOARDING_STEPS = 8;
+export const MAX_ONBOARDING_MINUTES = 600;
+
 /** Everything the catalogue holds, as the API serves it to signed-in people. */
 export interface Catalogue {
   categories: CourseCategory[];
   courses: CatalogueCourse[];
   paths: StoredLadder[];
+  /** Company onboarding courses in order, archived ones included. */
+  onboarding: OnboardingCourse[];
 }
 
 export const MIN_WEIGHT = 1;

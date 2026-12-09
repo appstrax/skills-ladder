@@ -1,5 +1,6 @@
 import { courseXp } from '@shared/catalogue';
 import { COMPANY_COURSE_XP, FEED_XP, MAX_FEED_XP_PER_DAY } from '@shared/learner-api';
+import type { OnboardingStep } from '@shared/catalogue';
 import type {
   AdminDecision,
   ChoosePath,
@@ -9,14 +10,19 @@ import type {
   EnrolmentRequest,
   LearnerSnapshot,
   NewCompletionProof,
+  OnboardingClaim,
+  OnboardingReview,
   PastDecision,
   ProfileChange,
   RequestReview,
   ReviewQueue,
+  StepProof,
+  SubmittedStep,
 } from '@shared/learner-api';
 
-import { findCourse, findPath } from './catalogue';
+import { activeOnboardingIds, findCourse, findOnboarding, findPath } from './catalogue';
 import { query, transaction, type Tx } from './db';
+import type { CheckedStepProof } from './learner-rules';
 
 // Learner progress: what each learner has done, and the requests and completions admins review.
 // Request and completion rows are never overwritten by a new submission; the latest row per
@@ -67,6 +73,7 @@ interface ProfileRow {
   path_id: string | null;
   path_chosen: number;
   onboarded: number;
+  company_onboarded: number;
   bonus_xp: number;
   daily_done_on: Date | null;
 }
@@ -159,6 +166,88 @@ function toRequest(current: RequestRow, history: PastDecision[]): EnrolmentReque
   };
 }
 
+interface SubmissionRow {
+  id: number;
+  user_id: number;
+  course_id: string;
+  submitted_at: Date;
+  status: OnboardingClaim['status'];
+  decided_at: Date | null;
+  note: string;
+  admin_name: string | null;
+  learner_name: string;
+  course_title: string | null;
+}
+
+interface ProofRow {
+  submission_id: number;
+  step_id: string;
+  step_title: string;
+  expected: string;
+  kind: StepProof['kind'];
+  url: string | null;
+  file_name: string | null;
+  file_type: string | null;
+}
+
+const SUBMISSION_SELECT = `
+  SELECT s.id, s.user_id, s.course_id, s.submitted_at, s.status, s.reviewed_at AS decided_at,
+         s.review_note AS note, ${ADMIN_NAME} AS admin_name,
+         TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS learner_name, oc.title AS course_title
+    FROM onboarding_submissions s
+    JOIN users u ON u.id = s.user_id
+    LEFT JOIN users a ON a.id = s.reviewed_by
+    LEFT JOIN onboarding_courses oc ON oc.id = s.course_id`;
+
+const PROOF_SELECT = `
+  SELECT submission_id, step_id, step_title, expected, kind, url, file_name, file_type
+    FROM onboarding_proofs`;
+
+const pastSubmission = (s: SubmissionRow): PastDecision | null => {
+  const d = decisionOf(s);
+  return d && s.status !== 'pending' ? { ...d, outcome: s.status } : null;
+};
+
+function stepProofOf(p: ProofRow): StepProof {
+  if (p.kind === 'link') return { kind: 'link', url: p.url ?? '' };
+  if (p.kind === 'screenshot') {
+    return { kind: 'screenshot', name: p.file_name ?? 'screenshot', type: p.file_type ?? '' };
+  }
+  return { kind: 'confirm' };
+}
+
+/** Each submission's latest with history, with the proof for its steps. */
+async function onboardingClaims(
+  rows: SubmissionRow[]
+): Promise<{ row: SubmissionRow; claim: OnboardingClaim }[]> {
+  const latest = latestWithHistory(rows, pastSubmission);
+  const ids = latest.map(({ current }) => Number(current.id));
+  const proofs = ids.length
+    ? await query<ProofRow>(
+        `${PROOF_SELECT} WHERE submission_id IN (${ids.map(() => '?').join(', ')}) ORDER BY sort`,
+        ids
+      )
+    : [];
+  return latest.map(({ current, history }) => ({
+    row: current,
+    claim: {
+      id: Number(current.id),
+      status: current.status,
+      submittedAt: iso(current.submitted_at),
+      steps: proofs
+        .filter((p) => Number(p.submission_id) === Number(current.id))
+        .map((p): SubmittedStep => ({
+          stepId: p.step_id,
+          title: p.step_title,
+          expected: p.expected,
+          proof: stepProofOf(p),
+        })),
+      review: decisionOf(current),
+      history,
+    },
+  }));
+}
+
 function toClaim(current: CompletionRow, history: PastDecision[]): CompletionClaim {
   return {
     id: Number(current.id),
@@ -172,24 +261,29 @@ function toClaim(current: CompletionRow, history: PastDecision[]): CompletionCla
 
 /** Everything stored about one learner; an empty climb when they have no profile yet. */
 export async function snapshot(userId: number): Promise<LearnerSnapshot> {
-  const [profiles, company, signoffs, records, requests, completions] = await Promise.all([
-    query<ProfileRow>('SELECT * FROM learner_profiles WHERE user_id = ?', [userId]),
-    query<{ course_id: string }>(
-      'SELECT course_id FROM learner_company_courses WHERE user_id = ? ORDER BY done_at, course_id',
-      [userId]
-    ),
-    query<{ milestone_id: string }>(
-      'SELECT milestone_id FROM learner_signoffs WHERE user_id = ? ORDER BY signed_at, milestone_id',
-      [userId]
-    ),
-    query<RecordRow>(
-      'SELECT course_id, title, xp, progress, finished_on FROM course_records WHERE user_id = ?',
-      [userId]
-    ),
-    query<RequestRow>(`${REQUEST_SELECT} WHERE r.user_id = ? ORDER BY r.id`, [userId]),
-    query<CompletionRow>(`${COMPLETION_SELECT} WHERE c.user_id = ? ORDER BY c.id`, [userId]),
-  ]);
+  const [profiles, company, signoffs, records, requests, completions, submissions] =
+    await Promise.all([
+      query<ProfileRow>('SELECT * FROM learner_profiles WHERE user_id = ?', [userId]),
+      query<{ course_id: string }>(
+        'SELECT course_id FROM learner_company_courses WHERE user_id = ? ORDER BY done_at, course_id',
+        [userId]
+      ),
+      query<{ milestone_id: string }>(
+        'SELECT milestone_id FROM learner_signoffs WHERE user_id = ? ORDER BY signed_at, milestone_id',
+        [userId]
+      ),
+      query<RecordRow>(
+        'SELECT course_id, title, xp, progress, finished_on FROM course_records WHERE user_id = ?',
+        [userId]
+      ),
+      query<RequestRow>(`${REQUEST_SELECT} WHERE r.user_id = ? ORDER BY r.id`, [userId]),
+      query<CompletionRow>(`${COMPLETION_SELECT} WHERE c.user_id = ? ORDER BY c.id`, [userId]),
+      query<SubmissionRow>(`${SUBMISSION_SELECT} WHERE s.user_id = ? ORDER BY s.id`, [userId]),
+    ]);
   const p = profiles[0];
+  const onboarding = Object.fromEntries(
+    (await onboardingClaims(submissions)).map(({ row, claim }) => [row.course_id, claim])
+  );
   const claims = new Map(
     latestWithHistory(completions, pastCompletion).map(({ current, history }) => [
       current.course_id,
@@ -218,6 +312,8 @@ export async function snapshot(userId: number): Promise<LearnerSnapshot> {
     bonusXp: Number(p?.bonus_xp ?? 0),
     dailyDoneOn: day(p?.daily_done_on ?? null),
     companyDone: company.map((c) => c.course_id),
+    onboarding,
+    companyOnboarded: !!p?.company_onboarded,
     courseRecords,
     enrolmentRequests: latestWithHistory(requests, pastRequest).map(({ current, history }) =>
       toRequest(current, history)
@@ -267,19 +363,12 @@ export async function updateProfile(userId: number, change: ProfileChange): Prom
         userId,
       ]);
     }
-    // XP the server can count itself: once per company course, once per challenge day.
-    for (const courseId of change.companyDone ?? []) {
-      const [added] = (await tx.execute(
-        'INSERT IGNORE INTO learner_company_courses (user_id, course_id) VALUES (?, ?)',
-        [userId, courseId]
-      )) as unknown as [{ affectedRows: number }];
-      if (added.affectedRows) {
-        await tx.execute('UPDATE learner_profiles SET bonus_xp = bonus_xp + ? WHERE user_id = ?', [
-          COMPANY_COURSE_XP,
-          userId,
-        ]);
-      }
+    if (change.skipCompanyOnboarding) {
+      await tx.execute('UPDATE learner_profiles SET company_onboarded = 1 WHERE user_id = ?', [
+        userId,
+      ]);
     }
+    // XP the server can count itself: once per challenge week.
     const today = new Date().toISOString().slice(0, 10);
     if (change.dailyDone) {
       // The weekly challenge pays once per UTC week: the date of the last one must be before it.
@@ -446,6 +535,101 @@ export async function certificate(
   return row ? { name: row.proof_name, type: row.proof_type, data: row.data } : null;
 }
 
+/**
+ * Proof sent for every step of an onboarding course, for an admin to review. Once every active
+ * course has proof waiting or verified, onboarding is finished for good.
+ */
+export async function submitOnboarding(
+  userId: number,
+  courseId: string,
+  steps: readonly OnboardingStep[],
+  proofs: readonly CheckedStepProof[]
+): Promise<void> {
+  await ensureProfile(userId);
+  await transaction(async (tx) => {
+    // The profile row is this learner's lock, so two sends at once can't both pass the checks.
+    await tx.execute('SELECT user_id FROM learner_profiles WHERE user_id = ? FOR UPDATE', [userId]);
+    const [verified] = (await tx.execute(
+      'SELECT 1 FROM learner_company_courses WHERE user_id = ? AND course_id = ?',
+      [userId, courseId]
+    )) as unknown as [unknown[]];
+    if (verified.length) throw new LearnerRuleError('This course is already verified.');
+    const [pending] = (await tx.execute(
+      `SELECT id FROM onboarding_submissions
+        WHERE user_id = ? AND course_id = ? AND status = 'pending' LIMIT 1`,
+      [userId, courseId]
+    )) as unknown as [{ id: number }[]];
+    if (pending[0]) throw new LearnerRuleError('This course is already waiting for review.');
+    const [inserted] = (await tx.execute(
+      'INSERT INTO onboarding_submissions (user_id, course_id) VALUES (?, ?)',
+      [userId, courseId]
+    )) as unknown as [{ insertId: number }];
+    const id = inserted.insertId;
+    for (const [sort, { stepId, proof, file }] of proofs.entries()) {
+      const step = steps.find((s) => s.id === stepId)!;
+      await tx.execute(
+        `INSERT INTO onboarding_proofs
+           (submission_id, step_id, sort, step_title, expected, kind, url, file_name, file_type)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          id,
+          stepId,
+          sort,
+          step.title,
+          step.expected,
+          proof.kind,
+          proof.kind === 'link' ? proof.url : null,
+          proof.kind === 'screenshot' ? proof.name : null,
+          proof.kind === 'screenshot' ? proof.type : null,
+        ]
+      );
+      if (file) {
+        await tx.execute(
+          'INSERT INTO onboarding_proof_files (submission_id, step_id, data) VALUES (?, ?, ?)',
+          [id, stepId, file]
+        );
+      }
+    }
+    const [sent] = (await tx.execute(
+      `SELECT course_id FROM learner_company_courses WHERE user_id = ?
+       UNION
+       SELECT course_id FROM onboarding_submissions WHERE user_id = ? AND status = 'pending'`,
+      [userId, userId]
+    )) as unknown as [{ course_id: string }[]];
+    const done = new Set(sent.map((r) => r.course_id));
+    if ((await activeOnboardingIds(tx)).every((c) => done.has(c))) {
+      await tx.execute('UPDATE learner_profiles SET company_onboarded = 1 WHERE user_id = ?', [
+        userId,
+      ]);
+    }
+  });
+}
+
+/** A step's screenshot; `userId` limits it to that learner's own. */
+export async function onboardingScreenshot(
+  submissionId: number,
+  stepId: string,
+  userId?: number
+): Promise<{ name: string; type: string; data: Buffer } | null> {
+  const rows = await query<{ file_name: string; file_type: string; data: Buffer }>(
+    `SELECT p.file_name, p.file_type, f.data
+       FROM onboarding_proofs p
+       JOIN onboarding_submissions s ON s.id = p.submission_id
+       JOIN onboarding_proof_files f
+         ON f.submission_id = p.submission_id AND f.step_id = p.step_id
+      WHERE p.submission_id = ? AND p.step_id = ? ${userId === undefined ? '' : 'AND s.user_id = ?'}`,
+    userId === undefined ? [submissionId, stepId] : [submissionId, stepId, userId]
+  );
+  const row = rows[0];
+  return row ? { name: row.file_name, type: row.file_type, data: row.data } : null;
+}
+
+/** The onboarding course a learner sends proof for: active ones only. */
+export async function activeOnboardingCourse(courseId: string) {
+  const course = await findOnboarding(courseId);
+  return course && !course.archived ? course : null;
+}
+
 // ---- admin review -------------------------------------------------------------------------
 
 function toRequestReview(r: RequestRow, history: PastDecision[]): RequestReview {
@@ -470,10 +654,19 @@ function toCompletionReview(c: CompletionRow, history: PastDecision[]): Completi
 const RECENT = 50;
 
 export async function reviewQueue(): Promise<ReviewQueue> {
-  const [requests, completions] = await Promise.all([
+  const [requests, completions, submissions] = await Promise.all([
     query<RequestRow>(`${REQUEST_SELECT} ORDER BY r.id`),
     query<CompletionRow>(`${COMPLETION_SELECT} ORDER BY c.id`),
+    query<SubmissionRow>(`${SUBMISSION_SELECT} ORDER BY s.id`),
   ]);
+  const onboarding = (await onboardingClaims(submissions)).map(
+    ({ row, claim }): OnboardingReview => ({
+      ...claim,
+      learner: { id: Number(row.user_id), name: row.learner_name },
+      courseId: row.course_id,
+      courseTitle: row.course_title ?? row.course_id,
+    })
+  );
   const reqs = latestWithHistory(requests, pastRequest).map(({ current, history }) =>
     toRequestReview(current, history)
   );
@@ -489,12 +682,17 @@ export async function reviewQueue(): Promise<ReviewQueue> {
   return {
     requests: reqs.filter((r) => r.status === 'pending'),
     completions: comps.filter((c) => c.status === 'pending'),
+    onboarding: onboarding.filter((o) => o.status === 'pending'),
     decidedRequests: reqs
       .filter((r) => r.decision)
       .sort(newestDecision)
       .slice(0, RECENT),
     reviewedCompletions: comps
       .filter((c) => c.review)
+      .sort(newestDecision)
+      .slice(0, RECENT),
+    reviewedOnboarding: onboarding
+      .filter((o) => o.review)
       .sort(newestDecision)
       .slice(0, RECENT),
   };
@@ -581,6 +779,47 @@ export async function decideCompletion(
         await ensureProfile(claim.user_id, tx);
         await tx.execute('UPDATE learner_profiles SET bonus_xp = bonus_xp + ? WHERE user_id = ?', [
           records[0].xp,
+          claim.user_id,
+        ]);
+      }
+    }
+    return 'decided';
+  });
+}
+
+/**
+ * Verifies or sends back onboarding proof. Verifying adds the course's XP, once. Sending back
+ * doesn't lock the path again; the learner fixes the proof and sends it again.
+ */
+export async function decideOnboarding(
+  submissionId: number,
+  adminId: number,
+  outcome: 'verified' | 'rejected',
+  note: string
+): Promise<DecisionResult> {
+  return transaction(async (tx) => {
+    const [rows] = (await tx.execute(
+      `SELECT user_id, course_id FROM onboarding_submissions
+        WHERE id = ? AND status = 'pending' FOR UPDATE`,
+      [submissionId]
+    )) as unknown as [{ user_id: number; course_id: string }[]];
+    const claim = rows[0];
+    if (!claim) return 'missing';
+    if (Number(claim.user_id) === adminId) return 'own';
+    await tx.execute(
+      `UPDATE onboarding_submissions
+          SET status = ?, reviewed_by = ?, reviewed_at = NOW(3), review_note = ?
+        WHERE id = ?`,
+      [outcome, adminId, note, submissionId]
+    );
+    if (outcome === 'verified') {
+      const [added] = (await tx.execute(
+        'INSERT IGNORE INTO learner_company_courses (user_id, course_id) VALUES (?, ?)',
+        [claim.user_id, claim.course_id]
+      )) as unknown as [{ affectedRows: number }];
+      if (added.affectedRows) {
+        await tx.execute('UPDATE learner_profiles SET bonus_xp = bonus_xp + ? WHERE user_id = ?', [
+          COMPANY_COURSE_XP,
           claim.user_id,
         ]);
       }

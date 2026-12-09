@@ -23,6 +23,47 @@ export type CompletionProof =
 
 export type CompletionStatus = 'pending' | 'verified' | 'rejected';
 
+/** Proof sent for one onboarding step. A screenshot is served by submission and step. */
+export type StepProof =
+  | { kind: 'confirm' }
+  | { kind: 'link'; url: string }
+  | { kind: 'screenshot'; name: string; type: string };
+
+/** A step as it was when the proof was sent, so a later edit doesn't change what was asked. */
+export interface SubmittedStep {
+  stepId: string;
+  title: string;
+  expected: string;
+  proof: StepProof;
+}
+
+/** Proof for every step of an onboarding course, reviewed by an admin as one. */
+export interface OnboardingClaim {
+  id: number;
+  status: CompletionStatus;
+  /** ISO timestamp. */
+  submittedAt: string;
+  steps: SubmittedStep[];
+  /** Null while it waits for an admin. */
+  review: AdminDecision | null;
+  /** Reviews of earlier submissions, oldest first. */
+  history: PastDecision[];
+}
+
+/** Proof for one step, as the learner sends it. */
+export type NewStepProof =
+  | { stepId: string; kind: 'confirm' }
+  | { stepId: string; kind: 'link'; url: string }
+  | { stepId: string; kind: 'screenshot'; name: string; type: string; base64: string };
+
+/** Proof for every step of an onboarding course, sent together. */
+export interface NewOnboardingSubmission {
+  steps: NewStepProof[];
+}
+
+/** Screenshots are images: PNG or JPEG, up to MAX_CERTIFICATE_BYTES each. */
+export const SCREENSHOT_TYPES = ['image/png', 'image/jpeg'];
+
 /**
  * A learner's claim to have finished a course. The course only counts as finished, with its XP,
  * once an admin verifies it.
@@ -90,7 +131,15 @@ export interface LearnerSnapshot {
   bonusXp: number;
   /** YYYY-MM-DD the daily challenge was last done. */
   dailyDoneOn: string | null;
+  /** Onboarding courses verified, so their XP is paid; archived ones included. */
   companyDone: string[];
+  /** The latest proof sent for each onboarding course, by course id. */
+  onboarding: Record<string, OnboardingClaim>;
+  /**
+   * Proof was sent for every onboarding course at some point. Stays true when a course is sent
+   * back or added later, so finishing onboarding is for good.
+   */
+  companyOnboarded: boolean;
   courseRecords: Record<string, CourseRecord>;
   /** The latest request per course. */
   enrolmentRequests: EnrolmentRequest[];
@@ -104,8 +153,8 @@ export interface ProfileChange {
   onboarded?: boolean;
   /** Today's daily challenge, done: its XP counts once per day, by the API's date. */
   dailyDone?: { xp: number };
-  /** Company onboarding courses finished: each earns COMPANY_COURSE_XP once. */
-  companyDone?: string[];
+  /** Testing shortcut: unlocks the career paths without onboarding proof, and without its XP. */
+  skipCompanyOnboarding?: true;
   /** Something done on the team feed; the API decides its XP (FEED_XP) and caps it per day. */
   feedXp?: FeedAction;
 }
@@ -160,11 +209,20 @@ export interface CompletionReview {
 }
 
 /** Everything waiting for an admin, oldest first, plus the latest decisions. */
+/** Onboarding proof waiting for review, or reviewed, as the admin review lists show it. */
+export interface OnboardingReview extends OnboardingClaim {
+  learner: LearnerRef;
+  courseId: string;
+  courseTitle: string;
+}
+
 export interface ReviewQueue {
   requests: RequestReview[];
   completions: CompletionReview[];
+  onboarding: OnboardingReview[];
   decidedRequests: RequestReview[];
   reviewedCompletions: CompletionReview[];
+  reviewedOnboarding: OnboardingReview[];
 }
 
 export const MAX_CERTIFICATE_BYTES = 1024 * 1024;
@@ -173,8 +231,6 @@ export const CERTIFICATE_TYPES = ['application/pdf', 'image/png', 'image/jpeg'];
 export const MAX_COURSE_XP = 1000;
 /** XP for each company onboarding course. */
 export const COMPANY_COURSE_XP = 100;
-/** The company onboarding courses: only these earn COMPANY_COURSE_XP. */
-export const COMPANY_COURSE_IDS = ['time-tracker', 'code-capsules', 'cadence', 'appstrax-policy'];
 
 export type FeedAction = 'comment' | 'review';
 /** XP for each thing done on the team feed. */
