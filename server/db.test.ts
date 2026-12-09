@@ -37,6 +37,8 @@ describe('database and migrations', () => {
     assert.match(config.db.name, /_test$/);
     await pool.query('SET FOREIGN_KEY_CHECKS = 0');
     const tables = [
+      'learner_folded_rungs',
+      'learner_celebrations',
       'onboarding_proof_files',
       'onboarding_proofs',
       'onboarding_submissions',
@@ -95,6 +97,7 @@ describe('database and migrations', () => {
       '0014_add_path_version.sql',
       '0015_fresh_catalogue.sql',
       '0016_create_onboarding_courses.sql',
+      '0017_create_learner_scenes_and_folds.sql',
       'default catalogue',
       'default onboarding courses',
     ]);

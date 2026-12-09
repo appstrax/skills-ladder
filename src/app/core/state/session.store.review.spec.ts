@@ -28,6 +28,8 @@ function fakeApi() {
       requestEnrolment: vi.fn(answer),
       cancelEnrolment: vi.fn(answer),
       submitCompletion: vi.fn(answer),
+      scenePlayed: vi.fn(answer),
+      saveFoldedRungs: vi.fn(answer),
       certificateUrl: (id: number) => `/c/${id}`,
     },
   };
@@ -193,66 +195,73 @@ describe('SessionStore', () => {
     });
   });
 
-  describe('decisions made since the last visit', () => {
-    it('are announced, and verified courses celebrated, once', async () => {
+  describe('My Path state kept on the API', () => {
+    /** Signed in as Jane, with the API holding `over` on top of her progress. */
+    async function loaded(over: Partial<LearnerSnapshot>) {
       store.signIn(JANE);
-      fake.set(snapshotOf(store));
+      fake.set(snapshotOf(store, over));
       await store.load();
-      const later = new Date(Date.now() + 60_000).toISOString();
-      const unread = store.unreadCount();
-      fake.set(
-        snapshotOf(store, {
-          courseRecords: {
-            k8s: {
-              title: 'Kubernetes core',
-              xp: 600,
-              progress: 100,
-              finishedOn: later.slice(0, 10),
-              completion: {
-                id: 9,
-                status: 'verified',
-                submittedAt: later,
-                proof: { kind: 'link', url: 'https://x.test' },
-                review: { by: 'Ada Admin', at: later, note: '' },
-                history: [],
-              },
-            },
-          },
-        })
-      );
-      await store.load();
-      expect(store.pendingCelebrations()).toEqual(['k8s']);
-      expect(store.unreadCount()).toBe(unread + 1);
-      expect(store.notifications()[0].title).toBe('Course verified');
+    }
 
-      // Even with the API's clock ahead of this browser's, a decision is only news once.
+    it('takes the scenes waiting to play from the API, and tells it when one has played', async () => {
+      await loaded({ celebrations: { courses: ['k8s'], rungs: ['p:1'] } });
+      expect(store.pendingCelebrations()).toEqual(['k8s']);
+      expect(store.pendingRungCelebrations()).toEqual(['p:1']);
+
+      fake.set(snapshotOf(store, { celebrations: { courses: [], rungs: ['p:1'] } }));
       store.markCelebrated('k8s');
+      expect(fake.api.scenePlayed).toHaveBeenCalledWith({ kind: 'course', key: 'k8s' });
+      store.markRungCelebrated('p:1');
+      expect(fake.api.scenePlayed).toHaveBeenCalledWith({ kind: 'rung', key: 'p:1' });
+      expect(store.pendingCelebrations()).toEqual([]);
+      expect(store.pendingRungCelebrations()).toEqual([]);
+    });
+
+    it('doesn’t bring a played scene back with a reload that answers before the API saved it', async () => {
+      await loaded({ celebrations: { courses: ['k8s'], rungs: [] } });
+      let save!: () => void;
+      fake.api.scenePlayed.mockImplementationOnce(
+        () => new Promise<LearnerSnapshot>((done) => (save = () => done(snapshotOf(store))))
+      );
+      store.markCelebrated('k8s');
+      // The API still holds the scene when this reload reads it.
       await store.load();
       expect(store.pendingCelebrations()).toEqual([]);
-      expect(store.unreadCount()).toBe(unread + 1);
+      save();
+      await vi.waitFor(() => expect(fake.api.scenePlayed).toHaveBeenCalledTimes(1));
+      await store.load();
+      expect(store.pendingCelebrations()).toEqual([]);
     });
-  });
 
-  it('tells a learner signing in on a new browser about the past week, not older news', async () => {
-    store.signIn(JANE);
-    const recent = new Date(Date.now() - 60_000).toISOString();
-    const old = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-    const request = (courseId: string, at: string) => ({
-      id: 1,
-      courseId,
-      reason: 'r',
-      start: 's',
-      requestedOn: at.slice(0, 10),
-      status: 'approved' as const,
-      decision: { by: 'Ada Admin', at, note: '' },
-      history: [],
+    it('takes the learner’s folds from the API, and saves new ones', async () => {
+      await loaded({ foldedRungs: { [DEFAULT_PATH_ID]: [0, 2] } });
+      expect(store.foldedRungs()).toEqual({ [DEFAULT_PATH_ID]: [0, 2] });
+
+      let save!: () => void;
+      fake.api.saveFoldedRungs.mockImplementationOnce(
+        () => new Promise<LearnerSnapshot>((done) => (save = () => done(snapshotOf(store))))
+      );
+      store.saveFoldedRungs(DEFAULT_PATH_ID, [3, 0, 3]);
+      expect(fake.api.saveFoldedRungs).toHaveBeenCalledWith(DEFAULT_PATH_ID, { rungs: [0, 3] });
+      // A reload answering before the save doesn't undo the fold.
+      fake.set(snapshotOf(store, { foldedRungs: { [DEFAULT_PATH_ID]: [0, 2] } }));
+      await store.load();
+      expect(store.foldedRungs()[DEFAULT_PATH_ID]).toEqual([0, 3]);
+      save();
     });
-    const unread = store.unreadCount();
-    fake.set(
-      snapshotOf(store, { enrolmentRequests: [request('new', recent), request('old', old)] })
-    );
-    await store.load();
-    expect(store.unreadCount()).toBe(unread + 1);
-    expect(store.notifications()[0].link).toBe('/courses/new');
+
+    it('keeps no career data in browser storage, only the role toggle', async () => {
+      await loaded({
+        celebrations: { courses: ['k8s'], rungs: ['p:1'] },
+        foldedRungs: { p: [1] },
+      });
+      store.saveFoldedRungs('p', [0]);
+      TestBed.tick();
+      const keys = Object.keys(localStorage);
+      expect(keys).toEqual(['skills-ladder.session']);
+      expect(JSON.parse(localStorage.getItem('skills-ladder.session')!)).toEqual({
+        role: store.role(),
+      });
+    });
   });
 });

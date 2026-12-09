@@ -36,6 +36,8 @@ describe('OnboardingProof', () => {
     courseRecords: {},
     enrolmentRequests: [],
     signedOff: [],
+    celebrations: { courses: [], rungs: [] },
+    foldedRungs: {},
     ...over,
   });
   let decide: ReturnType<typeof vi.spyOn>;

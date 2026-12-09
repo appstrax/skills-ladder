@@ -47,14 +47,6 @@ describe('SessionStore completion celebrations', () => {
     expect(store.pendingCelebrations()).toEqual([]);
   });
 
-  it('saves the queue so a reload still celebrates', () => {
-    const course = unfinishedCourse();
-    finishVerified(store, course);
-    TestBed.tick();
-    const saved = JSON.parse(localStorage.getItem('skills-ladder.session')!);
-    expect(saved.pendingCelebrations).toEqual([course.id]);
-  });
-
   it('clears the queue on log out', () => {
     finishVerified(store, unfinishedCourse());
     store.logOut();
@@ -133,7 +125,8 @@ describe('SessionStore company onboarding', () => {
     expect(store.careerUnlocked()).toBe(false);
   });
 
-  // Onboarding is drawn as a path tree, with the same scenes for a verified course.
+  // Onboarding is drawn as a path tree, with the same scenes for a verified course. The API
+  // queues a course's scene when it verifies it.
   it('plays each course’s scene once verified, then Kong’s once every course is', () => {
     store.hydrate(snapshotOf(store, { onboarding: sent(SEED_IDS) }));
     const [first, ...rest] = SEED_IDS;
@@ -141,6 +134,7 @@ describe('SessionStore company onboarding', () => {
       snapshotOf(store, {
         companyDone: [first],
         onboarding: { ...sent(SEED_IDS), ...sent([first], 'verified') },
+        celebrations: { courses: [first], rungs: [] },
       })
     );
     expect(store.pendingCelebrations()).toEqual([first]);
@@ -148,7 +142,11 @@ describe('SessionStore company onboarding', () => {
     expect(store.pendingRungCelebrations()).toEqual([]);
 
     store.hydrate(
-      snapshotOf(store, { companyDone: SEED_IDS, onboarding: sent(SEED_IDS, 'verified') })
+      snapshotOf(store, {
+        companyDone: SEED_IDS,
+        onboarding: sent(SEED_IDS, 'verified'),
+        celebrations: { courses: rest, rungs: [] },
+      })
     );
     rest.forEach((id) => store.markCelebrated(id));
     expect(store.pendingRungCelebrations()).toEqual([`${ONBOARDING_PATH_ID}:0`]);

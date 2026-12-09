@@ -16,6 +16,7 @@ import type {
   ProfileChange,
   RequestReview,
   ReviewQueue,
+  ScenePlayed,
   StepProof,
   SubmittedStep,
 } from '@shared/learner-api';
@@ -23,6 +24,7 @@ import type {
 import { activeOnboardingIds, findCourse, findOnboarding, findPath } from './catalogue';
 import { query, transaction, type Tx } from './db';
 import type { CheckedStepProof } from './learner-rules';
+import { tell, type NewNotification } from './notifications';
 
 // Learner progress: what each learner has done, and the requests and completions admins review.
 // Request and completion rows are never overwritten by a new submission; the latest row per
@@ -261,7 +263,7 @@ function toClaim(current: CompletionRow, history: PastDecision[]): CompletionCla
 
 /** Everything stored about one learner; an empty climb when they have no profile yet. */
 export async function snapshot(userId: number): Promise<LearnerSnapshot> {
-  const [profiles, company, signoffs, records, requests, completions, submissions] =
+  const [profiles, company, signoffs, records, requests, completions, submissions, scenes, folds] =
     await Promise.all([
       query<ProfileRow>('SELECT * FROM learner_profiles WHERE user_id = ?', [userId]),
       query<{ course_id: string }>(
@@ -279,6 +281,14 @@ export async function snapshot(userId: number): Promise<LearnerSnapshot> {
       query<RequestRow>(`${REQUEST_SELECT} WHERE r.user_id = ? ORDER BY r.id`, [userId]),
       query<CompletionRow>(`${COMPLETION_SELECT} WHERE c.user_id = ? ORDER BY c.id`, [userId]),
       query<SubmissionRow>(`${SUBMISSION_SELECT} WHERE s.user_id = ? ORDER BY s.id`, [userId]),
+      query<{ kind: 'course' | 'rung'; item_key: string }>(
+        'SELECT kind, item_key FROM learner_celebrations WHERE user_id = ? ORDER BY created_at, item_key',
+        [userId]
+      ),
+      query<{ path_id: string; rungs: number[] | string }>(
+        'SELECT path_id, rungs FROM learner_folded_rungs WHERE user_id = ? ORDER BY path_id',
+        [userId]
+      ),
     ]);
   const p = profiles[0];
   const onboarding = Object.fromEntries(
@@ -319,7 +329,55 @@ export async function snapshot(userId: number): Promise<LearnerSnapshot> {
       toRequest(current, history)
     ),
     signedOff: signoffs.map((s) => s.milestone_id),
+    celebrations: {
+      courses: scenes.filter((c) => c.kind === 'course').map((c) => c.item_key),
+      rungs: scenes.filter((c) => c.kind === 'rung').map((c) => c.item_key),
+    },
+    foldedRungs: Object.fromEntries(
+      folds.map((f) => [f.path_id, typeof f.rungs === 'string' ? JSON.parse(f.rungs) : f.rungs])
+    ),
   };
+}
+
+/**
+ * A scene has played, so no device plays it again. A course's scene queues its rung's only when
+ * it was still waiting: a second device catching up on an old copy can't queue a rung scene that
+ * has already played.
+ */
+export async function scenePlayed(userId: number, played: ScenePlayed): Promise<void> {
+  await transaction(async (tx) => {
+    const [deleted] = (await tx.execute(
+      'DELETE FROM learner_celebrations WHERE user_id = ? AND kind = ? AND item_key = ?',
+      [userId, played.kind, played.key]
+    )) as unknown as [{ affectedRows: number }];
+    if (played.queueRung && deleted.affectedRows) {
+      await tx.execute(
+        "INSERT IGNORE INTO learner_celebrations (user_id, kind, item_key) VALUES (?, 'rung', ?)",
+        [userId, played.queueRung]
+      );
+    }
+  });
+}
+
+/** Saves the rungs folded on a path, replacing what was folded there before. */
+export async function saveFoldedRungs(
+  userId: number,
+  pathId: string,
+  rungs: readonly number[]
+): Promise<void> {
+  await query(
+    `INSERT INTO learner_folded_rungs (user_id, path_id, rungs) VALUES (?, ?, ?)
+       ON DUPLICATE KEY UPDATE rungs = VALUES(rungs)`,
+    [userId, pathId, JSON.stringify(rungs)]
+  );
+}
+
+/** Queues a verified course's path tree scene, inside the transaction that verifies it. */
+async function queueCourseScene(tx: Tx, userId: number, courseId: string): Promise<void> {
+  await tx.execute(
+    "INSERT IGNORE INTO learner_celebrations (user_id, kind, item_key) VALUES (?, 'course', ?)",
+    [userId, courseId]
+  );
 }
 
 // ---- learner changes ----------------------------------------------------------------------
@@ -711,7 +769,9 @@ export async function decideRequest(
   outcome: 'approved' | 'denied',
   note: string
 ): Promise<DecisionResult> {
-  return transaction(async (tx) => {
+  // Told once the decision is saved, outside its transaction (see `notify`).
+  let notice = null as NewNotification | null;
+  const result = await transaction(async (tx): Promise<DecisionResult> => {
     const [rows] = (await tx.execute(
       `SELECT user_id, course_id, course_title, course_xp FROM enrolment_requests
         WHERE id = ? AND status = 'pending' FOR UPDATE`,
@@ -734,8 +794,19 @@ export async function decideRequest(
         [request.user_id, request.course_id, request.course_title, request.course_xp]
       );
     }
+    const title = request.course_title;
+    notice = {
+      userId: Number(request.user_id),
+      kind: 'enrolment_decision',
+      link: `/courses/${request.course_id}`,
+      ...(outcome === 'approved'
+        ? { title: 'Enrolment approved', detail: `You can start ${title} now` }
+        : { title: 'Enrolment not approved', detail: note ? `${title}: ${note}` : title }),
+    };
     return 'decided';
   });
+  if (notice) await tell(notice);
+  return result;
 }
 
 /**
@@ -748,7 +819,8 @@ export async function decideCompletion(
   outcome: 'verified' | 'rejected',
   note: string
 ): Promise<DecisionResult> {
-  return transaction(async (tx) => {
+  let notice = null as NewNotification | null;
+  const result = await transaction(async (tx): Promise<DecisionResult> => {
     const [rows] = (await tx.execute(
       `SELECT user_id, course_id FROM course_completions
         WHERE id = ? AND status = 'pending' FOR UPDATE`,
@@ -763,13 +835,14 @@ export async function decideCompletion(
         WHERE id = ?`,
       [outcome, adminId, note, completionId]
     );
+    const [records] = (await tx.execute(
+      `SELECT title, xp, progress FROM course_records
+        WHERE user_id = ? AND course_id = ? FOR UPDATE`,
+      [claim.user_id, claim.course_id]
+    )) as unknown as [{ title: string; xp: number; progress: number }[]];
+    const record = records[0];
     if (outcome === 'verified') {
-      const [records] = (await tx.execute(
-        `SELECT xp FROM course_records
-          WHERE user_id = ? AND course_id = ? AND progress < 100 FOR UPDATE`,
-        [claim.user_id, claim.course_id]
-      )) as unknown as [{ xp: number }[]];
-      if (records[0]) {
+      if (record && Number(record.progress) < 100) {
         await tx.execute(
           `UPDATE course_records SET progress = 100, finished_on = UTC_DATE()
             WHERE user_id = ? AND course_id = ?`,
@@ -778,13 +851,25 @@ export async function decideCompletion(
         // The admin holds this learner's completion lock, so nothing else races this insert.
         await ensureProfile(claim.user_id, tx);
         await tx.execute('UPDATE learner_profiles SET bonus_xp = bonus_xp + ? WHERE user_id = ?', [
-          records[0].xp,
+          record.xp,
           claim.user_id,
         ]);
+        await queueCourseScene(tx, claim.user_id, claim.course_id);
       }
     }
+    const title = record?.title ?? claim.course_id;
+    notice = {
+      userId: Number(claim.user_id),
+      kind: 'completion_decision',
+      link: `/courses/${claim.course_id}`,
+      ...(outcome === 'verified'
+        ? { title: 'Course verified', detail: `${title} is finished · +${record?.xp ?? 0} XP` }
+        : { title: 'Completion not verified', detail: `${title}: ${note}` }),
+    };
     return 'decided';
   });
+  if (notice) await tell(notice);
+  return result;
 }
 
 /**
@@ -797,7 +882,8 @@ export async function decideOnboarding(
   outcome: 'verified' | 'rejected',
   note: string
 ): Promise<DecisionResult> {
-  return transaction(async (tx) => {
+  let decided = null as { userId: number; courseId: string } | null;
+  const result = await transaction(async (tx): Promise<DecisionResult> => {
     const [rows] = (await tx.execute(
       `SELECT user_id, course_id FROM onboarding_submissions
         WHERE id = ? AND status = 'pending' FOR UPDATE`,
@@ -822,8 +908,25 @@ export async function decideOnboarding(
           COMPANY_COURSE_XP,
           claim.user_id,
         ]);
+        await queueCourseScene(tx, claim.user_id, claim.course_id);
       }
     }
+    decided = { userId: Number(claim.user_id), courseId: claim.course_id };
     return 'decided';
   });
+  if (decided) {
+    const title = (await findOnboarding(decided.courseId))?.title ?? decided.courseId;
+    await tell({
+      userId: decided.userId,
+      kind: 'onboarding_decision',
+      link: `/company-onboarding/${decided.courseId}`,
+      ...(outcome === 'verified'
+        ? {
+            title: 'Onboarding course verified',
+            detail: `${title} is done · +${COMPANY_COURSE_XP} XP`,
+          }
+        : { title: 'Onboarding proof sent back', detail: `${title}: ${note}` }),
+    });
+  }
+  return result;
 }

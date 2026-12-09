@@ -1,4 +1,4 @@
-import { AppNotification, SessionUser } from '../models';
+import { SessionUser } from '../models';
 
 // Placeholder signed-in user. Swap for the auth/profile API later.
 export const MOCK_USER: SessionUser = {
@@ -15,6 +15,3 @@ export const MOCK_USER: SessionUser = {
   streakDays: 0,
   bestStreak: 0,
 };
-
-// No notifications yet. Swap for a notifications API later.
-export const MOCK_NOTIFICATIONS: AppNotification[] = [];

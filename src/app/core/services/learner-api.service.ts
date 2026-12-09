@@ -2,10 +2,12 @@ import { inject, Injectable } from '@angular/core';
 
 import type {
   ChoosePath,
+  FoldedRungs,
   LearnerSnapshot,
   NewCompletionProof,
   NewOnboardingSubmission,
   ProfileChange,
+  ScenePlayed,
 } from '@shared/learner-api';
 
 import { ApiClient } from './api-client';
@@ -24,6 +26,16 @@ export class LearnerApiService {
 
   async updateProfile(change: ProfileChange): Promise<LearnerSnapshot> {
     return (await this.api.sendJson<Reply>('PATCH', `${BASE}/profile`, change)).snapshot;
+  }
+
+  /** A path tree scene has played, so no device plays it again. */
+  async scenePlayed(played: ScenePlayed): Promise<LearnerSnapshot> {
+    return (await this.api.sendJson<Reply>('POST', `${BASE}/celebrations/played`, played)).snapshot;
+  }
+
+  async saveFoldedRungs(pathId: string, folds: FoldedRungs): Promise<LearnerSnapshot> {
+    const url = `${BASE}/folds/${encodeURIComponent(pathId)}`;
+    return (await this.api.sendJson<Reply>('PUT', url, folds)).snapshot;
   }
 
   async choosePath(input: ChoosePath): Promise<LearnerSnapshot> {

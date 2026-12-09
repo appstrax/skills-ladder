@@ -1,7 +1,15 @@
 import { query } from './db';
 
 export type NotificationKind =
-  'mentor_request' | 'mentor_response' | 'question' | 'answer' | 'recommendation' | 'mentor_joined';
+  | 'mentor_request'
+  | 'mentor_response'
+  | 'question'
+  | 'answer'
+  | 'recommendation'
+  | 'mentor_joined'
+  | 'enrolment_decision'
+  | 'completion_decision'
+  | 'onboarding_decision';
 
 export interface Notification {
   id: number;
@@ -50,6 +58,19 @@ export async function notify(input: NewNotification): Promise<void> {
     clip(input.link, 200),
   ];
   await query(sql, params);
+}
+
+/**
+ * Sends a notification for a change that has already been saved. A failure here is logged, not
+ * thrown: the change itself worked, and a 500 would make the user retry something that succeeded.
+ */
+export async function tell(input: NewNotification): Promise<void> {
+  try {
+    await notify(input);
+  } catch (error) {
+    const { name, code } = error as Error & { code?: string };
+    console.error('Notification failed:', input.kind, `user ${input.userId}`, name, code ?? '');
+  }
 }
 
 /** A user's notifications, newest first. */

@@ -1,4 +1,4 @@
-import type { OnboardingStep } from '@shared/catalogue';
+import { MAX_RUNGS, type OnboardingStep } from '@shared/catalogue';
 import {
   CERTIFICATE_TYPES,
   FEED_XP,
@@ -6,8 +6,10 @@ import {
   MAX_DAILY_XP,
   SCREENSHOT_TYPES,
   type ChoosePath,
+  type FoldedRungs,
   type NewCompletionProof,
   type ProfileChange,
+  type ScenePlayed,
   type StepProof,
 } from '@shared/learner-api';
 
@@ -209,4 +211,34 @@ export function checkNote(input: unknown, required: boolean): Checked<string> {
   if (required && !note)
     return fail('Say what’s wrong, so the learner knows what to send instead.');
   return ok(note);
+}
+
+/** Path ids fit the 64 characters their columns hold. */
+export const isPathId = (v: unknown): v is string => isId(v) && v.length <= 64;
+const isRungIndex = (v: unknown): v is number => isWhole(v, 0, MAX_RUNGS - 1);
+/** A finished rung's scene: `<path id>:<rung index>`. */
+const isRungKey = (v: unknown): v is string => {
+  if (typeof v !== 'string') return false;
+  const at = v.lastIndexOf(':');
+  return isPathId(v.slice(0, at)) && /^\d+$/.test(v.slice(at + 1)) && isRungIndex(+v.slice(at + 1));
+};
+
+export function checkScenePlayed(input: unknown): Checked<ScenePlayed> {
+  const b = asBody(input);
+  const { kind, key, queueRung } = b;
+  if (kind === 'course' && isId(key)) {
+    if (queueRung === undefined) return ok({ kind, key });
+    if (isRungKey(queueRung)) return ok({ kind, key, queueRung });
+  }
+  // Only a course's scene can queue its rung's.
+  if (kind === 'rung' && isRungKey(key) && queueRung === undefined) return ok({ kind, key });
+  return fail('Invalid scene.');
+}
+
+export function checkFoldedRungs(input: unknown): Checked<FoldedRungs> {
+  const { rungs } = asBody(input);
+  if (!Array.isArray(rungs) || rungs.length > MAX_RUNGS || !rungs.every(isRungIndex)) {
+    return fail('Invalid folds.');
+  }
+  return ok({ rungs: [...new Set(rungs)].sort((a, b) => a - b) });
 }

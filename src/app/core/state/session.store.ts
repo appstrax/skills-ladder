@@ -23,19 +23,12 @@ import {
 import { DEFAULT_PATH_ID } from '../data/career-paths.data';
 import { CHARACTERS } from '../data/characters.data';
 import { ONBOARDING_PATH_ID } from '../data/company-courses.data';
-import { MOCK_NOTIFICATIONS, MOCK_USER } from '../data/session.data';
-import {
-  AppNotification,
-  CourseRecord,
-  EnrolmentRequest,
-  PathCourse,
-  SessionUser,
-} from '../models';
+import { MOCK_USER } from '../data/session.data';
+import { CourseRecord, EnrolmentRequest, PathCourse, SessionUser } from '../models';
 import { ApiError } from '../services/api-client';
 import { CareerPathsService } from '../services/career-paths.service';
 import { CourseCatalogueService } from '../services/course-catalogue.service';
 import { LearnerApiService } from '../services/learner-api.service';
-import { latestDecisionAt, newsSince } from '../utils/learner-news.util';
 import {
   currentRungIndex,
   forLearner,
@@ -49,12 +42,9 @@ import { ToastService } from '../../shared/components/toast/toast.service';
 
 // The learner's progress lives on the API, so admins can review it and their decisions reach the
 // learner. This store holds the signed-in learner's copy: changes show at once and are sent to
-// the API, whose answer then replaces the copy. Only this browser's view choices stay local.
+// the API, whose answer then replaces the copy. Only the role toggle stays in this browser.
 
 const STORAGE_KEY = 'skills-ladder.session';
-
-/** How far back a first visit from a browser announces decisions: a week. */
-const NEWS_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type { UserRole };
 
@@ -92,10 +82,12 @@ interface SessionState {
   courseRecords: Record<string, CourseRecord>;
   /** Ids of milestones a manager has signed off. */
   signedOff: string[];
-  /** Courses verified since the learner last looked, waiting for their path tree animation. */
+  /** Verified courses waiting for their path tree animation, on whichever device opens next. */
   pendingCelebrations: string[];
   /** Rungs (`<pathId>:<rungIndex>`) finished by a celebrated course, waiting for their scene. */
   pendingRungCelebrations: string[];
+  /** Rung indexes folded per path; a path missing here folds its finished rungs. */
+  foldedRungs: Record<string, number[]>;
   /** The latest enrolment request per course. */
   enrolmentRequests: EnrolmentRequest[];
   onboarded: boolean;
@@ -107,19 +99,10 @@ interface SessionState {
   weeklyDoneOn: string | null;
   /** XP earned on top of lifetime XP: onboarding, challenges, reviews and verified courses. */
   bonusXp: number;
-  /**
-   * Per account, the newest decision time (API clock) this browser has seen, so only newer
-   * decisions are announced. Absent before the account's first sync here.
-   */
-  syncedAt: Record<string, string>;
-  notifications: AppNotification[];
 }
 
-/** What this browser keeps between visits: view choices, never progress. */
-type PersistedSession = Pick<
-  SessionState,
-  'role' | 'pendingCelebrations' | 'pendingRungCelebrations' | 'syncedAt'
->;
+/** What this browser keeps between visits: the role toggle, never career data. */
+type PersistedSession = Pick<SessionState, 'role'>;
 
 function readPersisted(): Partial<PersistedSession> {
   try {
@@ -145,6 +128,9 @@ const EMPTY_PROGRESS = {
   characterId: null,
   weeklyDoneOn: null,
   bonusXp: 0,
+  pendingCelebrations: [],
+  pendingRungCelebrations: [],
+  foldedRungs: {},
 } satisfies Partial<SessionState>;
 
 const persisted = readPersisted();
@@ -155,14 +141,6 @@ const initialState: SessionState = {
   accountId: null,
   accountRole: 'employee',
   role: persisted.role ?? 'employee',
-  pendingCelebrations: Array.isArray(persisted.pendingCelebrations)
-    ? persisted.pendingCelebrations
-    : [],
-  pendingRungCelebrations: Array.isArray(persisted.pendingRungCelebrations)
-    ? persisted.pendingRungCelebrations.filter((k) => typeof k === 'string')
-    : [],
-  syncedAt: persisted.syncedAt ?? {},
-  notifications: MOCK_NOTIFICATIONS,
 };
 
 /** The signed-in learner: identity, chosen path, onboarding and XP. */
@@ -227,7 +205,6 @@ export const SessionStore = signalStore(
         nextStage: computed(
           () => milestones().find((m) => !store.signedOff().includes(m.id)) ?? null
         ),
-        unreadCount: computed(() => store.notifications().filter((n) => n.unread).length),
       };
     }
   ),
@@ -239,13 +216,13 @@ export const SessionStore = signalStore(
       api = inject(LearnerApiService),
       toast = inject(ToastService)
     ) => {
-      const titleOf = (courseId: string): string =>
-        store.courseRecords()[courseId]?.title ??
-        catalogue.byId(courseId)?.title ??
-        catalogue.onboarding().find((c) => c.id === courseId)?.title ??
-        'your course';
+      // Scenes played and folds saved that the API hasn't answered yet. Every snapshot keeps them
+      // over its own copy, so a reload racing the save can't replay a scene or undo a fold.
+      const playing = { courses: new Set<string>(), rungs: new Set<string>() };
+      const queuing = new Set<string>();
+      const folding = new Map<string, number[]>();
 
-      /** Takes the API's copy of the learner's progress, and announces decisions made since. */
+      /** Takes the API's copy of the learner's progress. */
       // Replies can arrive out of order (each change is its own request, and focus reloads too).
       // Every call is numbered when sent; a reply older than one already shown is dropped, so it
       // can't undo newer changes, and a reply for an account that has since signed out is too.
@@ -259,11 +236,7 @@ export const SessionStore = signalStore(
         ticket.account === store.accountId() && ticket.n > shown;
 
       const hydrate = (snapshot: LearnerSnapshot): void => {
-        const key = String(store.accountId() ?? 'guest');
-        const seen = store.syncedAt()[key];
-        // A first visit from this browser still hears about the past week's decisions.
-        const since = seen ?? new Date(Date.now() - NEWS_WINDOW_MS).toISOString();
-        const { notices, celebrate } = newsSince(snapshot, since, titleOf);
+        const rungs = [...new Set([...snapshot.celebrations.rungs, ...queuing])];
         patchState(store, {
           loaded: true,
           pathId: snapshot.pathId ?? DEFAULT_PATH_ID,
@@ -280,21 +253,11 @@ export const SessionStore = signalStore(
           // The API keeps the date the challenge was last completed; here it counts as that week.
           weeklyDoneOn: snapshot.dailyDoneOn ? weekOfDay(snapshot.dailyDoneOn) : null,
           bonusXp: snapshot.bonusXp,
-          // Never backwards, or the next sync would announce the same decisions again.
-          syncedAt: {
-            ...store.syncedAt(),
-            [key]: [seen ?? '', latestDecisionAt(snapshot)].sort().at(-1)!,
-          },
-          pendingCelebrations: [...new Set([...store.pendingCelebrations(), ...celebrate])],
-          notifications: [
-            ...notices.map((n, i) => ({
-              ...n,
-              id: `notice-${Date.now().toString(36)}-${i}`,
-              icon: 'message' as const,
-              unread: true,
-            })),
-            ...store.notifications(),
-          ],
+          pendingCelebrations: snapshot.celebrations.courses.filter(
+            (id) => !playing.courses.has(id)
+          ),
+          pendingRungCelebrations: rungs.filter((key) => !playing.rungs.has(key)),
+          foldedRungs: { ...snapshot.foldedRungs, ...Object.fromEntries(folding) },
         });
       };
 
@@ -324,6 +287,24 @@ export const SessionStore = signalStore(
       };
       const sendProfile = (change: ProfileChange): void => send(() => api.updateProfile(change));
 
+      /**
+       * Sends a scene played or a fold, which the store already shows. A failure isn't worth a
+       * toast: it stays as shown here until the next reload. `settled` runs once it's answered.
+       */
+      const sendQuietly = (call: () => Promise<LearnerSnapshot>, settled: () => void): void => {
+        if (!store.accountId()) return settled();
+        numbered(call)
+          .then(apply)
+          .catch(() => undefined)
+          .finally(settled);
+      };
+      const forgetUnsent = (): void => {
+        playing.courses.clear();
+        playing.rungs.clear();
+        queuing.clear();
+        folding.clear();
+      };
+
       /** Sends a change that needs the API's answer first; resolves to an error message or null. */
       const ask = async (call: () => Promise<LearnerSnapshot>): Promise<string | null> => {
         try {
@@ -347,6 +328,7 @@ export const SessionStore = signalStore(
         },
         /** The account signed out or its session ended: nothing of theirs stays on screen. */
         forgetAccount(): void {
+          forgetUnsent();
           patchState(store, { ...EMPTY_PROGRESS, accountId: null, accountRole: 'employee' });
         },
         /** Switches an admin account to the admin view; does nothing for employees. */
@@ -399,19 +381,64 @@ export const SessionStore = signalStore(
             rungDone = ri >= 0 && rungState(store.courseRecords(), path.rungs[ri]) === 'done';
             key = `${path.id}:${ri}`;
           }
+          // Only a course still waiting queues its rung: one played elsewhere already did.
+          const queue = rungDone && store.pendingCelebrations().includes(courseId);
           patchState(store, {
             pendingCelebrations: store.pendingCelebrations().filter((id) => id !== courseId),
             pendingRungCelebrations:
-              rungDone && !store.pendingRungCelebrations().includes(key)
+              queue && !store.pendingRungCelebrations().includes(key)
                 ? [...store.pendingRungCelebrations(), key]
                 : store.pendingRungCelebrations(),
           });
+          playing.courses.add(courseId);
+          if (queue) queuing.add(key);
+          sendQuietly(
+            () =>
+              api.scenePlayed({
+                kind: 'course',
+                key: courseId,
+                ...(queue ? { queueRung: key } : {}),
+              }),
+            () => {
+              playing.courses.delete(courseId);
+              queuing.delete(key);
+              // A reload sent after this one may have read the API before it was saved.
+              patchState(store, {
+                pendingCelebrations: store.pendingCelebrations().filter((id) => id !== courseId),
+              });
+            }
+          );
         },
         /** The rung's path tree scene has played (or was skipped, or no longer applies). */
         markRungCelebrated(key: string): void {
-          patchState(store, {
-            pendingRungCelebrations: store.pendingRungCelebrations().filter((k) => k !== key),
-          });
+          const drop = () =>
+            patchState(store, {
+              pendingRungCelebrations: store.pendingRungCelebrations().filter((k) => k !== key),
+            });
+          drop();
+          playing.rungs.add(key);
+          sendQuietly(
+            () => api.scenePlayed({ kind: 'rung', key }),
+            () => {
+              playing.rungs.delete(key);
+              drop();
+            }
+          );
+        },
+        /** Saves the rungs folded on a path, for every device. */
+        saveFoldedRungs(pathId: string, rungs: readonly number[]): void {
+          const folded = [...new Set(rungs)].sort((a, b) => a - b);
+          patchState(store, { foldedRungs: { ...store.foldedRungs(), [pathId]: folded } });
+          folding.set(pathId, folded);
+          sendQuietly(
+            () => api.saveFoldedRungs(pathId, { rungs: folded }),
+            () => {
+              // A later fold of the same path is still on its way; it settles that one.
+              if (folding.get(pathId) !== folded) return;
+              folding.delete(pathId);
+              patchState(store, { foldedRungs: { ...store.foldedRungs(), [pathId]: folded } });
+            }
+          );
         },
         /** Asks an admin for a course. Resolves to an error message, or null when it was sent. */
         requestEnrolment(request: {
@@ -476,12 +503,8 @@ export const SessionStore = signalStore(
         },
         /** Clears this browser's copy on sign out. The progress itself stays on the API. */
         logOut(): void {
-          patchState(store, {
-            ...EMPTY_PROGRESS,
-            role: 'employee',
-            pendingCelebrations: [],
-            pendingRungCelebrations: [],
-          });
+          forgetUnsent();
+          patchState(store, { ...EMPTY_PROGRESS, role: 'employee' });
         },
         /** Records this week's challenge; XP is only awarded the first time each week. */
         completeWeeklyChallenge(xp: number): boolean {
@@ -500,23 +523,13 @@ export const SessionStore = signalStore(
           patchState(store, { bonusXp: store.bonusXp() + FEED_XP[action] });
           sendProfile({ feedXp: action });
         },
-        markNotificationsRead(): void {
-          patchState(store, {
-            notifications: store.notifications().map((n) => ({ ...n, unread: false })),
-          });
-        },
       };
     }
   ),
   withHooks({
     onInit(store) {
       effect(() => {
-        const snapshot: PersistedSession = {
-          role: store.role(),
-          pendingCelebrations: store.pendingCelebrations(),
-          pendingRungCelebrations: store.pendingRungCelebrations(),
-          syncedAt: store.syncedAt(),
-        };
+        const snapshot: PersistedSession = { role: store.role() };
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
         } catch {

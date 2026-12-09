@@ -10,12 +10,23 @@ interface NotificationsState {
   items: ServerNotification[];
 }
 
+/** Mentor notifications that are about people; the rest (questions, decisions) are messages. */
+const PEOPLE_KINDS = new Set([
+  'mentor_request',
+  'mentor_response',
+  'recommendation',
+  'mentor_joined',
+]);
+
 /** Which bell icon a server notification gets. */
 function iconFor(kind: string): AppNotification['icon'] {
-  return kind === 'question' || kind === 'answer' ? 'message' : 'people';
+  return PEOPLE_KINDS.has(kind) ? 'people' : 'message';
 }
 
-/** Notifications stored on the server (mentor requests, questions, answers, recommendations). */
+/**
+ * The account's notifications, stored on the server: mentor requests, questions, answers and
+ * recommendations, and admin decisions on the learner's requests, completions and onboarding.
+ */
 export const NotificationsStore = signalStore(
   { providedIn: 'root' },
   withState<NotificationsState>({ items: [] }),

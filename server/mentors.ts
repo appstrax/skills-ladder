@@ -19,7 +19,7 @@ import {
 } from '@shared/mentor-rules';
 
 import { pool, query } from './db';
-import { notify } from './notifications';
+import { tell } from './notifications';
 
 /** A rule the request broke. `status` is the HTTP status the route answers with. */
 export class MentorError extends Error {
@@ -216,19 +216,6 @@ export async function removeProfile(userId: number, profileId: number): Promise<
       [profileId]
     );
   });
-}
-
-/**
- * Sends a notification for a change that has already been saved. A failure here is logged, not
- * thrown: the change itself worked, and a 500 would make the user retry something that succeeded.
- */
-async function tell(input: Parameters<typeof notify>[0]): Promise<void> {
-  try {
-    await notify(input);
-  } catch (error) {
-    const { name, code } = error as Error & { code?: string };
-    console.error('Notification failed:', input.kind, `user ${input.userId}`, name, code ?? '');
-  }
 }
 
 async function inTransaction<T>(work: (c: PoolConnection) => Promise<T>): Promise<T> {

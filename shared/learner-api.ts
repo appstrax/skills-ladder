@@ -144,6 +144,34 @@ export interface LearnerSnapshot {
   /** The latest request per course. */
   enrolmentRequests: EnrolmentRequest[];
   signedOff: string[];
+  /** Path tree scenes waiting to play on whichever device opens My Path next. */
+  celebrations: Celebrations;
+  /**
+   * The rungs folded on each path the learner has folded or unfolded anything on, by path id.
+   * A path missing here starts with its finished rungs folded.
+   */
+  foldedRungs: Record<string, number[]>;
+}
+
+/** Scenes waiting to play: verified course ids, and finished rungs as `<path id>:<rung index>`. */
+export interface Celebrations {
+  courses: string[];
+  rungs: string[];
+}
+
+/**
+ * A scene has played (or was skipped), so it won't play again on any device. A course's scene
+ * that finished its rung queues the rung's own scene with `queueRung`.
+ */
+export interface ScenePlayed {
+  kind: 'course' | 'rung';
+  key: string;
+  queueRung?: string;
+}
+
+/** The rungs folded on one path, replacing what was folded before. */
+export interface FoldedRungs {
+  rungs: number[];
 }
 
 /** Profile fields a learner sets themselves. Omitted fields stay as they are. */

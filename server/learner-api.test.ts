@@ -90,6 +90,8 @@ describe('learner progress API', () => {
       courseRecords: {},
       enrolmentRequests: [],
       signedOff: [],
+      celebrations: { courses: [], rungs: [] },
+      foldedRungs: {},
     });
   });
 

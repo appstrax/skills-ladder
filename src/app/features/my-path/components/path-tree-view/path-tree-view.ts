@@ -38,7 +38,7 @@ import {
 } from '../../utils/celebration.util';
 import { glideOffsets, Point } from '../../utils/glide.util';
 import { buildTree } from '../../utils/path-tree.util';
-import { initialFolded, readFolded, writeFolded } from '../../utils/rung-fold.util';
+import { initialFolded } from '../../utils/rung-fold.util';
 import { CompletionCelebration } from '../completion-celebration/completion-celebration';
 import { NodeDot } from '../node-dot/node-dot';
 import { BarrelTarget, barrelTarget, RungCelebration } from '../rung-celebration/rung-celebration';
@@ -129,10 +129,21 @@ export class PathTreeView {
       .filter((k) => k.startsWith(prefix))
       .map((k) => Number(k.slice(prefix.length)));
   });
-  /** Folded rung indexes as the viewer left them; reseeded only for another path. */
+  /**
+   * The learner's saved folds for this path, as a key: a computed, so an equal copy from a reload
+   * doesn't reseed the folds, while a fold saved on another device does.
+   */
+  private readonly savedFolds = computed(() => {
+    const saved = this.session.foldedRungs()[this.path().id];
+    return `${this.path().id}:${saved ? saved.join(',') : 'none'}`;
+  });
+  /** Folded rung indexes as the learner left them, on any device; reseeded for another path. */
   private readonly folded = linkedSignal({
-    source: () => this.path().id,
-    computation: (id) => untracked(() => initialFolded(this.tree(), readFolded(id), [])),
+    source: this.savedFolds,
+    computation: () =>
+      untracked(() =>
+        initialFolded(this.tree(), this.session.foldedRungs()[this.path().id] ?? null, [])
+      ),
   });
   /** Rungs held open so their scenes can be seen: Kong's, or a course's still to play. */
   private readonly heldOpen = computed(() => {
@@ -223,7 +234,7 @@ export class PathTreeView {
 
   private setFolded(folded: Set<number>): void {
     this.folded.set(folded);
-    writeFolded(this.path().id, folded);
+    this.session.saveFoldedRungs(this.path().id, [...folded]);
   }
 
   look(c: TreeCourseNode): ProgressState {

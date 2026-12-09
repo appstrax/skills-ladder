@@ -3,13 +3,17 @@ import { Router, type Response } from 'express';
 import { MAX_ONBOARDING_STEPS } from '@shared/catalogue';
 import { MAX_CERTIFICATE_BYTES } from '@shared/learner-api';
 
+import { findPath } from '../catalogue';
 import {
   checkChoosePath,
+  checkFoldedRungs,
   checkOnboardingProof,
   checkProfile,
   checkProof,
   checkRequest,
+  checkScenePlayed,
   isId,
+  isPathId,
   type Checked,
 } from '../learner-rules';
 import {
@@ -20,6 +24,8 @@ import {
   LearnerRuleError,
   onboardingScreenshot,
   requestEnrolment,
+  saveFoldedRungs,
+  scenePlayed,
   snapshot,
   startCourse,
   submitCompletion,
@@ -71,6 +77,25 @@ export function learnerRouter(): Router {
       return;
     }
     await updateProfile(currentUser(res).id, change.value);
+    await sendSnapshot(res);
+  });
+
+  router.post('/celebrations/played', requireCsrf, async (req, res) => {
+    const played = checkScenePlayed(req.body);
+    if (!passed(res, played)) return;
+    await scenePlayed(currentUser(res).id, played.value);
+    await sendSnapshot(res);
+  });
+
+  router.put('/folds/:pathId', requireCsrf, async (req, res) => {
+    const pathId = req.params['pathId'];
+    const folds = checkFoldedRungs(req.body);
+    if (!isPathId(pathId)) return void res.status(400).json({ errors: { form: 'Invalid path.' } });
+    if (!passed(res, folds)) return;
+    if (!(await findPath(pathId))) {
+      return void res.status(404).json({ errors: { form: 'That path is gone.' } });
+    }
+    await saveFoldedRungs(currentUser(res).id, pathId, folds.value.rungs);
     await sendSnapshot(res);
   });
 

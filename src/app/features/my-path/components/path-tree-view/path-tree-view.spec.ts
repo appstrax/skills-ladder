@@ -5,7 +5,7 @@ import { DEFAULT_PATH_ID } from '../../../../core/data/career-paths.data';
 import { PathCourse } from '../../../../core/models';
 import { CareerPathsService } from '../../../../core/services/career-paths.service';
 import { SessionStore } from '../../../../core/state/session.store';
-import { finishVerified } from '../../../../core/state/session.store.testing';
+import { finishVerified, snapshotOf } from '../../../../core/state/session.store.testing';
 import { TreeContext } from '../../models/path-tree.model';
 import { CelebrationScheduler } from '../../services/celebration-scheduler';
 import { rungSceneMs } from '../../utils/celebration.util';
@@ -165,6 +165,21 @@ describe('PathTreeView folding', () => {
     expect(again.tree.isFolded(ri)).toBe(true);
     again.tree.toggleRung(ri);
     expect(again.tree.isFolded(ri)).toBe(false);
+  });
+
+  // Folds are saved to the learner's account, so they're the same on every device.
+  it('saves folds to the account, and takes folds saved on another device', async () => {
+    const session = TestBed.inject(SessionStore);
+    const save = vi.spyOn(session, 'saveFoldedRungs');
+    const { fixture, tree } = await render();
+    const open = tree.tree().find((r) => r.state !== 'done')!.index;
+    tree.toggleRung(open);
+    expect(save).toHaveBeenLastCalledWith(DEFAULT_PATH_ID, [0, open]);
+
+    // Another device unfolded everything; the next reload brings that here.
+    session.hydrate(snapshotOf(session, { foldedRungs: { [DEFAULT_PATH_ID]: [] } }));
+    await fixture.whenStable();
+    expect(tree.tree().every((r) => !tree.isFolded(r.index))).toBe(true);
   });
 
   it('shows every rung open while editing', async () => {

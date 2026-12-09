@@ -1,7 +1,6 @@
 import type { LearnerSnapshot } from '@shared/learner-api';
 
 import { PathCourse } from '../models';
-import { latestDecisionAt } from '../utils/learner-news.util';
 import { xpFor } from '../utils/tier.util';
 import { SessionStore } from './session.store';
 
@@ -23,26 +22,28 @@ export function snapshotOf(store: Store, over: Partial<LearnerSnapshot> = {}): L
     courseRecords: store.courseRecords(),
     enrolmentRequests: store.enrolmentRequests(),
     signedOff: store.signedOff(),
+    celebrations: { courses: store.pendingCelebrations(), rungs: store.pendingRungCelebrations() },
+    foldedRungs: store.foldedRungs(),
     ...over,
   };
 }
 
 /**
  * Test helper: an admin verifies the learner's completion of `course`, and the learner's next
- * sync brings it in, the only way a course gets finished.
+ * sync brings it in, the only way a course gets finished. Like the API, verifying queues the
+ * course's path tree scene.
  */
 export function finishVerified(store: Store, course: PathCourse): void {
   if (store.courseRecords()[course.id]?.progress === 100) return;
-  // A first sync, so the verification below counts as news.
-  store.hydrate(snapshotOf(store));
   const xp = xpFor(course.weight);
-  // Strictly after any decision already synced, or a second call in the same millisecond
-  // wouldn't count as news.
-  const synced = Date.parse(latestDecisionAt(snapshotOf(store))) || 0;
-  const later = new Date(Math.max(Date.now() + 60_000, synced + 1)).toISOString();
+  const later = new Date(Date.now() + 60_000).toISOString();
   store.hydrate(
     snapshotOf(store, {
       bonusXp: store.bonusXp() + xp,
+      celebrations: {
+        courses: [...store.pendingCelebrations(), course.id],
+        rungs: store.pendingRungCelebrations(),
+      },
       courseRecords: {
         ...store.courseRecords(),
         [course.id]: {
