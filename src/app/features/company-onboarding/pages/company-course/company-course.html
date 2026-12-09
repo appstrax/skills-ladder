@@ -1,49 +1,100 @@
 <div class="page stack">
   <a
-    class="head-link back"
-    routerLink="/company-onboarding"
-    ><app-icon
+    class="btn-page-secondary back"
+    routerLink="/company-onboarding">
+    <app-icon
       name="arrow-left"
-      [size]="14" />Company onboarding</a
-  >
+      [size]="16" />Company onboarding
+  </a>
 
   @if (course(); as c) {
     <header class="head">
-      <span class="head-icon"
+      <span
+        class="head-icon"
+        aria-hidden="true"
         ><app-icon
           [name]="c.icon"
           [size]="28"
       /></span>
       <div class="stack head-text">
-        <span class="eyebrow">Company onboarding · {{ c.minutes }} min · +{{ c.xp }} XP</span>
+        <span class="eyebrow">FDE Foundation</span>
         <h1 class="page-title">{{ c.title }}</h1>
-        <p class="lead">{{ c.summary }}</p>
+        <p class="muted lead">{{ c.summary }}</p>
+        <div class="row wrap facts">
+          <span class="pill">{{ c.minutes }} min</span>
+          <span class="pill"
+            >{{ c.steps.length }} {{ c.steps.length === 1 ? 'step' : 'steps' }}</span
+          >
+          <span class="pill">+{{ c.xp }} XP</span>
+        </div>
       </div>
     </header>
 
-    <section class="card stack lessons-card">
-      <div class="row">
-        <span class="card-title">Lessons</span>
-        <span class="caption ml-auto tabular"
-          >{{ lessonsDone() }} of {{ c.lessons.length }} done</span
-        >
-      </div>
-      <app-progress-bar
-        [height]="10"
-        [value]="(lessonsDone() / c.lessons.length) * 100" />
+    @switch (status()) {
+      @case ('waiting') {
+        <p
+          class="banner"
+          role="status">
+          <app-icon
+            name="clock"
+            [size]="18" />
+          <span
+            >Sent {{ claim()!.submittedAt | date: 'd MMM' }}. An admin is checking your proof; the
+            {{ c.xp }} XP is added once it's verified.</span
+          >
+        </p>
+      }
+      @case ('verified') {
+        <p
+          class="banner banner--done"
+          role="status">
+          <app-icon
+            name="check"
+            [size]="18"
+            [strokeWidth]="3" />
+          <span>
+            @if (claim()?.review; as r) {
+              Verified by {{ r.by }} on {{ r.at | date: 'd MMM' }}. +{{ c.xp }} XP.
+            } @else {
+              Done before onboarding asked for proof, so there's nothing sent to show. +{{ c.xp }}
+              XP.
+            }
+          </span>
+        </p>
+      }
+      @case ('sent-back') {
+        <div
+          class="banner banner--back"
+          role="alert">
+          <app-icon
+            name="message"
+            [size]="18" />
+          <div class="stack">
+            <strong>{{ claim()!.review!.by }} sent this back</strong>
+            <span>{{ claim()!.review!.note }}</span>
+            <span class="caption">Fix the steps below and send them again.</span>
+          </div>
+        </div>
+      }
+    }
 
-      <ol class="lessons">
-        @for (l of c.lessons; track l; let i = $index) {
-          <li>
-            <button
-              type="button"
-              class="lesson"
-              [class.is-done]="isTicked(i)"
-              [attr.aria-pressed]="isTicked(i)"
-              [disabled]="done()"
-              (click)="toggle(i)">
-              <span class="lesson-box">
-                @if (isTicked(i)) {
+    <form
+      class="stack"
+      novalidate
+      (submit)="$event.preventDefault(); send()">
+      <ol class="steps">
+        @for (step of c.steps; track step.id; let i = $index) {
+          @let d = draft(step.id);
+          @let error = showErrors() ? stepErrors()[step.id] : null;
+          <li
+            class="card step"
+            [class.has-error]="error">
+            <div class="step-head">
+              <span
+                class="step-number"
+                [class.is-done]="status() === 'verified'"
+                aria-hidden="true">
+                @if (status() === 'verified') {
                   <app-icon
                     name="check"
                     [size]="14"
@@ -52,36 +103,137 @@
                   {{ i + 1 }}
                 }
               </span>
-              <span>{{ l }}</span>
-            </button>
+              <div class="stack step-text">
+                <h2 class="step-title">{{ step.title }}</h2>
+                @if (step.instructions) {
+                  <p class="muted step-instructions">{{ step.instructions }}</p>
+                }
+              </div>
+              <span class="pill pill--outline proof-kind">{{ proofLabel[step.proof] }}</span>
+            </div>
+
+            <div class="expected">
+              <span class="field-label">What to send</span>
+              <p>{{ step.expected }}</p>
+            </div>
+
+            @if (editing()) {
+              @switch (step.proof) {
+                @case ('confirm') {
+                  <label class="row confirm">
+                    <input
+                      type="checkbox"
+                      [checked]="d.confirmed"
+                      (change)="update(step.id, { confirmed: $any($event.target).checked })" />
+                    I’ve done this
+                  </label>
+                }
+                @case ('link') {
+                  <label class="field">
+                    <span class="sr-only">Link for {{ step.title }}</span>
+                    <input
+                      type="url"
+                      class="input"
+                      placeholder="https://…"
+                      [value]="d.url"
+                      (input)="update(step.id, { url: $any($event.target).value })" />
+                  </label>
+                }
+                @case ('screenshot') {
+                  <div class="row wrap shot-pick">
+                    @if (d.preview) {
+                      <img
+                        class="shot"
+                        [src]="d.preview"
+                        [alt]="'Your screenshot for ' + step.title" />
+                    }
+                    <label class="btn-page-secondary file-button">
+                      <app-icon
+                        name="plus"
+                        [size]="14" />{{ d.file ? 'Choose another' : 'Choose a screenshot' }}
+                      <input
+                        #shot
+                        type="file"
+                        class="sr-only"
+                        accept="image/png,image/jpeg"
+                        (change)="pickScreenshot(step.id, shot)" />
+                    </label>
+                    @if (d.file) {
+                      <span class="caption">{{ d.file.name }}</span>
+                    } @else {
+                      <span class="caption">PNG or JPEG, up to 1 MB</span>
+                    }
+                  </div>
+                }
+              }
+              @if (error) {
+                <p
+                  class="step-error"
+                  role="alert">
+                  {{ error }}
+                </p>
+              }
+            } @else if (sentFor(step.id); as sent) {
+              <div class="sent">
+                <span class="field-label">You sent</span>
+                @switch (sent.proof.kind) {
+                  @case ('confirm') {
+                    <span class="row sent-confirm">
+                      <app-icon
+                        name="check"
+                        [size]="14"
+                        [strokeWidth]="3" />Confirmed
+                    </span>
+                  }
+                  @case ('link') {
+                    <a
+                      class="sent-link"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      [href]="$any(sent.proof).url"
+                      >{{ $any(sent.proof).url }}</a
+                    >
+                  }
+                  @case ('screenshot') {
+                    <a
+                      target="_blank"
+                      rel="noopener"
+                      [href]="screenshotUrl(step.id)">
+                      <img
+                        class="shot"
+                        [src]="screenshotUrl(step.id)"
+                        [alt]="'Your screenshot for ' + step.title" />
+                    </a>
+                  }
+                }
+              </div>
+            }
           </li>
         }
       </ol>
 
-      @if (done()) {
-        <div class="row wrap foot">
-          <span class="pill pill--success">Completed</span>
-          <a
-            class="btn-page-secondary"
-            routerLink="/company-onboarding"
-            >Back to onboarding</a
-          >
-        </div>
-      } @else {
+      @if (editing()) {
         <div class="row wrap foot">
           <button
-            type="button"
+            type="submit"
             class="btn-page"
-            [disabled]="!allTicked()"
-            (click)="complete()">
-            Complete course
+            [disabled]="sending()">
+            {{ status() === 'sent-back' ? 'Send again' : 'Send for review' }}
           </button>
-          @if (!allTicked()) {
-            <span class="caption">Tick off every lesson to complete the course.</span>
-          }
+          <span class="caption tabular"
+            >{{ readyCount() }} of {{ c.steps.length }} steps ready. An admin checks your proof and
+            adds the XP.</span
+          >
         </div>
+        @if (sendError(); as e) {
+          <p
+            class="step-error"
+            role="alert">
+            {{ e }}
+          </p>
+        }
       }
-    </section>
+    </form>
   } @else {
     <div class="empty-state">
       That course isn't part of company onboarding.

@@ -4,5 +4,6 @@ export {
   SEED_CATEGORIES,
   SEED_COURSES,
   SEED_LADDERS,
+  SEED_ONBOARDING,
   slug,
 } from '@shared/seed-catalogue';

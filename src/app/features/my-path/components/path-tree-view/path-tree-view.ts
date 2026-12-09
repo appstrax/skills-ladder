@@ -60,6 +60,13 @@ const GLIDE_MS = 260;
  * Rungs fold away to their header; finished ones start folded. A rung the learner has just
  * finished gets Kong's barrel scene once its header is on screen, then folds.
  */
+/** A course card's caption and status tag, set by the page showing the tree. */
+export interface CardNote {
+  meta: string;
+  /** A status tag, e.g. "Waiting for review"; `back` marks one that needs the learner. */
+  tag?: { label: string; tone: 'wait' | 'back' };
+}
+
 @Component({
   selector: 'app-path-tree-view',
   imports: [
@@ -95,8 +102,13 @@ export class PathTreeView {
   readonly celebrating = input<readonly string[]>([]);
   /** Something covers the tree (e.g. the course drawer), so scenes would play unseen. */
   readonly paused = input(false);
-  /** Finished rungs start open too, unless the viewer folded them (e.g. onboarding's one rung). */
-  readonly startOpen = input(false);
+  /**
+   * Rungs fold away to their header. Off for a page that is a single rung (onboarding): it
+   * stays open, and its header drops the rung's place on the ladder.
+   */
+  readonly foldable = input(true);
+  /** A course card's own caption and status tag, in place of its tier (e.g. onboarding's). */
+  readonly cardNotes = input<Readonly<Record<string, CardNote>>>({});
 
   readonly courseSelected = output<string>();
   readonly stageSelected = output<string>();
@@ -120,10 +132,7 @@ export class PathTreeView {
   /** Folded rung indexes as the viewer left them; reseeded only for another path. */
   private readonly folded = linkedSignal({
     source: () => this.path().id,
-    computation: (id) =>
-      untracked(() =>
-        initialFolded(this.tree(), readFolded(id) ?? (this.startOpen() ? [] : null), [])
-      ),
+    computation: (id) => untracked(() => initialFolded(this.tree(), readFolded(id), [])),
   });
   /** Rungs held open so their scenes can be seen: Kong's, or a course's still to play. */
   private readonly heldOpen = computed(() => {
@@ -182,6 +191,7 @@ export class PathTreeView {
   /** The line under a rung's name; the rung header template's context is untyped. */
   rungCaption(r: TreeRung): string {
     const n = r.courses.length;
+    if (!this.foldable()) return `${this.labels[r.state]} · ${n} ${n === 1 ? 'course' : 'courses'}`;
     return [
       `Rung ${r.index + 1}`,
       this.labels[r.state],
@@ -192,7 +202,12 @@ export class PathTreeView {
 
   /** Editing shows every rung, so courses can be dragged between them. */
   isFolded(rungIndex: number): boolean {
-    return !this.editable() && this.folded().has(rungIndex) && !this.heldOpen().has(rungIndex);
+    return (
+      this.foldable() &&
+      !this.editable() &&
+      this.folded().has(rungIndex) &&
+      !this.heldOpen().has(rungIndex)
+    );
   }
 
   toggleRung(rungIndex: number): void {
@@ -202,6 +217,7 @@ export class PathTreeView {
   }
 
   fold(rungIndex: number): void {
+    if (!this.foldable()) return;
     this.setFolded(new Set(this.folded()).add(rungIndex));
   }
 

@@ -1,13 +1,25 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 
-import type { Catalogue, CourseInput, StoredLadder } from '@shared/catalogue';
+import type {
+  Catalogue,
+  CourseInput,
+  OnboardingCourse,
+  OnboardingCourseInput,
+  StoredLadder,
+} from '@shared/catalogue';
+import { COMPANY_COURSE_XP } from '@shared/learner-api';
 
-import { SEED_CATEGORIES, SEED_COURSES, SEED_LADDERS } from '../data/career-paths.data';
-import { CatalogueCourse, CourseCategory } from '../models';
+import {
+  SEED_CATEGORIES,
+  SEED_COURSES,
+  SEED_LADDERS,
+  SEED_ONBOARDING,
+} from '../data/career-paths.data';
+import { CatalogueCourse, CompanyCourse, CourseCategory } from '../models';
 import { ApiError } from './api-client';
 import { CatalogueApiService } from './catalogue-api.service';
 
-export type { CourseInput };
+export type { CourseInput, OnboardingCourseInput };
 
 /** What a change resolves to: the error to show, or null when it was saved. */
 export type SaveResult = string | null;
@@ -23,6 +35,20 @@ function clean(input: CourseInput): CourseInput {
     link: input.link.trim(),
     description: input.description.trim(),
     hours: input.hours.trim(),
+  };
+}
+
+function cleanOnboarding(input: OnboardingCourseInput): OnboardingCourseInput {
+  return {
+    ...input,
+    title: input.title.trim(),
+    summary: input.summary.trim(),
+    steps: input.steps.map((s) => ({
+      ...s,
+      title: s.title.trim(),
+      instructions: s.instructions.trim(),
+      expected: s.expected.trim(),
+    })),
   };
 }
 
@@ -46,6 +72,7 @@ export class CourseCatalogueService {
     categories: SEED_CATEGORIES,
     courses: SEED_COURSES,
     paths: SEED_LADDERS,
+    onboarding: SEED_ONBOARDING,
   });
   /** The API's copy has been shown at least once. */
   private readonly loaded = signal(false);
@@ -64,6 +91,16 @@ export class CourseCatalogueService {
 
   /** The ladders as stored: rungs list course ids. */
   readonly ladders = computed<readonly StoredLadder[]>(() => this.catalogue().paths);
+
+  /** Company onboarding courses in order, archived ones included. */
+  readonly onboarding = computed<readonly OnboardingCourse[]>(() => this.catalogue().onboarding);
+
+  /** The onboarding courses learners do now, in order, each with its XP. */
+  readonly companyCourses = computed<readonly CompanyCourse[]>(() =>
+    this.onboarding()
+      .filter((c) => !c.archived)
+      .map(({ archived: _archived, ...c }) => ({ ...c, xp: COMPANY_COURSE_XP }))
+  );
 
   private readonly byIdMap = computed(() => new Map(this.courses().map((c) => [c.id, c])));
   private readonly categoryMap = computed(
@@ -85,7 +122,7 @@ export class CourseCatalogueService {
       await this.numbered(
         () => this.api.get(),
         (c) => c,
-        (c) => [c.paths, c.courses, c.categories].every(Array.isArray)
+        (c) => [c.paths, c.courses, c.categories, c.onboarding].every(Array.isArray)
       );
     } catch {
       // unreachable or signed out – what's shown stays until the next load
@@ -127,6 +164,29 @@ export class CourseCatalogueService {
     } catch (error) {
       return messageOf(error);
     }
+  }
+
+  /** Adds an onboarding course at the end; resolves to it, or to the error to show. */
+  async addOnboarding(input: OnboardingCourseInput): Promise<OnboardingCourse | string> {
+    if (!this.loaded()) return NOT_LOADED;
+    try {
+      const { course } = await this.numbered(
+        () => this.api.addOnboarding(cleanOnboarding(input)),
+        (r) => r.catalogue
+      );
+      return course;
+    } catch (error) {
+      return messageOf(error);
+    }
+  }
+
+  updateOnboarding(id: string, input: OnboardingCourseInput): Promise<SaveResult> {
+    return this.save(() => this.api.updateOnboarding(id, cleanOnboarding(input)));
+  }
+
+  /** Archived onboarding courses leave onboarding; learners keep what they earned. */
+  setOnboardingArchived(id: string, archived: boolean): Promise<SaveResult> {
+    return this.save(() => this.api.setOnboardingArchived(id, archived));
   }
 
   /** Replaces a path's ladder for everyone. */

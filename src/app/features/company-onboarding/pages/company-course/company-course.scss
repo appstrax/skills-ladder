@@ -5,7 +5,6 @@
 
 .back {
   align-self: flex-start;
-  margin-left: calc(var(--sp-1) * -1);
 }
 
 .head {
@@ -27,68 +26,188 @@
 
 .head-text {
   gap: var(--sp-2);
+  min-width: 0;
 }
 
-.lessons-card {
-  gap: var(--sp-4);
-}
-
-.lessons {
+.lead {
   margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
+  font-size: var(--text-base);
+}
+
+.facts {
   gap: var(--sp-2);
 }
 
-.lesson {
+// Where the course stands, above its steps.
+.banner {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--sp-3);
-  width: 100%;
-  padding: var(--sp-3);
-  text-align: left;
-  border: 2px solid var(--border);
-  border-radius: var(--radius-md);
+  margin: 0;
+  padding: var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
   background: var(--muted);
-  color: var(--foreground);
-  font-size: var(--text-base);
-  cursor: pointer;
+  font-size: var(--text-sm);
 
-  &:hover:not(:disabled) {
-    border-color: var(--brand);
-  }
-
-  &:disabled {
-    cursor: default;
-  }
-
-  &.is-done {
-    border-color: var(--success);
+  .stack {
+    gap: 4px;
   }
 }
 
-.lesson-box {
+.banner--done {
+  border-color: var(--success);
+  background: var(--success-muted);
+  color: var(--success-ink);
+}
+
+.banner--back {
+  border-color: var(--destructive);
+  background: var(--card);
+  color: var(--foreground);
+
+  > app-icon {
+    color: var(--destructive);
+  }
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+
+  &.has-error {
+    border-color: var(--destructive);
+  }
+}
+
+.step-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+}
+
+.step-number {
   flex: none;
-  width: 28px;
-  height: 28px;
   display: grid;
   place-items: center;
-  border: 2px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--card);
-  font-size: var(--text-xs);
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+  background: var(--brand);
+  color: var(--brand-foreground);
   font-weight: var(--fw-bold);
-  color: var(--muted-foreground);
 
-  .is-done & {
-    border-color: var(--success);
-    background: var(--success-muted);
-    color: var(--success-ink);
+  &.is-done {
+    background: var(--success);
+    color: var(--card);
   }
+}
+
+.step-text {
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+}
+
+.step-title {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.step-instructions {
+  margin: 0;
+}
+
+.proof-kind {
+  flex: none;
+}
+
+// The admin's description of good proof: what the learner checks their proof against.
+.expected {
+  padding: var(--sp-3) var(--sp-4);
+  border-left: 3px solid var(--brand);
+  border-radius: var(--radius-sm);
+  background: var(--brand-muted);
+
+  p {
+    margin: 4px 0 0;
+  }
+}
+
+.confirm {
+  gap: 10px;
+  font-weight: var(--fw-semibold);
+}
+
+.shot-pick {
+  gap: var(--sp-3);
+  align-items: center;
+}
+
+.file-button {
+  gap: var(--sp-2);
+  cursor: pointer;
+
+  &:has(:focus-visible) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+.shot {
+  display: block;
+  max-width: 100%;
+  max-height: 240px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.sent {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sent-confirm {
+  gap: 6px;
+  font-weight: var(--fw-semibold);
+  color: var(--success-ink);
+}
+
+.sent-link {
+  overflow-wrap: anywhere;
+}
+
+.step-error {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--destructive);
 }
 
 .foot {
   gap: var(--sp-3);
+  align-items: center;
+  margin-top: var(--sp-4);
+}
+
+@media (max-width: 480px) {
+  .head {
+    flex-direction: column;
+    gap: var(--sp-3);
+  }
+
+  .step-head {
+    flex-wrap: wrap;
+  }
 }

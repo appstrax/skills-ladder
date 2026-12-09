@@ -4,6 +4,7 @@ import type {
   ChoosePath,
   LearnerSnapshot,
   NewCompletionProof,
+  NewOnboardingSubmission,
   ProfileChange,
 } from '@shared/learner-api';
 
@@ -51,6 +52,20 @@ export class LearnerApiService {
   async submitCompletion(courseId: string, proof: NewCompletionProof): Promise<LearnerSnapshot> {
     const url = `${BASE}/courses/${encodeURIComponent(courseId)}/completion`;
     return (await this.api.sendJson<Reply>('POST', url, proof)).snapshot;
+  }
+
+  /** Proof for every step of an onboarding course, for an admin to review. */
+  async submitOnboarding(
+    courseId: string,
+    submission: NewOnboardingSubmission
+  ): Promise<LearnerSnapshot> {
+    const url = `${BASE}/onboarding/${encodeURIComponent(courseId)}`;
+    return (await this.api.sendJson<Reply>('POST', url, submission)).snapshot;
+  }
+
+  /** Where the learner opens a screenshot they sent as onboarding proof. */
+  screenshotUrl(submissionId: number, stepId: string): string {
+    return `${BASE}/onboarding/${submissionId}/steps/${encodeURIComponent(stepId)}/screenshot`;
   }
 
   /** Where the learner opens a certificate they uploaded. */

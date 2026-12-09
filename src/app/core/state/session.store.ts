@@ -14,13 +14,15 @@ import {
   type FeedAction,
   type LearnerSnapshot,
   type NewCompletionProof,
+  type NewOnboardingSubmission,
+  type OnboardingClaim,
   type PersonalityResult,
   type ProfileChange,
 } from '@shared/learner-api';
 
 import { DEFAULT_PATH_ID } from '../data/career-paths.data';
 import { CHARACTERS } from '../data/characters.data';
-import { COMPANY_COURSES, ONBOARDING_PATH_ID } from '../data/company-courses.data';
+import { ONBOARDING_PATH_ID } from '../data/company-courses.data';
 import { MOCK_NOTIFICATIONS, MOCK_USER } from '../data/session.data';
 import {
   AppNotification,
@@ -80,8 +82,12 @@ interface SessionState {
   pathId: string;
   /** Career paths stay locked until company onboarding is done and a path is picked. */
   pathChosen: boolean;
-  /** Ids of finished company onboarding courses. */
+  /** Onboarding courses an admin verified (their XP is paid), archived ones included. */
   companyDone: string[];
+  /** The latest proof sent for each onboarding course, by course id. */
+  onboardingProof: Record<string, OnboardingClaim>;
+  /** Proof was sent for every onboarding course at some point: later changes don't relock. */
+  companyOnboarded: boolean;
   /** Career-path courses started or finished, by course id. Kept if a course leaves the ladder. */
   courseRecords: Record<string, CourseRecord>;
   /** Ids of milestones a manager has signed off. */
@@ -129,6 +135,8 @@ const EMPTY_PROGRESS = {
   pathId: DEFAULT_PATH_ID,
   pathChosen: false,
   companyDone: [],
+  onboardingProof: {},
+  companyOnboarded: false,
   courseRecords: {},
   signedOff: [],
   enrolmentRequests: [],
@@ -161,52 +169,68 @@ const initialState: SessionState = {
 export const SessionStore = signalStore(
   { providedIn: 'root' },
   withState(initialState),
-  withComputed((store, paths = inject(CareerPathsService)) => {
-    const path = computed(() => forLearner(paths.byId(store.pathId())!, store.courseRecords()));
-    const milestones = computed(() => sortedMilestones(path()));
-    const careerUnlocked = computed(() =>
-      COMPANY_COURSES.every((c) => store.companyDone().includes(c.id))
-    );
-    const canAdmin = computed(() => store.accountRole() === 'admin');
-    return {
-      path,
-      /** The account is an admin, whichever view it's using. */
-      canAdmin,
-      /** An admin account using the admin view. */
-      isAdmin: computed(() => canAdmin() && store.role() === 'admin'),
-      pendingRequests: computed(() =>
-        store.enrolmentRequests().filter((r) => r.status === 'pending')
-      ),
-      /** The path the learner chose; null until they pick one (pathId alone is just a default). */
-      myPathId: computed(() => (store.pathChosen() ? store.pathId() : null)),
-      character: computed(() => CHARACTERS.find((c) => c.id === store.characterId()) ?? null),
-      companyDoneCount: computed(
-        () => COMPANY_COURSES.filter((c) => store.companyDone().includes(c.id)).length
-      ),
-      careerUnlocked,
-      /** Path trees stay locked until onboarding is done and a path is picked. */
-      treeLocked: computed(() => !careerUnlocked() || !store.pathChosen()),
-      fullName: computed(() => `${store.user().firstName} ${store.user().lastName}`),
-      totalXp: computed(() => store.user().lifetimeXp + store.bonusXp()),
-      pathPercent: computed(() => pathPercent(path(), store.courseRecords())),
-      /** Courses finished across every path. */
-      finishedCount: computed(
-        () => Object.values(store.courseRecords()).filter((r) => r.progress === 100).length
-      ),
-      currentRungIndex: computed(() => currentRungIndex(path(), store.courseRecords())),
-      /** Latest milestone signed off on my path; null before the first. */
-      currentStage: computed(
-        () =>
-          milestones()
-            .filter((m) => store.signedOff().includes(m.id))
-            .at(-1) ?? null
-      ),
-      nextStage: computed(
-        () => milestones().find((m) => !store.signedOff().includes(m.id)) ?? null
-      ),
-      unreadCount: computed(() => store.notifications().filter((n) => n.unread).length),
-    };
-  }),
+  withComputed(
+    (store, paths = inject(CareerPathsService), catalogue = inject(CourseCatalogueService)) => {
+      const path = computed(() => forLearner(paths.byId(store.pathId())!, store.courseRecords()));
+      const milestones = computed(() => sortedMilestones(path()));
+      const companyCourses = catalogue.companyCourses;
+      /** Onboarding courses with proof sent and not sent back: waiting for review, or verified. */
+      const companySent = computed(() => {
+        const proof = store.onboardingProof();
+        return new Set([
+          ...store.companyDone(),
+          ...Object.keys(proof).filter((id) => proof[id].status !== 'rejected'),
+        ]);
+      });
+      // Unlocking doesn't wait for an admin: new joiners shouldn't sit locked until a review.
+      const careerUnlocked = computed(
+        () => store.companyOnboarded() || companyCourses().every((c) => companySent().has(c.id))
+      );
+      const canAdmin = computed(() => store.accountRole() === 'admin');
+      return {
+        path,
+        /** The account is an admin, whichever view it's using. */
+        canAdmin,
+        /** An admin account using the admin view. */
+        isAdmin: computed(() => canAdmin() && store.role() === 'admin'),
+        pendingRequests: computed(() =>
+          store.enrolmentRequests().filter((r) => r.status === 'pending')
+        ),
+        /** The path the learner chose; null until they pick one (pathId alone is just a default). */
+        myPathId: computed(() => (store.pathChosen() ? store.pathId() : null)),
+        character: computed(() => CHARACTERS.find((c) => c.id === store.characterId()) ?? null),
+        /** The onboarding courses learners do now, in order. */
+        companyCourses,
+        companySent,
+        /** Active onboarding courses with proof sent, whether or not it's been reviewed yet. */
+        companySentCount: computed(
+          () => companyCourses().filter((c) => companySent().has(c.id)).length
+        ),
+        careerUnlocked,
+        /** Path trees stay locked until onboarding is done and a path is picked. */
+        treeLocked: computed(() => !careerUnlocked() || !store.pathChosen()),
+        fullName: computed(() => `${store.user().firstName} ${store.user().lastName}`),
+        totalXp: computed(() => store.user().lifetimeXp + store.bonusXp()),
+        pathPercent: computed(() => pathPercent(path(), store.courseRecords())),
+        /** Courses finished across every path. */
+        finishedCount: computed(
+          () => Object.values(store.courseRecords()).filter((r) => r.progress === 100).length
+        ),
+        currentRungIndex: computed(() => currentRungIndex(path(), store.courseRecords())),
+        /** Latest milestone signed off on my path; null before the first. */
+        currentStage: computed(
+          () =>
+            milestones()
+              .filter((m) => store.signedOff().includes(m.id))
+              .at(-1) ?? null
+        ),
+        nextStage: computed(
+          () => milestones().find((m) => !store.signedOff().includes(m.id)) ?? null
+        ),
+        unreadCount: computed(() => store.notifications().filter((n) => n.unread).length),
+      };
+    }
+  ),
   withMethods(
     (
       store,
@@ -216,7 +240,10 @@ export const SessionStore = signalStore(
       toast = inject(ToastService)
     ) => {
       const titleOf = (courseId: string): string =>
-        store.courseRecords()[courseId]?.title ?? catalogue.byId(courseId)?.title ?? 'your course';
+        store.courseRecords()[courseId]?.title ??
+        catalogue.byId(courseId)?.title ??
+        catalogue.onboarding().find((c) => c.id === courseId)?.title ??
+        'your course';
 
       /** Takes the API's copy of the learner's progress, and announces decisions made since. */
       // Replies can arrive out of order (each change is its own request, and focus reloads too).
@@ -242,6 +269,8 @@ export const SessionStore = signalStore(
           pathId: snapshot.pathId ?? DEFAULT_PATH_ID,
           pathChosen: snapshot.pathChosen,
           companyDone: snapshot.companyDone,
+          onboardingProof: snapshot.onboarding,
+          companyOnboarded: snapshot.companyOnboarded,
           courseRecords: snapshot.courseRecords,
           signedOff: snapshot.signedOff,
           enrolmentRequests: snapshot.enrolmentRequests,
@@ -360,9 +389,10 @@ export const SessionStore = signalStore(
           // A course that finishes its rung queues the rung's own scene. Onboarding is one rung.
           let key: string;
           let rungDone: boolean;
-          if (COMPANY_COURSES.some((c) => c.id === courseId)) {
+          const company = catalogue.companyCourses();
+          if (company.some((c) => c.id === courseId)) {
             key = `${ONBOARDING_PATH_ID}:0`;
-            rungDone = COMPANY_COURSES.every((c) => store.companyDone().includes(c.id));
+            rungDone = company.every((c) => store.companyDone().includes(c.id));
           } else {
             const path = forLearner(paths.byId(store.pathId())!, store.courseRecords());
             const ri = path.rungs.findIndex((r) => r.courses.some((c) => c.id === courseId));
@@ -395,19 +425,15 @@ export const SessionStore = signalStore(
         cancelEnrolment(courseId: string): Promise<string | null> {
           return ask(() => api.cancelEnrolment(courseId));
         },
-        /** Completes an onboarding course and awards its XP once. */
-        completeCompanyCourse(courseId: string): boolean {
-          const course = COMPANY_COURSES.find((c) => c.id === courseId);
-          if (!course || store.companyDone().includes(courseId)) return false;
-          patchState(store, {
-            companyDone: [...store.companyDone(), courseId],
-            bonusXp: store.bonusXp() + course.xp,
-            // Its card on the onboarding tree plays a scene, as a finished path course does.
-            pendingCelebrations: [...store.pendingCelebrations(), courseId],
-          });
-          // The server adds the course's XP itself, once.
-          sendProfile({ companyDone: [courseId] });
-          return true;
+        /**
+         * Sends proof for every step of an onboarding course, for an admin to review. Resolves to
+         * an error message, or null when it was sent.
+         */
+        submitOnboarding(
+          courseId: string,
+          submission: NewOnboardingSubmission
+        ): Promise<string | null> {
+          return ask(() => api.submitOnboarding(courseId, submission));
         },
         /** Shows a real account's name instead of the placeholder user, and takes its role. */
         signIn(account: {
@@ -431,16 +457,10 @@ export const SessionStore = signalStore(
             },
           });
         },
-        /** Testing shortcut: marks every company course done, with its XP. Remove before launch. */
+        /** Testing shortcut: unlocks the career paths without onboarding proof or its XP. */
         skipCompanyOnboarding(): void {
-          const todo = COMPANY_COURSES.filter((c) => !store.companyDone().includes(c.id));
-          if (!todo.length) return;
-          const xp = todo.reduce((sum, c) => sum + c.xp, 0);
-          patchState(store, {
-            companyDone: COMPANY_COURSES.map((c) => c.id),
-            bonusXp: store.bonusXp() + xp,
-          });
-          sendProfile({ companyDone: todo.map((c) => c.id) });
+          patchState(store, { companyOnboarded: true });
+          sendProfile({ skipCompanyOnboarding: true });
         },
         savePersonality(personality: PersonalityResult | null): void {
           patchState(store, { personality });

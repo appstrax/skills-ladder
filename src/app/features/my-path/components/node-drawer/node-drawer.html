@@ -116,53 +116,58 @@
     </div>
   }
 
-  <div class="stack foot">
-    @if (enrolling() && detail().enrolment; as e) {
-      <app-enrol-form
-        [courseId]="e.courseId"
-        [title]="detail().title"
-        [price]="e.price"
-        (sent)="enrolling.set(false)"
-        (cancelled)="enrolling.set(false)" />
-    } @else {
-      @if (detail().enrolment?.deniedNote; as note) {
-        <div
-          class="stack denied"
-          role="status">
-          <span class="card-title">Enrolment not approved</span>
-          <p>{{ note }}</p>
-        </div>
-      }
-      @if (detail().action.course === 'pending') {
-        <button
-          type="button"
-          class="btn-page w-full"
-          disabled>
-          {{ detail().action.label }}
-        </button>
-        <p class="caption muted">Waiting for your manager to approve it.</p>
-        <button
-          type="button"
-          class="btn-chip"
-          [disabled]="busy()"
-          (click)="action.emit(detail().action)">
-          Cancel request
-        </button>
-      } @else if (detail().action.link) {
-        <a
-          class="btn-page w-full"
-          [routerLink]="detail().action.link"
-          [fragment]="detail().action.fragment"
-          >{{ detail().action.label }}</a
-        >
+  <!-- No footer when there's nothing to do, e.g. onboarding finished before proof was asked for. -->
+  @if (detail().action || detail().enrolment) {
+    <div class="stack foot">
+      @if (enrolling() && detail().enrolment; as e) {
+        <app-enrol-form
+          [courseId]="e.courseId"
+          [title]="detail().title"
+          [price]="e.price"
+          (sent)="enrolling.set(false)"
+          (cancelled)="enrolling.set(false)" />
       } @else {
-        <button
-          type="button"
-          class="btn-page w-full"
-          (click)="onAction(detail().action)">
-          {{ detail().action.label }}
-        </button>
+        @if (detail().enrolment?.deniedNote; as note) {
+          <div
+            class="stack denied"
+            role="status">
+            <span class="card-title">Enrolment not approved</span>
+            <p>{{ note }}</p>
+          </div>
+        }
+        @if (detail().action; as act) {
+          @if (act.course === 'pending') {
+            <button
+              type="button"
+              class="btn-page w-full"
+              disabled>
+              {{ act.label }}
+            </button>
+            <p class="caption muted">Waiting for your manager to approve it.</p>
+            <button
+              type="button"
+              class="btn-chip"
+              [disabled]="busy()"
+              (click)="action.emit(act)">
+              Cancel request
+            </button>
+          } @else if (act.link) {
+            <a
+              class="btn-page w-full"
+              [routerLink]="act.link"
+              [fragment]="act.fragment"
+              >{{ act.label }}</a
+            >
+          } @else {
+            <button
+              type="button"
+              class="btn-page w-full"
+              (click)="onAction(act)">
+              {{ act.label }}
+            </button>
+          }
+        }
       }
-    }
-  </div>
+    </div>
+  }
 </aside>

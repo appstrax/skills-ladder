@@ -19,7 +19,7 @@ import { PathTreeView } from './path-tree-view';
     [editable]="editable()"
     [selectedId]="selectedId()"
     [spotlight]="spotlight()"
-    [startOpen]="startOpen()"
+    [foldable]="foldable()"
     [celebrating]="celebrating()"
     [paused]="paused()" />`,
 })
@@ -37,7 +37,7 @@ class Host {
   readonly mine = signal(true);
   readonly selectedId = signal<string | null>(null);
   readonly spotlight = signal(false);
-  readonly startOpen = signal(false);
+  readonly foldable = signal(true);
   context(): TreeContext {
     return { records: this.session.courseRecords(), signedOff: [], mine: this.mine() };
   }
@@ -140,14 +140,18 @@ describe('PathTreeView folding', () => {
     expect(el(fixture).querySelectorAll('.rung-courses').length).toBe(open);
   });
 
-  // Onboarding's one rung is the page's whole content, so it starts open even when finished.
-  it('starts finished rungs open when asked to', async () => {
+  // Onboarding's one rung is the page's whole content, so it never folds, even once finished.
+  it('keeps every rung open, with no fold control, when rungs can’t fold', async () => {
     const fixture = TestBed.createComponent(Host);
-    fixture.componentInstance.startOpen.set(true);
+    fixture.componentInstance.foldable.set(false);
     await fixture.whenStable();
     const tree: PathTreeView = fixture.debugElement.children[0].componentInstance;
     expect(tree.tree()[0].state).toBe('done');
-    expect(tree.isFolded(0)).toBe(false);
+    tree.fold(0);
+    expect(tree.tree().every((r) => !tree.isFolded(r.index))).toBe(true);
+    expect(el(fixture).querySelector('.rung-toggle')).toBeNull();
+    expect(el(fixture).querySelectorAll('.rung-courses').length).toBe(tree.tree().length);
+    expect(el(fixture).querySelector('.rung-box .caption')?.textContent).not.toContain('Rung 1');
   });
 
   it('toggles a rung and remembers it', async () => {

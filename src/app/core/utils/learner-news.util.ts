@@ -1,4 +1,4 @@
-import type { LearnerSnapshot } from '@shared/learner-api';
+import { COMPANY_COURSE_XP, type LearnerSnapshot } from '@shared/learner-api';
 
 /** Something an admin decided that the learner should hear about. */
 export interface LearnerNotice {
@@ -53,6 +53,25 @@ export function newsSince(
       });
     }
   }
+  for (const [courseId, claim] of Object.entries(snapshot.onboarding)) {
+    if (!claim.review || !isNew(claim.review.at)) continue;
+    const link = `/company-onboarding/${courseId}`;
+    const title = titleOf(courseId);
+    if (claim.status === 'verified') {
+      celebrate.push(courseId);
+      notices.push({
+        title: 'Onboarding course verified',
+        detail: `${title} is done · +${COMPANY_COURSE_XP} XP`,
+        link,
+      });
+    } else if (claim.status === 'rejected') {
+      notices.push({
+        title: 'Onboarding proof sent back',
+        detail: `${title}: ${claim.review.note}`,
+        link,
+      });
+    }
+  }
   return { notices, celebrate };
 }
 
@@ -66,6 +85,10 @@ export function latestDecisionAt(snapshot: LearnerSnapshot): string {
     ...Object.values(snapshot.courseRecords).flatMap((r) => [
       r.completion?.review?.at,
       ...(r.completion?.history.map((h) => h.at) ?? []),
+    ]),
+    ...Object.values(snapshot.onboarding).flatMap((c) => [
+      c.review?.at,
+      ...c.history.map((h) => h.at),
     ]),
   ];
   return times.reduce<string>((latest, at) => (at && at > latest ? at : latest), '');

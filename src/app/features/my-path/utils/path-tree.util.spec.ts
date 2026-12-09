@@ -62,7 +62,7 @@ describe('courseDetail action', () => {
     const pending = courseDetail(paid, ctx, 'a', [request('a', 'pending')])!;
     expect(pending.action).toEqual({ label: 'Request pending', course: 'pending', courseId: 'a' });
     const denied = courseDetail(paid, ctx, 'a', [request('a', 'denied', 'Not this quarter')])!;
-    expect(denied.action.course).toBe('request');
+    expect(denied.action?.course).toBe('request');
     expect(denied.enrolment?.deniedNote).toBe('Not this quarter');
   });
 
@@ -74,7 +74,7 @@ describe('courseDetail action', () => {
   });
 
   it('asks for a review once the course is finished', () => {
-    expect(courseDetail(path, ctx, 'c')?.action.label).toBe('Review this course');
+    expect(courseDetail(path, ctx, 'c')?.action?.label).toBe('Review this course');
   });
 
   // The rung's other courses each show where the learner is with them.

@@ -39,6 +39,8 @@ const snapshot = (over: Partial<LearnerSnapshot>): LearnerSnapshot => ({
   bonusXp: 0,
   dailyDoneOn: null,
   companyDone: [],
+  onboarding: {},
+  companyOnboarded: false,
   courseRecords: {},
   enrolmentRequests: [],
   signedOff: [],
