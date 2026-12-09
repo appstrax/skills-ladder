@@ -1,4 +1,10 @@
-import type { CatalogueCourse, CourseCategory, StoredLadder, StoredRung } from './catalogue';
+import type {
+  CatalogueCourse,
+  CourseCategory,
+  OnboardingCourse,
+  StoredLadder,
+  StoredRung,
+} from './catalogue';
 
 // The starting catalogue and ladders. The API seeds an empty database with them, and the browser
 // shows them until the API answers. Admins add, change and archive from here.
@@ -521,3 +527,98 @@ export function slug(text: string): string {
 }
 
 export const DEFAULT_PATH_ID = 'platform-engineering';
+
+/** The company onboarding courses everyone starts with. Admins change them from here. */
+export const SEED_ONBOARDING: OnboardingCourse[] = [
+  {
+    id: 'time-tracker',
+    title: 'Time Tracker',
+    icon: 'clock',
+    summary: 'Log your hours against the right client and project, every day.',
+    minutes: 20,
+    steps: [
+      {
+        id: 'add-entry',
+        title: 'Add a time entry',
+        instructions: 'Sign in to Time Tracker and log the time you spent on onboarding today.',
+        expected:
+          'A screenshot of Time Tracker showing your entry for today, against a client and project, with the hours filled in.',
+        proof: 'screenshot',
+      },
+    ],
+    archived: false,
+  },
+  {
+    id: 'code-capsules',
+    title: 'Code Capsules',
+    icon: 'servers',
+    summary: 'Deploy and run apps on Code Capsules, the platform we build and use.',
+    minutes: 45,
+    steps: [
+      {
+        id: 'host-capsule',
+        title: 'Host a capsule',
+        instructions: 'Create a capsule in your team space and deploy any small app to it.',
+        expected: 'The public link to your capsule. Opening it shows your app running.',
+        proof: 'link',
+      },
+    ],
+    archived: false,
+  },
+  {
+    id: 'cadence',
+    title: 'Cadence',
+    icon: 'calendar',
+    summary: 'Work with sprints, tickets and the board the way the team does.',
+    minutes: 30,
+    steps: [
+      {
+        id: 'install-skill',
+        title: 'Install the Cadence skill',
+        instructions: 'Add the Cadence skill to Claude Code and connect it to your account.',
+        expected: 'A screenshot of Claude Code listing the Cadence skill as installed.',
+        proof: 'screenshot',
+      },
+      {
+        id: 'add-ticket',
+        title: 'Add a ticket',
+        instructions: 'Write a ticket from the project template.',
+        expected:
+          'The link to your ticket in Cadence, with every section of the template filled in.',
+        proof: 'link',
+      },
+      {
+        id: 'implement-ticket',
+        title: 'Implement a ticket',
+        instructions: 'Build a ticket with the skill and move it on the board.',
+        expected: 'A screenshot of the board with your ticket in the PR lane or later.',
+        proof: 'screenshot',
+      },
+    ],
+    archived: false,
+  },
+  {
+    id: 'appstrax-policy',
+    title: 'Appstrax Policy',
+    icon: 'shield',
+    summary: 'The company policies everyone at Appstrax agrees to follow.',
+    minutes: 25,
+    steps: [
+      {
+        id: 'wiki-access',
+        title: 'Open the Appstrax wiki',
+        instructions: 'Sign in to the Appstrax wiki and find the policy documents.',
+        expected: 'You can open the policy pages on the wiki.',
+        proof: 'confirm',
+      },
+      {
+        id: 'read-policies',
+        title: 'Read the policies',
+        instructions: 'Read the code of conduct, security and acceptable use, and leave policies.',
+        expected: 'You have read every policy and agree to follow them.',
+        proof: 'confirm',
+      },
+    ],
+    archived: false,
+  },
+];

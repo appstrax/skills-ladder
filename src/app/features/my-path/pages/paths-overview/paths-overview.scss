@@ -23,6 +23,11 @@
   gap: 12px;
   padding: 14px 24px;
   border-radius: var(--radius-xl);
+
+  // A link, but it keeps the box's light-on-dark text.
+  &:hover {
+    color: var(--inverse-foreground);
+  }
 }
 
 .root-mark {

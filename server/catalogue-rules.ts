@@ -1,11 +1,20 @@
 import {
+  MAX_ONBOARDING_MINUTES,
+  MAX_ONBOARDING_STEPS,
   MAX_RUNGS,
   MAX_WEIGHT,
   MIN_WEIGHT,
+  ONBOARDING_ICONS,
+  STEP_PROOF_KINDS,
   type CourseInput,
+  type OnboardingIcon,
+  type OnboardingStep,
+  type StepProofKind,
   type StoredLadder,
 } from '@shared/catalogue';
+import { slug } from '@shared/seed-catalogue';
 
+import type { OnboardingCourseFields } from './catalogue';
 import { isId, type Checked } from './learner-rules';
 
 // Checks on what an admin sends for the catalogue and ladders. Each returns the cleaned value, or
@@ -24,6 +33,62 @@ const text = (v: unknown, max: number, required = true): string | null => {
 };
 const isWhole = (v: unknown, min: number, max: number): v is number =>
   Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
+
+/** Step ids: kept when an admin edits a step, made from the title for a new one. */
+function stepIds(steps: { id?: unknown; title: string }[]): string[] | null {
+  const kept = steps.map((s) => (s.id === undefined ? null : s.id));
+  if (kept.some((id) => id !== null && !isId(id))) return null;
+  const taken = new Set(kept.filter((id): id is string => id !== null));
+  if (taken.size !== kept.filter((id) => id !== null).length) return null;
+  return steps.map((s, i) => {
+    if (kept[i] !== null) return kept[i] as string;
+    const base = slug(s.title).slice(0, 56) || 'step';
+    let id = base;
+    for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
+    taken.add(id);
+    return id;
+  });
+}
+
+export function checkOnboardingInput(input: unknown): Checked<OnboardingCourseFields> {
+  const b = asBody(input);
+  const title = text(b['title'], 120);
+  if (!title) return fail('Give the course a title.');
+  const icon = b['icon'];
+  if (!ONBOARDING_ICONS.includes(icon as OnboardingIcon)) return fail('Choose an icon.');
+  const summary = text(b['summary'], 500, false);
+  if (summary === null) return fail('Keep the summary to 500 characters.');
+  if (!isWhole(b['minutes'], 1, MAX_ONBOARDING_MINUTES)) {
+    return fail(`Minutes must be a whole number from 1 to ${MAX_ONBOARDING_MINUTES}.`);
+  }
+  const list = Array.isArray(b['steps']) ? b['steps'] : [];
+  if (!list.length || list.length > MAX_ONBOARDING_STEPS) {
+    return fail(`Give the course 1 to ${MAX_ONBOARDING_STEPS} steps.`);
+  }
+  const steps: Omit<OnboardingStep, 'id'>[] = [];
+  for (const [i, raw] of list.entries()) {
+    const step = asBody(raw);
+    const stepTitle = text(step['title'], 120);
+    if (!stepTitle) return fail(`Give step ${i + 1} a title.`);
+    const instructions = text(step['instructions'], 1000, false);
+    if (instructions === null) return fail(`Keep step ${i + 1}’s instructions to 1000 characters.`);
+    const expected = text(step['expected'], 500);
+    if (!expected) return fail(`Say what step ${i + 1}’s proof should show.`);
+    if (!STEP_PROOF_KINDS.includes(step['proof'] as StepProofKind)) {
+      return fail(`Choose the proof step ${i + 1} needs.`);
+    }
+    steps.push({ title: stepTitle, instructions, expected, proof: step['proof'] as StepProofKind });
+  }
+  const ids = stepIds(list.map((raw, i) => ({ id: asBody(raw)['id'], title: steps[i].title })));
+  if (!ids) return fail('Invalid request.');
+  return ok({
+    title,
+    icon: icon as OnboardingIcon,
+    summary,
+    minutes: b['minutes'],
+    steps: steps.map((step, i) => ({ id: ids[i], ...step })),
+  });
+}
 
 export function checkCourseInput(
   input: unknown,

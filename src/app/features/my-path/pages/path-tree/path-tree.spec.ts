@@ -7,6 +7,7 @@ import {
   SEED_CATEGORIES,
   SEED_COURSES,
   SEED_LADDERS,
+  SEED_ONBOARDING,
 } from '../../../../core/data/career-paths.data';
 import { CatalogueApiService } from '../../../../core/services/catalogue-api.service';
 import { CourseCatalogueService } from '../../../../core/services/course-catalogue.service';
@@ -120,7 +121,12 @@ describe('PathTree ladder editor', () => {
     session.choosePath(DEFAULT_PATH_ID);
     const api = TestBed.inject(CatalogueApiService);
     vi.spyOn(api, 'get').mockImplementation(async () =>
-      structuredClone({ categories: SEED_CATEGORIES, courses: SEED_COURSES, paths: SEED_LADDERS })
+      structuredClone({
+        categories: SEED_CATEGORIES,
+        courses: SEED_COURSES,
+        paths: SEED_LADDERS,
+        onboarding: SEED_ONBOARDING,
+      })
     );
 
     session.signIn({ id: 1, firstName: 'Ada', lastName: 'Admin', role: 'admin' });

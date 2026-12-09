@@ -1,12 +1,14 @@
+import type { OnboardingStep } from '@shared/catalogue';
 import {
   CERTIFICATE_TYPES,
-  COMPANY_COURSE_IDS,
   FEED_XP,
   MAX_CERTIFICATE_BYTES,
   MAX_DAILY_XP,
+  SCREENSHOT_TYPES,
   type ChoosePath,
   type NewCompletionProof,
   type ProfileChange,
+  type StepProof,
 } from '@shared/learner-api';
 
 // Checks on what a learner sends. Each returns the cleaned value, or a message fit to show.
@@ -57,15 +59,9 @@ export function checkProfile(input: unknown): Checked<ProfileChange> {
     if (!isWhole(d['xp'], 0, MAX_DAILY_XP)) return fail('Invalid challenge.');
     change.dailyDone = { xp: d['xp'] };
   }
-  if ('companyDone' in b) {
-    const list = b['companyDone'];
-    if (
-      !Array.isArray(list) ||
-      !list.every((id) => typeof id === 'string' && COMPANY_COURSE_IDS.includes(id))
-    ) {
-      return fail('Invalid onboarding courses.');
-    }
-    change.companyDone = list;
+  if ('skipCompanyOnboarding' in b) {
+    if (b['skipCompanyOnboarding'] !== true) return fail('Invalid request.');
+    change.skipCompanyOnboarding = true;
   }
   if ('feedXp' in b) {
     const action = b['feedXp'];
@@ -102,40 +98,104 @@ const SIGNATURES: Record<string, number[]> = {
   'image/jpeg': [0xff, 0xd8, 0xff],
 };
 
+/** A link a learner sends as proof: http(s) only. */
+function checkLink(value: unknown): Checked<string> {
+  const url = typeof value === 'string' ? value.trim() : '';
+  let protocol = '';
+  try {
+    protocol = new URL(url).protocol;
+  } catch {
+    // not a URL
+  }
+  if (url.length > 2000 || (protocol !== 'https:' && protocol !== 'http:')) {
+    return fail('Use the full link, starting with https://');
+  }
+  return ok(url);
+}
+
+/** An uploaded file as base64, checked against its type's first bytes and the size limit. */
+function checkFile(
+  b: Body,
+  types: string[],
+  what: string,
+  wrongType: string
+): Checked<{ name: string; type: string; data: Buffer }> {
+  const type = b['type'];
+  if (typeof type !== 'string' || !types.includes(type)) return fail(wrongType);
+  if (!isText(b['name'], 255)) return fail(`The ${what} needs a file name.`);
+  const base64 = typeof b['base64'] === 'string' ? b['base64'] : '';
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) return fail('That file could not be read.');
+  const data = Buffer.from(base64, 'base64');
+  if (data.length === 0) return fail('That file is empty.');
+  if (data.length > MAX_CERTIFICATE_BYTES) return fail(`The ${what} must be 1 MB or smaller.`);
+  if (!SIGNATURES[type].every((byte, i) => data[i] === byte)) {
+    return fail(`That file is not the ${type.split('/')[1].toUpperCase()} it says it is.`);
+  }
+  return ok({ name: b['name'].trim().replace(/[^\w.\- ()]/g, '_'), type, data });
+}
+
+/** Proof for a step, as stored, with the screenshot's bytes when there is one. */
+export interface CheckedStepProof {
+  stepId: string;
+  proof: StepProof;
+  file: Buffer | null;
+}
+
+/** Proof for every step of `steps`, in their order: each of the kind its step asks for. */
+export function checkOnboardingProof(
+  input: unknown,
+  steps: readonly OnboardingStep[]
+): Checked<CheckedStepProof[]> {
+  const list = asBody(input)['steps'];
+  const sent = new Map<string, Body>();
+  for (const raw of Array.isArray(list) ? list : []) {
+    const b = asBody(raw);
+    if (typeof b['stepId'] === 'string') sent.set(b['stepId'], b);
+  }
+  const proofs: CheckedStepProof[] = [];
+  for (const step of steps) {
+    const b = sent.get(step.id);
+    if (!b) return fail(`Add proof for “${step.title}”.`);
+    if (b['kind'] !== step.proof) return fail(`“${step.title}” needs a ${step.proof}.`);
+    if (step.proof === 'confirm') {
+      proofs.push({ stepId: step.id, proof: { kind: 'confirm' }, file: null });
+    } else if (step.proof === 'link') {
+      const url = checkLink(b['url']);
+      if (!url.ok) return fail(`${step.title}: ${url.error}`);
+      proofs.push({ stepId: step.id, proof: { kind: 'link', url: url.value }, file: null });
+    } else {
+      const file = checkFile(
+        b,
+        SCREENSHOT_TYPES,
+        'screenshot',
+        'Upload the screenshot as a PNG or JPEG.'
+      );
+      if (!file.ok) return fail(`${step.title}: ${file.error}`);
+      const { name, type, data } = file.value;
+      proofs.push({ stepId: step.id, proof: { kind: 'screenshot', name, type }, file: data });
+    }
+  }
+  return ok(proofs);
+}
+
 /** A completion's proof, and the decoded certificate file when there is one. */
 export function checkProof(
   input: unknown
 ): Checked<{ proof: NewCompletionProof; file: Buffer | null }> {
   const b = asBody(input);
   if (b['kind'] === 'link') {
-    const url = typeof b['url'] === 'string' ? b['url'].trim() : '';
-    let protocol = '';
-    try {
-      protocol = new URL(url).protocol;
-    } catch {
-      // not a URL
-    }
-    if (url.length > 2000 || (protocol !== 'https:' && protocol !== 'http:')) {
-      return fail('Use the full link, starting with https://');
-    }
-    return ok({ proof: { kind: 'link', url }, file: null });
+    const url = checkLink(b['url']);
+    return url.ok ? ok({ proof: { kind: 'link', url: url.value }, file: null }) : url;
   }
   if (b['kind'] === 'file') {
-    const type = b['type'];
-    if (typeof type !== 'string' || !CERTIFICATE_TYPES.includes(type)) {
-      return fail('Upload the certificate as a PDF, PNG or JPEG.');
-    }
-    if (!isText(b['name'], 255)) return fail('The certificate needs a file name.');
-    const base64 = typeof b['base64'] === 'string' ? b['base64'] : '';
-    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) return fail('That file could not be read.');
-    const data = Buffer.from(base64, 'base64');
-    if (data.length === 0) return fail('That file is empty.');
-    if (data.length > MAX_CERTIFICATE_BYTES)
-      return fail('The certificate must be 1 MB or smaller.');
-    if (!SIGNATURES[type].every((byte, i) => data[i] === byte)) {
-      return fail('That file is not the PDF, PNG or JPEG it says it is.');
-    }
-    const name = b['name'].trim().replace(/[^\w.\- ()]/g, '_');
+    const file = checkFile(
+      b,
+      CERTIFICATE_TYPES,
+      'certificate',
+      'Upload the certificate as a PDF, PNG or JPEG.'
+    );
+    if (!file.ok) return file;
+    const { name, type, data } = file.value;
     return ok({ proof: { kind: 'file', name, type, base64: '' }, file: data });
   }
   return fail('Add a link or upload your certificate.');

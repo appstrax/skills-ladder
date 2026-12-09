@@ -1,7 +1,21 @@
-import type { Catalogue, CourseInput, StoredLadder } from '@shared/catalogue';
+import type {
+  Catalogue,
+  CourseInput,
+  OnboardingCourseInput,
+  StoredLadder,
+} from '@shared/catalogue';
 
-import { SEED_CATEGORIES, SEED_COURSES, SEED_LADDERS } from '../data/career-paths.data';
+import {
+  SEED_CATEGORIES,
+  SEED_COURSES,
+  SEED_LADDERS,
+  SEED_ONBOARDING,
+} from '../data/career-paths.data';
 import { CatalogueApiService } from './catalogue-api.service';
+
+/** New steps get ids, as the API gives them. */
+const withIds = (input: OnboardingCourseInput) =>
+  input.steps.map((s, i) => ({ ...s, id: s.id ?? `step-${i}` }));
 
 /**
  * Test helper: the catalogue API in memory, starting from the defaults and answering like the
@@ -12,6 +26,7 @@ export function fakeCatalogueApi(): CatalogueApiService {
     categories: SEED_CATEGORIES,
     courses: SEED_COURSES,
     paths: SEED_LADDERS,
+    onboarding: SEED_ONBOARDING,
   });
   const answer = () => structuredClone(catalogue);
   const fake: Pick<CatalogueApiService, keyof CatalogueApiService> = {
@@ -37,6 +52,28 @@ export function fakeCatalogueApi(): CatalogueApiService {
       const category = { id: name.toLowerCase().replace(/\W+/g, '-'), name };
       catalogue.categories = [...catalogue.categories, category];
       return { category, catalogue: answer() };
+    },
+    addOnboarding: async (input: OnboardingCourseInput) => {
+      const course = {
+        ...input,
+        steps: withIds(input),
+        id: `onboarding-${catalogue.onboarding.length}`,
+        archived: false,
+      };
+      catalogue.onboarding = [...catalogue.onboarding, course];
+      return { course, catalogue: answer() };
+    },
+    updateOnboarding: async (id: string, input: OnboardingCourseInput) => {
+      catalogue.onboarding = catalogue.onboarding.map((c) =>
+        c.id === id ? { ...c, ...input, steps: withIds(input) } : c
+      );
+      return answer();
+    },
+    setOnboardingArchived: async (id: string, archived: boolean) => {
+      catalogue.onboarding = catalogue.onboarding.map((c) =>
+        c.id === id ? { ...c, archived } : c
+      );
+      return answer();
     },
   };
   return fake as CatalogueApiService;

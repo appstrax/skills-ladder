@@ -165,6 +165,21 @@
       </section>
 
       <section
+        id="onboarding"
+        class="stack onboarding"
+        aria-labelledby="onboarding-title">
+        <h2
+          id="onboarding-title"
+          class="section-title">
+          Company onboarding
+        </h2>
+        <app-onboarding-proof
+          [snapshot]="s"
+          [learnerName]="learnerName()"
+          (decided)="refresh()" />
+      </section>
+
+      <section
         class="stack courses"
         aria-labelledby="courses-title">
         <h2

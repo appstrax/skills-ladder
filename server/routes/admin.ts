@@ -3,17 +3,27 @@ import express, { Router } from 'express';
 import {
   addCategory,
   addCourse,
+  addOnboardingCourse,
   readCatalogue,
   saveLadder,
   setArchived,
+  setOnboardingArchived,
   updateCourse,
+  updateOnboardingCourse,
 } from '../catalogue';
-import { checkCategoryName, checkCourseInput, checkLadder } from '../catalogue-rules';
+import {
+  checkCategoryName,
+  checkCourseInput,
+  checkLadder,
+  checkOnboardingInput,
+} from '../catalogue-rules';
 import { checkNote } from '../learner-rules';
 import {
   certificate,
   decideCompletion,
+  decideOnboarding,
   decideRequest,
+  onboardingScreenshot,
   reviewQueue,
   snapshot,
   type DecisionResult,
@@ -98,6 +108,25 @@ export function adminRouter(): Router {
     requireCsrf,
     decide((id, admin, note) => decideCompletion(id, admin, 'rejected', note), true)
   );
+  router.post(
+    '/onboarding/:id/verify',
+    requireCsrf,
+    decide((id, admin, note) => decideOnboarding(id, admin, 'verified', note), false)
+  );
+  router.post(
+    '/onboarding/:id/reject',
+    requireCsrf,
+    decide((id, admin, note) => decideOnboarding(id, admin, 'rejected', note), true)
+  );
+
+  router.get('/onboarding/:id/steps/:stepId/screenshot', async (req, res) => {
+    const file = await onboardingScreenshot(
+      Number(req.params['id']) || 0,
+      String(req.params['stepId'])
+    );
+    if (!file) return void res.status(404).json({ errors: { form: 'Not found.' } });
+    sendCertificate(res, file);
+  });
 
   // ---- catalogue and ladders: each change answers with the whole catalogue ----
 
@@ -161,6 +190,29 @@ export function adminRouter(): Router {
     const archived = (req.body as { archived?: unknown })?.archived;
     if (typeof archived !== 'boolean') return bad(res, 'Invalid request.');
     if (!(await setArchived(String(req.params['id']), archived))) return missing(res);
+    res.json(await readCatalogue());
+  });
+
+  router.post('/onboarding-courses', requireCsrf, async (req, res) => {
+    const input = checkOnboardingInput(req.body);
+    if (!input.ok) return bad(res, input.error);
+    const course = await addOnboardingCourse(input.value);
+    res.status(201).json({ course, catalogue: await readCatalogue() });
+  });
+
+  router.put('/onboarding-courses/:id', requireCsrf, async (req, res) => {
+    const input = checkOnboardingInput(req.body);
+    if (!input.ok) return bad(res, input.error);
+    if (!(await updateOnboardingCourse(String(req.params['id']), input.value))) {
+      return missing(res);
+    }
+    res.json(await readCatalogue());
+  });
+
+  router.post('/onboarding-courses/:id/archive', requireCsrf, async (req, res) => {
+    const archived = (req.body as { archived?: unknown })?.archived;
+    if (typeof archived !== 'boolean') return bad(res, 'Invalid request.');
+    if (!(await setOnboardingArchived(String(req.params['id']), archived))) return missing(res);
     res.json(await readCatalogue());
   });
 

@@ -98,6 +98,7 @@ export interface DrawerDetail {
   list: DrawerListItem[];
   people: string[];
   peopleTitle: string;
-  action: DrawerAction;
+  /** The panel's button; null when there's nothing to do (e.g. onboarding finished long ago). */
+  action: DrawerAction | null;
   enrolment?: DrawerEnrolment;
 }

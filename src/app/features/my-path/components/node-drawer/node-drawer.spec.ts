@@ -69,6 +69,12 @@ describe('NodeDrawer enrolment', () => {
     expect(action).toHaveBeenCalledWith(start);
   });
 
+  // e.g. an onboarding course finished before proof was asked for: nothing to open.
+  it('has no footer when there is nothing to do', () => {
+    show({ ...detail(null), enrolment: undefined });
+    expect(el().querySelector('.foot')).toBeNull();
+  });
+
   it('shows a pending request, which can be cancelled once at a time', () => {
     const action = vi.fn();
     drawer.action.subscribe(action);

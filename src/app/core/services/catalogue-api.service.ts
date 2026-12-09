@@ -5,6 +5,8 @@ import type {
   CatalogueCourse,
   CourseCategory,
   CourseInput,
+  OnboardingCourse,
+  OnboardingCourseInput,
   StoredLadder,
 } from '@shared/catalogue';
 
@@ -32,7 +34,11 @@ export class CatalogueApiService {
   }
 
   updateCourse(id: string, input: CourseInput): Promise<Catalogue> {
-    return this.api.sendJson<Catalogue>('PUT', `/api/admin/courses/${encodeURIComponent(id)}`, input);
+    return this.api.sendJson<Catalogue>(
+      'PUT',
+      `/api/admin/courses/${encodeURIComponent(id)}`,
+      input
+    );
   }
 
   setArchived(id: string, archived: boolean): Promise<Catalogue> {
@@ -42,5 +48,21 @@ export class CatalogueApiService {
 
   addCategory(name: string): Promise<{ category: CourseCategory; catalogue: Catalogue }> {
     return this.api.sendJson('POST', '/api/admin/categories', { name });
+  }
+
+  addOnboarding(
+    input: OnboardingCourseInput
+  ): Promise<{ course: OnboardingCourse; catalogue: Catalogue }> {
+    return this.api.sendJson('POST', '/api/admin/onboarding-courses', input);
+  }
+
+  updateOnboarding(id: string, input: OnboardingCourseInput): Promise<Catalogue> {
+    const url = `/api/admin/onboarding-courses/${encodeURIComponent(id)}`;
+    return this.api.sendJson<Catalogue>('PUT', url, input);
+  }
+
+  setOnboardingArchived(id: string, archived: boolean): Promise<Catalogue> {
+    const url = `/api/admin/onboarding-courses/${encodeURIComponent(id)}/archive`;
+    return this.api.sendJson<Catalogue>('POST', url, { archived });
   }
 }

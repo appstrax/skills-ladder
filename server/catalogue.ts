@@ -3,9 +3,17 @@ import {
   type CatalogueCourse,
   type CourseCategory,
   type CourseInput,
+  type OnboardingCourse,
+  type OnboardingStep,
   type StoredLadder,
 } from '@shared/catalogue';
-import { SEED_CATEGORIES, SEED_COURSES, SEED_LADDERS, slug } from '@shared/seed-catalogue';
+import {
+  SEED_CATEGORIES,
+  SEED_COURSES,
+  SEED_LADDERS,
+  SEED_ONBOARDING,
+  slug,
+} from '@shared/seed-catalogue';
 
 import { query, transaction, type Tx } from './db';
 
@@ -44,11 +52,36 @@ function toCourse(r: CourseRow): CatalogueCourse {
   };
 }
 
+interface OnboardingRow {
+  id: string;
+  title: string;
+  icon: OnboardingCourse['icon'];
+  summary: string;
+  minutes: number;
+  steps: unknown;
+  archived: number;
+}
+
+const ONBOARDING_SELECT = `SELECT id, title, icon, summary, minutes, steps, archived
+  FROM onboarding_courses`;
+
 const parseList = <T>(value: unknown): T[] =>
   Array.isArray(value) ? (value as T[]) : typeof value === 'string' ? JSON.parse(value) : [];
 
+function toOnboarding(r: OnboardingRow): OnboardingCourse {
+  return {
+    id: r.id,
+    title: r.title,
+    icon: r.icon,
+    summary: r.summary,
+    minutes: Number(r.minutes),
+    steps: parseList<OnboardingStep>(r.steps),
+    archived: !!r.archived,
+  };
+}
+
 export async function readCatalogue(): Promise<Catalogue> {
-  const [categories, courses, paths, pathCategories, rungs, rungCourses, milestones] =
+  const [categories, courses, paths, pathCategories, rungs, rungCourses, milestones, onboarding] =
     await Promise.all([
       query<CourseCategory>('SELECT id, name FROM course_categories ORDER BY name'),
       query<CourseRow>('SELECT * FROM courses ORDER BY created_at, id'),
@@ -77,6 +110,7 @@ export async function readCatalogue(): Promise<Catalogue> {
       query<{ id: string; path_id: string; title: string; after_rung: number; xp: number }>(
         'SELECT id, path_id, title, after_rung, xp FROM path_milestones ORDER BY after_rung, id'
       ),
+      query<OnboardingRow>(`${ONBOARDING_SELECT} ORDER BY position`),
     ]);
   return {
     categories: categories.map((c) => ({ id: c.id, name: c.name })),
@@ -109,6 +143,7 @@ export async function readCatalogue(): Promise<Catalogue> {
           xp: Number(m.xp),
         })),
     })),
+    onboarding: onboarding.map(toOnboarding),
   };
 }
 
@@ -293,6 +328,92 @@ export async function seedCatalogue(): Promise<boolean> {
         ]
       );
       await writeLadder(tx, ladder);
+    }
+    return true;
+  });
+}
+
+// ---- company onboarding courses -------------------------------------------------------------
+
+/** Ids of the onboarding courses learners do now: archived ones no longer count. */
+export async function activeOnboardingIds(tx?: Tx): Promise<string[]> {
+  const sql = 'SELECT id FROM onboarding_courses WHERE archived = 0 ORDER BY position';
+  const rows = tx
+    ? ((await tx.execute(sql)) as unknown as [{ id: string }[]])[0]
+    : await query<{ id: string }>(sql);
+  return rows.map((r) => r.id);
+}
+
+export async function findOnboarding(id: string): Promise<OnboardingCourse | null> {
+  const rows = await query<OnboardingRow>(`${ONBOARDING_SELECT} WHERE id = ?`, [id]);
+  return rows[0] ? toOnboarding(rows[0]) : null;
+}
+
+/** An onboarding course as saved: every step has its id (see `checkOnboardingInput`). */
+export type OnboardingCourseFields = Omit<OnboardingCourse, 'id' | 'archived'>;
+
+const onboardingValues = (c: OnboardingCourseFields) => [
+  c.title,
+  c.icon,
+  c.summary,
+  c.minutes,
+  JSON.stringify(c.steps),
+];
+
+async function insertOnboarding(
+  tx: Tx,
+  id: string,
+  c: OnboardingCourseFields,
+  archived = false
+): Promise<void> {
+  // New courses go last. The row lock on the table's end keeps two adds from sharing a place.
+  await tx.execute(
+    `INSERT INTO onboarding_courses (id, position, title, icon, summary, minutes, steps, archived)
+     SELECT ?, COALESCE(MAX(position) + 1, 0), ?, ?, ?, ?, ?, ? FROM onboarding_courses`,
+    [id, ...onboardingValues(c), archived ? 1 : 0]
+  );
+}
+
+/** Adds an onboarding course at the end and returns it. */
+export async function addOnboardingCourse(
+  input: OnboardingCourseFields
+): Promise<OnboardingCourse> {
+  const id = `onboarding-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  await transaction((tx) => insertOnboarding(tx, id, input));
+  return (await findOnboarding(id))!;
+}
+
+/** False when there's no such course. */
+export async function updateOnboardingCourse(
+  id: string,
+  input: OnboardingCourseFields
+): Promise<boolean> {
+  const result = (await query(
+    `UPDATE onboarding_courses SET title = ?, icon = ?, summary = ?, minutes = ?, steps = ?
+      WHERE id = ?`,
+    [...onboardingValues(input), id]
+  )) as unknown as { affectedRows: number };
+  return result.affectedRows > 0;
+}
+
+/** Archived courses leave onboarding; learners keep what they earned from them. */
+export async function setOnboardingArchived(id: string, archived: boolean): Promise<boolean> {
+  const result = (await query('UPDATE onboarding_courses SET archived = ? WHERE id = ?', [
+    archived ? 1 : 0,
+    id,
+  ])) as unknown as { affectedRows: number };
+  return result.affectedRows > 0;
+}
+
+/** Fills an empty onboarding table with the default courses. Returns whether it did. */
+export async function seedOnboarding(): Promise<boolean> {
+  return transaction(async (tx) => {
+    const [existing] = (await tx.execute(
+      'SELECT id FROM onboarding_courses LIMIT 1 FOR UPDATE'
+    )) as unknown as [unknown[]];
+    if (existing.length) return false;
+    for (const { id, archived, ...course } of SEED_ONBOARDING) {
+      await insertOnboarding(tx, id, course, archived);
     }
     return true;
   });

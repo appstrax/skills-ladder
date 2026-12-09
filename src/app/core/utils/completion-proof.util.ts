@@ -1,6 +1,7 @@
 import {
   CERTIFICATE_TYPES,
   MAX_CERTIFICATE_BYTES,
+  SCREENSHOT_TYPES,
   type NewCompletionProof,
 } from '@shared/learner-api';
 
@@ -30,16 +31,34 @@ export function proofLinkError(raw: string): string | null {
   return 'Use the full link, starting with https://';
 }
 
-/** Reads a checked certificate file into proof the API accepts. */
-export function readProofFile(file: File): Promise<NewCompletionProof> {
+/** Why a screenshot can't be used as onboarding proof, or null when it can. */
+export function screenshotError(file: { type: string; size: number }): string | null {
+  if (!SCREENSHOT_TYPES.includes(file.type)) return 'Upload the screenshot as a PNG or JPEG.';
+  if (file.size === 0) return 'That file is empty.';
+  if (file.size > MAX_PROOF_BYTES) return 'The screenshot must be 1 MB or smaller.';
+  return null;
+}
+
+/** A file's name, type and contents as base64, the way the API takes uploads. */
+export function readFileAsBase64(
+  file: File
+): Promise<{ name: string; type: string; base64: string }> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
       const dataUrl = String(reader.result);
-      const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
-      resolve({ kind: 'file', name: file.name, type: file.type, base64 });
+      resolve({
+        name: file.name,
+        type: file.type,
+        base64: dataUrl.slice(dataUrl.indexOf(',') + 1),
+      });
     };
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(file);
   });
+}
+
+/** Reads a checked certificate file into proof the API accepts. */
+export async function readProofFile(file: File): Promise<NewCompletionProof> {
+  return { kind: 'file', ...(await readFileAsBase64(file)) };
 }

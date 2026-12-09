@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { COMPANY_COURSES } from '../../../../core/data/company-courses.data';
 import { SessionStore } from '../../../../core/state/session.store';
 import { Icon } from '../../../../shared/components/icon/icon';
 import { OnboardingChecklist } from '../../../company-onboarding/components/onboarding-checklist/onboarding-checklist';
@@ -19,7 +18,7 @@ import { OnboardingChecklist } from '../../../company-onboarding/components/onbo
 })
 export class TreeLock {
   protected readonly session = inject(SessionStore);
-  readonly courseCount = COMPANY_COURSES.length;
+  readonly courseCount = computed(() => this.session.companyCourses().length);
 
   readonly locked = computed(() => this.session.treeLocked());
 }

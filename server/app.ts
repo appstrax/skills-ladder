@@ -15,7 +15,7 @@ import { authRouter, type AuthDeps } from './routes/auth';
 import { mentorsRouter } from './routes/mentors';
 import { notificationsRouter, usersRouter } from './routes/people';
 import { catalogueRouter } from './routes/catalogue';
-import { COMPLETION_BODY_LIMIT, learnerRouter } from './routes/learner';
+import { COMPLETION_BODY_LIMIT, learnerRouter, ONBOARDING_BODY_LIMIT } from './routes/learner';
 import { requireCsrf } from './security/csrf';
 import { requireUser } from './security/require-user';
 
@@ -109,6 +109,13 @@ export function buildApp(options: AppOptions = {}): express.Express {
     requireUser,
     requireCsrf,
     express.json({ limit: COMPLETION_BODY_LIMIT })
+  );
+  // Onboarding proof can carry a screenshot for every step.
+  app.post(
+    '/api/me/learner/onboarding/:courseId',
+    requireUser,
+    requireCsrf,
+    express.json({ limit: ONBOARDING_BODY_LIMIT })
   );
   app.use(express.json({ limit: '10kb' }));
   app.use('/api/auth', authRouter(deps, { signupLimit, signupEmailLimit, loginLimit }));

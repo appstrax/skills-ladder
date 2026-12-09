@@ -23,13 +23,14 @@ import {
 } from '../../../../core/utils/path-progress.util';
 import { CharacterSprite } from '../../../../shared/components/character-sprite/character-sprite';
 import { Icon } from '../../../../shared/components/icon/icon';
+import { OnboardingProof } from '../../components/onboarding-proof/onboarding-proof';
 import { AdminApiService } from '../../services/admin-api.service';
 import { courseGroups } from '../../utils/admin-review.util';
 
 /** A learner's profile, read-only: account, strengths, path and courses, from the API. */
 @Component({
   selector: 'app-learner-profile',
-  imports: [DatePipe, RouterLink, Icon, CharacterSprite],
+  imports: [DatePipe, RouterLink, Icon, CharacterSprite, OnboardingProof],
   templateUrl: './learner-profile.html',
   styleUrl: './learner-profile.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -48,6 +49,10 @@ export class LearnerProfile {
 
   readonly learner = computed(() => this.detail()?.learner ?? null);
   readonly snapshot = computed(() => this.detail()?.snapshot ?? null);
+  readonly learnerName = computed(() => {
+    const l = this.learner();
+    return l ? `${l.firstName} ${l.lastName}` : '';
+  });
 
   readonly character = computed(
     () => CHARACTERS.find((c) => c.id === this.snapshot()?.characterId) ?? null
@@ -82,6 +87,17 @@ export class LearnerProfile {
 
   constructor() {
     effect(() => void this.load(this.id()));
+  }
+
+  /** Fetches the learner again after a decision, keeping the page as it is meanwhile. */
+  async refresh(): Promise<void> {
+    const id = this.id();
+    try {
+      const detail = await this.api.learner(Number(id));
+      if (id === this.id() && detail) this.detail.set(detail);
+    } catch {
+      // the decision was recorded; the page catches up on the next visit
+    }
   }
 
   async load(id: string): Promise<void> {

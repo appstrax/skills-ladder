@@ -1,9 +1,11 @@
 import { Router, type Response } from 'express';
 
+import { MAX_ONBOARDING_STEPS } from '@shared/catalogue';
 import { MAX_CERTIFICATE_BYTES } from '@shared/learner-api';
 
 import {
   checkChoosePath,
+  checkOnboardingProof,
   checkProfile,
   checkProof,
   checkRequest,
@@ -11,14 +13,17 @@ import {
   type Checked,
 } from '../learner-rules';
 import {
+  activeOnboardingCourse,
   cancelRequest,
   certificate,
   choosePath,
   LearnerRuleError,
+  onboardingScreenshot,
   requestEnrolment,
   snapshot,
   startCourse,
   submitCompletion,
+  submitOnboarding,
   updateProfile,
 } from '../learners';
 import { requireCsrf } from '../security/csrf';
@@ -26,6 +31,9 @@ import { currentUser, requireUser } from '../security/require-user';
 
 /** Room for a 1 MB certificate as base64 plus the rest of the request. */
 export const COMPLETION_BODY_LIMIT = Math.ceil((MAX_CERTIFICATE_BYTES * 4) / 3) + 16 * 1024;
+/** Room for a 1 MB screenshot on every step of an onboarding course. */
+export const ONBOARDING_BODY_LIMIT =
+  MAX_ONBOARDING_STEPS * Math.ceil((MAX_CERTIFICATE_BYTES * 4) / 3) + 16 * 1024;
 
 /** Sends the error for a failed check and returns false, or returns true to carry on. */
 function passed<T>(res: Response, checked: Checked<T>): checked is { ok: true; value: T } {
@@ -57,6 +65,11 @@ export function learnerRouter(): Router {
   router.patch('/profile', requireCsrf, async (req, res) => {
     const change = checkProfile(req.body);
     if (!passed(res, change)) return;
+    // Skipping onboarding is a testing shortcut for admins; learners unlock by sending proof.
+    if (change.value.skipCompanyOnboarding && currentUser(res).role !== 'admin') {
+      res.status(403).json({ errors: { form: 'Only admins can do that.' } });
+      return;
+    }
     await updateProfile(currentUser(res).id, change.value);
     await sendSnapshot(res);
   });
@@ -116,6 +129,34 @@ export function learnerRouter(): Router {
       return conflict(res, error);
     }
     await sendSnapshot(res, 201);
+  });
+
+  // Its larger body parser is mounted in app.ts, ahead of the app-wide one.
+  router.post('/onboarding/:courseId', requireCsrf, async (req, res) => {
+    const course = isId(req.params['courseId'])
+      ? await activeOnboardingCourse(req.params['courseId'])
+      : null;
+    if (!course) {
+      return void res.status(404).json({ errors: { form: 'That onboarding course is gone.' } });
+    }
+    const proofs = checkOnboardingProof(req.body, course.steps);
+    if (!passed(res, proofs)) return;
+    try {
+      await submitOnboarding(currentUser(res).id, course.id, course.steps, proofs.value);
+    } catch (error) {
+      return conflict(res, error);
+    }
+    await sendSnapshot(res, 201);
+  });
+
+  router.get('/onboarding/:submissionId/steps/:stepId/screenshot', async (req, res) => {
+    const file = await onboardingScreenshot(
+      Number(req.params['submissionId']) || 0,
+      String(req.params['stepId']),
+      currentUser(res).id
+    );
+    if (!file) return void res.status(404).json({ errors: { form: 'Not found.' } });
+    sendCertificate(res, file);
   });
 
   router.get('/completions/:id/certificate', async (req, res) => {

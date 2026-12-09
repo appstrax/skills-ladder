@@ -18,6 +18,8 @@ export function snapshotOf(store: Store, over: Partial<LearnerSnapshot> = {}): L
     bonusXp: store.bonusXp(),
     dailyDoneOn: store.weeklyDoneOn(),
     companyDone: store.companyDone(),
+    onboarding: store.onboardingProof(),
+    companyOnboarded: store.companyOnboarded(),
     courseRecords: store.courseRecords(),
     enrolmentRequests: store.enrolmentRequests(),
     signedOff: store.signedOff(),

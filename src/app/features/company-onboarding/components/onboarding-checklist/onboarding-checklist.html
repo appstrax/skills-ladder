@@ -2,20 +2,21 @@
   <div class="head">
     <span class="card-title">{{ h }}</span>
     <span class="caption ml-auto tabular"
-      >{{ session.companyDoneCount() }} of {{ courses.length }} done</span
+      >{{ session.companySentCount() }} of {{ courses().length }} sent</span
     >
   </div>
 }
 
 <app-progress-bar
   [height]="10"
-  [value]="(session.companyDoneCount() / courses.length) * 100" />
+  [value]="percent()" />
 
 <ul
   class="list"
   [class.list--grid]="layout() === 'grid'">
-  @for (c of courses; track c.id) {
-    @let done = isDone(c.id);
+  @for (c of courses(); track c.id) {
+    @let status = statusOf(c.id);
+    @let done = status === 'verified';
     <li>
       @if (linked()) {
         <a
@@ -45,6 +46,10 @@
         <span class="item-meta">
           @if (done) {
             <span class="pill pill--success">Done</span>
+          } @else if (status === 'waiting') {
+            <span class="pill pill--outline">Waiting for review</span>
+          } @else if (status === 'sent-back') {
+            <span class="pill pill--outline sent-back">Sent back</span>
           } @else {
             <span class="caption nowrap">{{ c.minutes }} min · +{{ c.xp }} XP</span>
           }
@@ -71,7 +76,7 @@
     <span class="foot-note"
       ><app-icon
         name="lock"
-        [size]="14" />Career paths unlock when all {{ courses.length }} are done.</span
+        [size]="14" />Career paths unlock once proof is sent for all {{ courses().length }}.</span
     >
     <!-- Testing shortcut for admins; remove before launch. -->
     @if (session.isAdmin()) {

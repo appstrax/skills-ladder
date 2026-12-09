@@ -6,12 +6,30 @@ import path from 'node:path';
 
 import mysql from 'mysql2/promise';
 
-import { SEED_COURSES } from '@shared/seed-catalogue';
+import { SEED_COURSES, SEED_ONBOARDING } from '@shared/seed-catalogue';
 
-import { seedCatalogue } from './catalogue';
+import { seedCatalogue, seedOnboarding } from './catalogue';
 import { config } from './config';
 import { pool, query } from './db';
 import { migrate } from './migrate';
+
+/** Runs one migration file again, outside `migrate()`, to check what it does to existing data. */
+async function runMigration(file: string): Promise<void> {
+  const sql = await readFile(path.resolve(__dirname, '../db/migrations', file), 'utf8');
+  const connection = await mysql.createConnection({
+    host: config.db.host,
+    port: config.db.port,
+    database: config.db.name,
+    user: config.db.user,
+    password: config.db.password,
+    multipleStatements: true,
+  });
+  try {
+    await connection.query(sql);
+  } finally {
+    await connection.end();
+  }
+}
 
 describe('database and migrations', () => {
   before(async () => {
@@ -19,6 +37,10 @@ describe('database and migrations', () => {
     assert.match(config.db.name, /_test$/);
     await pool.query('SET FOREIGN_KEY_CHECKS = 0');
     const tables = [
+      'onboarding_proof_files',
+      'onboarding_proofs',
+      'onboarding_submissions',
+      'onboarding_courses',
       'path_milestones',
       'path_rung_courses',
       'path_rungs',
@@ -72,7 +94,9 @@ describe('database and migrations', () => {
       '0013_add_feed_xp.sql',
       '0014_add_path_version.sql',
       '0015_fresh_catalogue.sql',
+      '0016_create_onboarding_courses.sql',
       'default catalogue',
+      'default onboarding courses',
     ]);
     assert.deepEqual(await migrate(), []);
   });
@@ -146,23 +170,7 @@ describe('database and migrations', () => {
       'CREATE TABLE learner_seeded_paths (user_id BIGINT UNSIGNED NOT NULL, path_id VARCHAR(64) NOT NULL)'
     );
 
-    const sql = await readFile(
-      path.resolve(__dirname, '../db/migrations/0015_fresh_catalogue.sql'),
-      'utf8'
-    );
-    const connection = await mysql.createConnection({
-      host: config.db.host,
-      port: config.db.port,
-      database: config.db.name,
-      user: config.db.user,
-      password: config.db.password,
-      multipleStatements: true,
-    });
-    try {
-      await connection.query(sql);
-    } finally {
-      await connection.end();
-    }
+    await runMigration('0015_fresh_catalogue.sql');
 
     const [profile] = await query<{ bonus_xp: number; path_id: string }>(
       'SELECT bonus_xp, path_id FROM learner_profiles WHERE user_id = ?',
@@ -189,5 +197,52 @@ describe('database and migrations', () => {
       SEED_COURSES.map((c) => c.id).sort()
     );
     await query('DELETE FROM users WHERE id = ?', [id]);
+  });
+  // SLHD-64: learners who finished the four onboarding courses stay finished when courses are added.
+  it('marks learners who finished every onboarding course as onboarded', async () => {
+    for (const table of [
+      'onboarding_proof_files',
+      'onboarding_proofs',
+      'onboarding_submissions',
+      'onboarding_courses',
+    ]) {
+      await pool.query(`DROP TABLE ${table}`);
+    }
+    await pool.query('ALTER TABLE learner_profiles DROP COLUMN company_onboarded');
+    const ids: number[] = [];
+    for (const name of ['done', 'partway']) {
+      const [user] = (await pool.query(
+        `INSERT INTO users (first_name, last_name, email, password_hash) VALUES ('On', 'Boarder', ?, 'x')`,
+        [`${name}@appstrax.tech`]
+      )) as unknown as [{ insertId: number }];
+      ids.push(user.insertId);
+      await query('INSERT INTO learner_profiles (user_id) VALUES (?)', [user.insertId]);
+    }
+    const [done, partway] = ids;
+    for (const course of SEED_ONBOARDING) {
+      await query('INSERT INTO learner_company_courses (user_id, course_id) VALUES (?, ?)', [
+        done,
+        course.id,
+      ]);
+    }
+    await query("INSERT INTO learner_company_courses (user_id, course_id) VALUES (?, 'cadence')", [
+      partway,
+    ]);
+
+    await runMigration('0016_create_onboarding_courses.sql');
+
+    const rows = await query<{ user_id: number; company_onboarded: number }>(
+      'SELECT user_id, company_onboarded FROM learner_profiles WHERE user_id IN (?, ?) ORDER BY user_id',
+      ids
+    );
+    assert.deepEqual(
+      rows.map((r) => [Number(r.user_id), Number(r.company_onboarded)]),
+      [
+        [done, 1],
+        [partway, 0],
+      ]
+    );
+    assert.equal(await seedOnboarding(), true);
+    await query('DELETE FROM users WHERE id IN (?, ?)', ids);
   });
 });

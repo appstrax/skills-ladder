@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LearnerSnapshot } from '@shared/learner-api';
 
 import { DEFAULT_PATH_ID } from '../data/career-paths.data';
-import { COMPANY_COURSES } from '../data/company-courses.data';
+import { SEED_ONBOARDING as COMPANY_COURSES } from '../data/career-paths.data';
 import { ApiError } from '../services/api-client';
 import { CareerPathsService } from '../services/career-paths.service';
 import { LearnerApiService } from '../services/learner-api.service';
@@ -98,11 +98,9 @@ describe('SessionStore', () => {
       return path.rungs.flatMap((r) => r.courses).find((c) => !store.courseRecords()[c.id])!;
     }
 
-    it('lets the server count onboarding and challenge XP', () => {
-      store.completeCompanyCourse(COMPANY_COURSES[0].id);
+    it('lets the server count challenge XP', () => {
       store.completeWeeklyChallenge(50);
       const sent = (fake.api.updateProfile.mock.calls as unknown as [object][]).map((c) => c[0]);
-      expect(sent).toContainEqual({ companyDone: [COMPANY_COURSES[0].id] });
       // The day is the API's: the browser only says the challenge is done.
       expect(sent).toContainEqual({ dailyDone: { xp: 50 } });
       expect(sent.some((c) => c && 'addXp' in c)).toBe(false);

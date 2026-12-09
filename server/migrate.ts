@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import mysql from 'mysql2/promise';
 
-import { seedCatalogue } from './catalogue';
+import { seedCatalogue, seedOnboarding } from './catalogue';
 import { config } from './config';
 import { pool } from './db';
 
@@ -50,6 +50,7 @@ export async function migrate(): Promise<string[]> {
   }
   // An empty catalogue gets the default courses and ladders, once.
   if (await seedCatalogue()) applied.push('default catalogue');
+  if (await seedOnboarding()) applied.push('default onboarding courses');
   return applied;
 }
 

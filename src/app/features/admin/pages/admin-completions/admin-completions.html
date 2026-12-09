@@ -138,6 +138,40 @@
   }
 </section>
 
+<!-- Onboarding proof is reviewed on each learner's profile; this only says where it's waiting. -->
+@if (onboardingWaiting().length) {
+  <section
+    class="stack"
+    aria-labelledby="onboarding-title">
+    <h2
+      id="onboarding-title"
+      class="section-title">
+      Onboarding proof waiting
+    </h2>
+    <ul class="history onboarding-waiting">
+      @for (w of onboardingWaiting(); track w.learner.id) {
+        <li class="history-item">
+          <span class="stack history-text">
+            <a
+              [routerLink]="['/admin/learners', w.learner.id]"
+              fragment="onboarding"
+              >{{ w.learner.name }}</a
+            >
+            <span class="caption muted">{{ w.courses.join(', ') }}</span>
+          </span>
+          <a
+            class="btn-chip"
+            [routerLink]="['/admin/learners', w.learner.id]"
+            fragment="onboarding"
+            [attr.aria-label]="'Review ' + w.learner.name + '’s onboarding proof'"
+            >Review</a
+          >
+        </li>
+      }
+    </ul>
+  </section>
+}
+
 @if (review.queue().reviewedCompletions.length) {
   <section
     class="stack"

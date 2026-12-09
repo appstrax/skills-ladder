@@ -22,6 +22,51 @@
 .list--grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+
+  // Side by side, every card is the same fixed height, whatever its title and summary: the
+  // title takes one line, the summary two, and the minutes and XP sit at the bottom.
+  > li {
+    display: flex;
+  }
+
+  .item {
+    flex: 1;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    align-items: start;
+    column-gap: var(--sp-3);
+    row-gap: var(--sp-2);
+    height: 148px;
+    overflow: hidden;
+  }
+
+  .item-icon {
+    grid-row: 1 / 3;
+  }
+
+  .item-text {
+    grid-row: 1 / 3;
+
+    strong {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .caption {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      overflow: hidden;
+    }
+  }
+
+  .item-meta {
+    grid-column: 1 / -1;
+    margin-left: 0;
+  }
 }
 
 .item {
@@ -83,4 +128,9 @@
   font-size: var(--text-sm);
   font-weight: var(--fw-semibold);
   color: var(--muted-foreground);
+}
+
+.sent-back {
+  border-color: var(--destructive);
+  color: var(--destructive);
 }

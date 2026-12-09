@@ -41,6 +41,17 @@
               </button>
             </span>
           </div>
+        } @else if (!foldable()) {
+          <div
+            class="rung-box"
+            [class]="'is-' + r.state"
+            [attr.data-rung]="r.index"
+            (appInView)="rungInView(r.index, $event)">
+            <ng-container *ngTemplateOutlet="rungFace; context: { $implicit: r }" />
+            @if (scheduler.rungPlaying().get(r.index); as barrels) {
+              <app-rung-celebration [barrels]="barrels" />
+            }
+          </div>
         } @else {
           <button
             type="button"
@@ -151,6 +162,7 @@
         </div>
       }
     }
+    <ng-content select="[treeEnd]" />
   </div>
 </section>
 
@@ -196,9 +208,17 @@
         [size]="14" />
       <span class="stack course-text">
         <span class="course-title">{{ c.title }}</span>
-        <span class="caption">{{ c.meta }}</span>
-        @if (state === 'done' || c.next || c.ahead || c.archived) {
+        @let note = cardNotes()[c.id];
+        <span class="caption">{{ note?.meta ?? c.meta }}</span>
+        @if (state === 'done' || c.next || c.ahead || c.archived || note?.tag) {
           <span class="course-tags">
+            @if (note?.tag; as tag) {
+              <span
+                class="tag"
+                [class]="'tag--' + tag.tone"
+                >{{ tag.label }}</span
+              >
+            }
             @if (state === 'done') {
               <span class="tag tag--done">
                 <app-icon

@@ -85,6 +85,8 @@ describe('learner progress API', () => {
       bonusXp: 0,
       dailyDoneOn: null,
       companyDone: [],
+      onboarding: {},
+      companyOnboarded: false,
       courseRecords: {},
       enrolmentRequests: [],
       signedOff: [],
@@ -97,36 +99,47 @@ describe('learner progress API', () => {
       personality: { code: 'INTJ', closeCode: 'INTP' },
       characterId: 'tinkerer',
       onboarded: true,
+      // Onboarding courses need proof an admin verifies now: saying they're done pays nothing.
       companyDone: ['time-tracker'],
       feedXp: 'review',
     });
     assert.equal(res.status, 200);
     assert.deepEqual(res.body.snapshot.personality, { code: 'INTJ', closeCode: 'INTP' });
-    // 25 for the review, plus 100 for the onboarding course, both counted by the server.
-    assert.equal(res.body.snapshot.bonusXp, 125);
-    assert.deepEqual(res.body.snapshot.companyDone, ['time-tracker']);
+    // 25 for the review, counted by the server.
+    assert.equal(res.body.snapshot.bonusXp, 25);
+    assert.deepEqual(res.body.snapshot.companyDone, []);
 
     for (const bad of [
       { personality: { code: 'NOPE', closeCode: null } },
       { feedXp: 'jackpot' },
-      { companyDone: ['made-up-course'] },
+      { skipCompanyOnboarding: 'yes' },
     ]) {
       assert.equal((await jane.patch('/api/me/learner/profile', bad)).status, 400);
     }
     const after = await jane.get('/api/me/learner');
-    assert.equal(after.body.snapshot.bonusXp, 125);
-    assert.deepEqual(after.body.snapshot.companyDone, ['time-tracker']);
+    assert.equal(after.body.snapshot.bonusXp, 25);
   });
 
-  it('counts onboarding-course and daily-challenge XP once each, whatever the browser sends', async () => {
+  it('unlocks the paths without XP when an admin skips onboarding (testing shortcut)', async () => {
     const jane = await account(app, 'Jane');
-    await jane.patch('/api/me/learner/profile', { companyDone: ['time-tracker', 'cadence'] });
-    await jane.patch('/api/me/learner/profile', { companyDone: ['time-tracker'] });
+    const refused = await jane.patch('/api/me/learner/profile', { skipCompanyOnboarding: true });
+    assert.equal(refused.status, 403);
+    assert.equal((await jane.get('/api/me/learner')).body.snapshot.companyOnboarded, false);
+
+    await setRole(jane.email, 'admin');
+    await jane.patch('/api/me/learner/profile', { skipCompanyOnboarding: true });
+    const s = (await jane.get('/api/me/learner')).body.snapshot;
+    assert.equal(s.companyOnboarded, true);
+    assert.equal(s.bonusXp, 0);
+  });
+
+  it('counts daily-challenge XP once, whatever the browser sends', async () => {
+    const jane = await account(app, 'Jane');
     // The browser can't pick the day: two different dates on one day still count once.
     await jane.patch('/api/me/learner/profile', { dailyDone: { on: '2020-01-01', xp: 50 } });
     await jane.patch('/api/me/learner/profile', { dailyDone: { on: '2020-01-02', xp: 50 } });
     const s = (await jane.get('/api/me/learner')).body.snapshot;
-    assert.equal(s.bonusXp, 250);
+    assert.equal(s.bonusXp, 50);
     assert.equal(s.dailyDoneOn, new Date().toISOString().slice(0, 10));
     const tooMuch = { dailyDone: { on: '2026-12-05', xp: 5000 } };
     assert.equal((await jane.patch('/api/me/learner/profile', tooMuch)).status, 400);
