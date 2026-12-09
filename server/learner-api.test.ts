@@ -120,8 +120,13 @@ describe('learner progress API', () => {
     assert.equal(after.body.snapshot.bonusXp, 25);
   });
 
-  it('unlocks the paths without XP when onboarding is skipped (testing shortcut)', async () => {
+  it('unlocks the paths without XP when an admin skips onboarding (testing shortcut)', async () => {
     const jane = await account(app, 'Jane');
+    const refused = await jane.patch('/api/me/learner/profile', { skipCompanyOnboarding: true });
+    assert.equal(refused.status, 403);
+    assert.equal((await jane.get('/api/me/learner')).body.snapshot.companyOnboarded, false);
+
+    await setRole(jane.email, 'admin');
     await jane.patch('/api/me/learner/profile', { skipCompanyOnboarding: true });
     const s = (await jane.get('/api/me/learner')).body.snapshot;
     assert.equal(s.companyOnboarded, true);

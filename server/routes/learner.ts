@@ -65,6 +65,11 @@ export function learnerRouter(): Router {
   router.patch('/profile', requireCsrf, async (req, res) => {
     const change = checkProfile(req.body);
     if (!passed(res, change)) return;
+    // Skipping onboarding is a testing shortcut for admins; learners unlock by sending proof.
+    if (change.value.skipCompanyOnboarding && currentUser(res).role !== 'admin') {
+      res.status(403).json({ errors: { form: 'Only admins can do that.' } });
+      return;
+    }
     await updateProfile(currentUser(res).id, change.value);
     await sendSnapshot(res);
   });
