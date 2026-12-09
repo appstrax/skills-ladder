@@ -17,8 +17,10 @@ interface ReviewState {
 const EMPTY: ReviewQueue = {
   requests: [],
   completions: [],
+  onboarding: [],
   decidedRequests: [],
   reviewedCompletions: [],
+  reviewedOnboarding: [],
 };
 
 const messageOf = (error: unknown): string =>

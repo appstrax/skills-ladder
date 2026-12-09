@@ -13,10 +13,10 @@ export interface LearnerList {
   total: number;
 }
 
-/** What an admin can decide on a request or a completion. */
+/** What an admin can decide on a request, a completion or onboarding proof. */
 export type ReviewAction =
   | { kind: 'requests'; action: 'approve' | 'deny' }
-  | { kind: 'completions'; action: 'verify' | 'reject' };
+  | { kind: 'completions' | 'onboarding'; action: 'verify' | 'reject' };
 
 /** Admin-only endpoints. The server checks the role on every call. */
 @Injectable({ providedIn: 'root' })
@@ -45,6 +45,11 @@ export class AdminApiService {
   /** Records a decision and answers with the updated queue. */
   decide(id: number, { kind, action }: ReviewAction, note: string): Promise<ReviewQueue> {
     return this.api.sendJson<ReviewQueue>('POST', `/api/admin/${kind}/${id}/${action}`, { note });
+  }
+
+  /** Where an admin opens a screenshot a learner sent as onboarding proof. */
+  screenshotUrl(submissionId: number, stepId: string): string {
+    return `/api/admin/onboarding/${submissionId}/steps/${encodeURIComponent(stepId)}/screenshot`;
   }
 
   /** Where an admin opens a learner's uploaded certificate. */

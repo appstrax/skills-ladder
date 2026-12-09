@@ -1,8 +1,8 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import type { CompletionReview } from '@shared/learner-api';
+import type { CompletionReview, LearnerRef } from '@shared/learner-api';
 
 import { ToastService } from '../../../../shared/components/toast/toast.service';
 import { AdminApiService } from '../../services/admin-api.service';
@@ -25,6 +25,17 @@ export class AdminCompletions {
   private readonly toast = inject(ToastService);
 
   readonly outcomeLabel = OUTCOME_LABEL;
+
+  /** Learners with onboarding proof waiting, and for which courses, oldest first. */
+  readonly onboardingWaiting = computed(() => {
+    const byLearner = new Map<number, { learner: LearnerRef; courses: string[] }>();
+    for (const o of this.review.queue().onboarding) {
+      const entry = byLearner.get(o.learner.id) ?? { learner: o.learner, courses: [] };
+      entry.courses.push(o.courseTitle);
+      byLearner.set(o.learner.id, entry);
+    }
+    return [...byLearner.values()];
+  });
 
   /** The completion being decided, and how, while the note is typed. */
   readonly deciding = signal<{ id: number; decision: Decision } | null>(null);

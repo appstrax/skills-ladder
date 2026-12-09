@@ -19,6 +19,12 @@ export const adminRoutes: Routes = [
         loadComponent: () => import('./pages/admin-paths/admin-paths').then((m) => m.AdminPaths),
       },
       {
+        path: 'onboarding',
+        title: 'Onboarding courses · Admin · Skill Ladder',
+        loadComponent: () =>
+          import('./pages/admin-onboarding/admin-onboarding').then((m) => m.AdminOnboarding),
+      },
+      {
         path: 'requests',
         title: 'Course requests · Admin · Skill Ladder',
         loadComponent: () =>

@@ -1,0 +1,230 @@
+<button
+  type="button"
+  class="scrim"
+  aria-label="Close panel"
+  (click)="closed.emit()"></button>
+
+<aside
+  class="drawer"
+  role="dialog"
+  aria-modal="true"
+  [attr.aria-label]="course() ? 'Edit onboarding course' : 'New onboarding course'">
+  <div class="head">
+    <div class="stack head-text">
+      <span class="caption kicker">FDE Foundation</span>
+      <h2 class="title">{{ course() ? 'Edit onboarding course' : 'New onboarding course' }}</h2>
+    </div>
+    <button
+      type="button"
+      class="btn-icon"
+      aria-label="Close panel"
+      (click)="closed.emit()">
+      <app-icon
+        name="close"
+        [size]="16"
+        [strokeWidth]="2.4" />
+    </button>
+  </div>
+
+  <form
+    class="stack body"
+    novalidate
+    (submit)="$event.preventDefault(); submit()">
+    <label class="field">
+      <span class="field-label">Title</span>
+      <input
+        class="input"
+        name="title"
+        maxlength="120"
+        [value]="value().title"
+        (input)="set('title', $any($event.target).value)" />
+    </label>
+
+    <fieldset class="stack icons">
+      <legend class="field-label">Icon</legend>
+      <div class="row wrap icon-grid">
+        @for (icon of icons; track icon) {
+          <label
+            class="icon-option"
+            [class.is-picked]="icon === value().icon">
+            <input
+              type="radio"
+              class="sr-only"
+              name="icon"
+              [value]="icon"
+              [checked]="icon === value().icon"
+              (change)="set('icon', icon)" />
+            <app-icon
+              [name]="icon"
+              [size]="20"
+              aria-hidden="true" />
+            <span class="sr-only">{{ icon }}</span>
+          </label>
+        }
+      </div>
+    </fieldset>
+
+    <label class="field">
+      <span class="field-label">Summary</span>
+      <textarea
+        class="textarea"
+        name="summary"
+        rows="3"
+        maxlength="500"
+        [value]="value().summary"
+        (input)="set('summary', $any($event.target).value)"></textarea>
+    </label>
+
+    <label class="field minutes">
+      <span class="field-label">Minutes</span>
+      <input
+        type="number"
+        class="input"
+        name="minutes"
+        min="1"
+        step="5"
+        [max]="maxMinutes"
+        [value]="value().minutes"
+        (input)="set('minutes', $any($event.target).valueAsNumber)" />
+    </label>
+
+    <fieldset class="stack steps">
+      <legend class="field-label">Steps</legend>
+      <p class="caption muted steps-note">
+        Learners send proof for every step together; you review it against what each step asks for.
+        Every onboarding course is worth 100 XP.
+      </p>
+      <ol class="stack step-list">
+        @for (step of value().steps; track $index; let i = $index, first = $first, last = $last) {
+          <li class="stack step">
+            <div class="row step-head">
+              <span
+                class="step-number"
+                aria-hidden="true"
+                >{{ i + 1 }}</span
+              >
+              <span class="step-heading">Step {{ i + 1 }}</span>
+              <span class="row step-tools">
+                <button
+                  type="button"
+                  class="btn-icon btn-icon--sm"
+                  [disabled]="first"
+                  [attr.aria-label]="'Move step ' + (i + 1) + ' up'"
+                  (click)="moveStep(i, -1)">
+                  <app-icon
+                    name="arrow-up"
+                    [size]="14" />
+                </button>
+                <button
+                  type="button"
+                  class="btn-icon btn-icon--sm"
+                  [disabled]="last"
+                  [attr.aria-label]="'Move step ' + (i + 1) + ' down'"
+                  (click)="moveStep(i, 1)">
+                  <app-icon
+                    name="arrow-down"
+                    [size]="14" />
+                </button>
+                <button
+                  type="button"
+                  class="btn-icon btn-icon--sm"
+                  [disabled]="first && last"
+                  [attr.aria-label]="'Remove step ' + (i + 1)"
+                  (click)="removeStep(i)">
+                  <app-icon
+                    name="trash"
+                    [size]="14" />
+                </button>
+              </span>
+            </div>
+            <label class="field">
+              <span class="field-label">Title</span>
+              <input
+                class="input"
+                maxlength="120"
+                [name]="'step-title-' + i"
+                placeholder="Add a time entry"
+                [value]="step.title"
+                (input)="setStep(i, 'title', $any($event.target).value)" />
+            </label>
+            <label class="field">
+              <span class="field-label">What to do (optional)</span>
+              <textarea
+                class="textarea"
+                rows="2"
+                maxlength="1000"
+                [name]="'step-instructions-' + i"
+                [value]="step.instructions"
+                (input)="setStep(i, 'instructions', $any($event.target).value)"></textarea>
+            </label>
+            <label class="field">
+              <span class="field-label">Expected result</span>
+              <textarea
+                class="textarea"
+                rows="2"
+                maxlength="500"
+                [name]="'step-expected-' + i"
+                placeholder="A screenshot of your entry for today, against a client and project"
+                [value]="step.expected"
+                (input)="setStep(i, 'expected', $any($event.target).value)"></textarea>
+            </label>
+            <div
+              class="row proof-kinds"
+              role="radiogroup"
+              [attr.aria-label]="'Proof for step ' + (i + 1)">
+              @for (kind of proofKinds; track kind) {
+                <label
+                  class="proof-option"
+                  [class.is-picked]="step.proof === kind">
+                  <input
+                    type="radio"
+                    class="sr-only"
+                    [name]="'step-proof-' + i"
+                    [value]="kind"
+                    [checked]="step.proof === kind"
+                    (change)="setStep(i, 'proof', kind)" />
+                  {{ proofLabel[kind] }}
+                </label>
+              }
+            </div>
+          </li>
+        }
+      </ol>
+      @if (value().steps.length < maxSteps) {
+        <button
+          type="button"
+          class="btn-page-secondary add-step"
+          (click)="addStep()">
+          <app-icon
+            name="plus"
+            [size]="14" />Add a step
+        </button>
+      }
+    </fieldset>
+
+    @if (errors().length) {
+      <ul
+        class="errors"
+        role="alert">
+        @for (e of errors(); track e) {
+          <li>{{ e }}</li>
+        }
+      </ul>
+    }
+
+    <div class="row actions">
+      <button
+        type="submit"
+        class="btn-page"
+        [disabled]="saving()">
+        {{ course() ? 'Save course' : 'Add course' }}
+      </button>
+      <button
+        type="button"
+        class="btn-page-secondary"
+        (click)="closed.emit()">
+        Cancel
+      </button>
+    </div>
+  </form>
+</aside>

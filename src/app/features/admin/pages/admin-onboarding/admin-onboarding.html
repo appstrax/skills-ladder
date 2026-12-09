@@ -1,0 +1,105 @@
+<div class="row wrap intro">
+  <p class="muted intro-text">
+    Everyone does these courses before choosing a career path, in this order, and each is worth 100
+    XP. A course you add is one more for learners still onboarding; anyone who already finished
+    stays unlocked.
+  </p>
+  <button
+    type="button"
+    class="btn-page"
+    (click)="editing.set('new')">
+    <app-icon
+      name="plus"
+      [size]="14" />New course
+  </button>
+</div>
+
+<section
+  class="card stack"
+  aria-labelledby="onboarding-active-title">
+  <h2
+    class="section-title"
+    id="onboarding-active-title">
+    FDE Foundation
+  </h2>
+  @if (active().length) {
+    <ol class="courses active">
+      @for (c of active(); track c.id) {
+        <ng-container *ngTemplateOutlet="row; context: { $implicit: c }" />
+      }
+    </ol>
+  } @else {
+    <p class="muted empty">
+      No onboarding courses: new learners can choose a path straight away. Add a course, or restore
+      one below.
+    </p>
+  }
+</section>
+
+@if (archived().length) {
+  <section
+    class="card stack"
+    aria-labelledby="onboarding-archived-title">
+    <h2
+      class="section-title"
+      id="onboarding-archived-title">
+      Archived
+    </h2>
+    <p class="caption muted">Hidden from learners. Anyone who finished one keeps its XP.</p>
+    <ul class="courses archived">
+      @for (c of archived(); track c.id) {
+        <ng-container *ngTemplateOutlet="row; context: { $implicit: c }" />
+      }
+    </ul>
+  </section>
+}
+
+<ng-template
+  #row
+  let-c>
+  <li
+    class="row course"
+    [class.is-archived]="c.archived"
+    [attr.aria-busy]="busy() === c.id">
+    <span
+      class="course-icon"
+      aria-hidden="true">
+      <app-icon
+        [name]="c.icon"
+        [size]="20" />
+    </span>
+    <span class="stack course-text">
+      <strong class="course-title">{{ c.title }}</strong>
+      <span class="caption muted"
+        >{{ c.steps.length }} {{ c.steps.length === 1 ? 'step' : 'steps' }}, {{ c.minutes }} min.
+        Proof: {{ proofSummary(c) }}</span
+      >
+    </span>
+    <span class="row course-actions">
+      <button
+        type="button"
+        class="btn-chip"
+        [attr.aria-label]="'Edit ' + c.title"
+        (click)="editing.set(c)">
+        <app-icon
+          name="edit"
+          [size]="14" />Edit
+      </button>
+      <button
+        type="button"
+        class="btn-chip"
+        [disabled]="busy() !== null"
+        [attr.aria-label]="(c.archived ? 'Restore ' : 'Archive ') + c.title"
+        (click)="setArchived(c, !c.archived)">
+        {{ c.archived ? 'Restore' : 'Archive' }}
+      </button>
+    </span>
+  </li>
+</ng-template>
+
+@if (editing() !== null) {
+  <app-onboarding-course-form
+    [course]="editingCourse()"
+    (saved)="saved($event)"
+    (closed)="editing.set(null)" />
+}

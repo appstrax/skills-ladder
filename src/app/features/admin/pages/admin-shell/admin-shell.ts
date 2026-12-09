@@ -37,9 +37,10 @@ export class AdminShell {
     {
       label: 'Completions',
       link: '/admin/completions',
-      waiting: this.review.queue().completions.length,
+      waiting: this.review.queue().completions.length + this.review.queue().onboarding.length,
     },
     { label: 'Paths and courses', link: '/admin/paths', waiting: 0 },
+    { label: 'Onboarding', link: '/admin/onboarding', waiting: 0 },
     { label: 'Learners', link: '/admin/learners', waiting: 0 },
   ]);
 

@@ -1,0 +1,130 @@
+<ul class="rows">
+  @for (row of rows(); track row.id) {
+    <li class="card stack row-card">
+      <div class="row wrap row-head">
+        <strong class="row-title">{{ row.title }}</strong>
+        <span
+          class="pill"
+          [class.pill--success]="row.status === 'verified'"
+          [class.pill--brand]="row.status === 'waiting'"
+          [class.pill--outline]="row.status === 'todo' || row.status === 'sent-back'"
+          >{{ statusLabel[row.status] }}</span
+        >
+        @if (row.claim; as claim) {
+          <span class="caption muted">Sent {{ claim.submittedAt | date: 'd MMM yyyy' }}</span>
+        }
+      </div>
+
+      @if (row.claim; as claim) {
+        @if (claim.review?.note) {
+          <p class="caption review-note">
+            {{ claim.status === 'verified' ? 'Verified' : 'Sent back' }} by {{ claim.review!.by }}:
+            {{ claim.review!.note }}
+          </p>
+        }
+        <ol class="steps">
+          @for (step of claim.steps; track step.stepId; let i = $index) {
+            <li class="step">
+              <span class="step-title">{{ i + 1 }}. {{ step.title }}</span>
+              <span class="caption muted">Expected: {{ step.expected }}</span>
+              @switch (step.proof.kind) {
+                @case ('confirm') {
+                  <span class="confirmed">Confirmed by the learner</span>
+                }
+                @case ('link') {
+                  <a
+                    class="proof-link"
+                    [href]="$any(step.proof).url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    >{{ $any(step.proof).url }}</a
+                  >
+                }
+                @case ('screenshot') {
+                  <a
+                    class="thumb-link"
+                    [href]="screenshotUrl(claim.id, step.stepId)"
+                    target="_blank"
+                    rel="noopener"
+                    [attr.aria-label]="'Open the screenshot for ' + step.title + ' full size'">
+                    <img
+                      class="thumb"
+                      [src]="screenshotUrl(claim.id, step.stepId)"
+                      [alt]="'Screenshot ' + learnerName() + ' sent for ' + step.title" />
+                  </a>
+                }
+              }
+            </li>
+          }
+        </ol>
+        @for (h of claim.history; track h.at) {
+          <p class="caption muted earlier">
+            Earlier: {{ h.outcome === 'verified' ? 'verified' : 'sent back' }} by {{ h.by }},
+            {{ h.at | date: 'd MMM yyyy' }}
+            @if (h.note) {
+              : {{ h.note }}
+            }
+          </p>
+        }
+
+        @if (row.status === 'waiting') {
+          @if (deciding()?.id === claim.id) {
+            <label class="field">
+              <span class="field-label">
+                {{ deciding()!.decision === 'reject' ? 'What needs fixing' : 'Note (optional)' }}
+              </span>
+              <textarea
+                class="textarea"
+                rows="2"
+                maxlength="500"
+                [value]="note()"
+                (input)="note.set($any($event.target).value); error.set('')"></textarea>
+            </label>
+            @if (error(); as e) {
+              <p
+                class="form-error"
+                role="alert">
+                {{ e }}
+              </p>
+            }
+            <div class="row wrap actions">
+              <button
+                type="button"
+                class="btn-page"
+                [class.btn-danger]="deciding()!.decision === 'reject'"
+                [disabled]="busy()"
+                (click)="confirm(row)">
+                {{ deciding()!.decision === 'reject' ? 'Send back' : 'Verify course' }}
+              </button>
+              <button
+                type="button"
+                class="btn-page-secondary"
+                (click)="deciding.set(null)">
+                Cancel
+              </button>
+            </div>
+          } @else {
+            <div class="row wrap actions">
+              <button
+                type="button"
+                class="btn-page"
+                (click)="start(claim.id, 'verify')">
+                Verify
+              </button>
+              <button
+                type="button"
+                class="btn-page-secondary"
+                (click)="start(claim.id, 'reject')">
+                Send back
+              </button>
+            </div>
+          }
+        }
+      } @else if (row.status === 'verified') {
+        <p class="caption muted">Done before onboarding asked for proof.</p>
+      }
+    </li>
+  } @empty {
+    <li class="caption muted">There are no onboarding courses.</li>
+  }
+</ul>

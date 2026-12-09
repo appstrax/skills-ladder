@@ -1,0 +1,89 @@
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row-card {
+  gap: var(--sp-3);
+}
+
+.row-head {
+  gap: var(--sp-2) var(--sp-3);
+  align-items: center;
+}
+
+.row-title {
+  flex: 1 1 auto;
+}
+
+.review-note,
+.earlier {
+  margin: 0;
+  padding-left: var(--sp-3);
+  border-left: 2px solid var(--border);
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--sp-3) 0;
+  border-top: 1px solid var(--border);
+
+  &:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+.step-title {
+  font-weight: var(--fw-semibold);
+}
+
+.confirmed {
+  font-size: var(--text-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--success-ink);
+}
+
+.proof-link {
+  overflow-wrap: anywhere;
+}
+
+// A small preview; the full screenshot opens in a new tab.
+.thumb-link {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+.thumb {
+  display: block;
+  max-width: 240px;
+  max-height: 160px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  object-fit: cover;
+}
+
+.actions {
+  gap: var(--sp-2);
+}
+
+.form-error {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--destructive);
+}
