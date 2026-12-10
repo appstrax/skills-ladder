@@ -98,6 +98,7 @@ describe('database and migrations', () => {
       '0015_fresh_catalogue.sql',
       '0016_create_onboarding_courses.sql',
       '0017_create_learner_scenes_and_folds.sql',
+      '0018_add_character_look.sql',
       'default catalogue',
       'default onboarding courses',
     ]);

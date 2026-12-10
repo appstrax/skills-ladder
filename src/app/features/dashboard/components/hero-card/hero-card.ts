@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import type { CharacterLook } from '@shared/character-look';
+
 import { Character, Course } from '../../../../core/models';
 import { CharacterSprite } from '../../../../shared/components/character-sprite/character-sprite';
 import { DkSprite } from '../../../../shared/components/dk-sprite/dk-sprite';
@@ -21,6 +23,7 @@ export class HeroCard {
   readonly rungLabel = input.required<string>();
   readonly course = input<Course | null>(null);
   readonly character = input<Character | null>(null);
+  readonly look = input<CharacterLook | null>(null);
   readonly level = input.required<number>();
   readonly levelXp = input.required<number>();
   readonly levelXpTarget = input.required<number>();

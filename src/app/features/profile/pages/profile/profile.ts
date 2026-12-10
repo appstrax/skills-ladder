@@ -6,6 +6,7 @@ import { SessionStore } from '../../../../core/state/session.store';
 import { formatNumber } from '../../../../core/utils/format.util';
 import { rungState } from '../../../../core/utils/path-progress.util';
 import { Avatar } from '../../../../shared/components/avatar/avatar';
+import { Icon } from '../../../../shared/components/icon/icon';
 import { CharacterSprite } from '../../../../shared/components/character-sprite/character-sprite';
 import { ProgressBar } from '../../../../shared/components/progress-bar/progress-bar';
 import { SectionHead } from '../../../../shared/components/section-head/section-head';
@@ -22,6 +23,7 @@ import { MyMentorsCard } from '../../../mentors/components/my-mentors-card/my-me
   imports: [
     RouterLink,
     Avatar,
+    Icon,
     CharacterSprite,
     ProgressBar,
     SectionHead,

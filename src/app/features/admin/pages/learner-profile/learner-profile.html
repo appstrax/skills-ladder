@@ -6,210 +6,199 @@
     [size]="14" />All learners
 </a>
 
-@switch (state()) {
-  @case ('loading') {
-    <p
-      class="muted"
-      aria-live="polite">
-      Loading the learner…
-    </p>
-  }
-  @case ('missing') {
-    <p class="card empty-state">
-      No learner has that id. Find them in <a routerLink="/admin/learners">the learner list</a>.
-    </p>
-  }
-  @case ('error') {
-    <div
-      class="card stack problem"
-      role="alert">
-      <p>{{ error() }}</p>
-      <button
-        type="button"
-        class="btn-page-secondary"
-        (click)="load(id())">
-        Try again
-      </button>
+@switch (state()) { @case ('loading') {
+<p
+  class="muted"
+  aria-live="polite">
+  Loading the learner…
+</p>
+} @case ('missing') {
+<p class="card empty-state">
+  No learner has that id. Find them in <a routerLink="/admin/learners">the learner list</a>.
+</p>
+} @case ('error') {
+<div
+  class="card stack problem"
+  role="alert">
+  <p>{{ error() }}</p>
+  <button
+    type="button"
+    class="btn-page-secondary"
+    (click)="load(id())">
+    Try again
+  </button>
+</div>
+} @case ('ready') { @if (learner(); as l) {
+<section
+  class="stack who"
+  aria-labelledby="learner-name">
+  <h1
+    id="learner-name"
+    class="page-title">
+    {{ l.firstName }} {{ l.lastName }}
+  </h1>
+  <dl class="facts">
+    <div>
+      <dt>Email</dt>
+      <dd>{{ l.email }}</dd>
     </div>
-  }
-  @case ('ready') {
-    @if (learner(); as l) {
-      <section
-        class="stack who"
-        aria-labelledby="learner-name">
-        <h1
-          id="learner-name"
-          class="page-title">
-          {{ l.firstName }} {{ l.lastName }}
-        </h1>
-        <dl class="facts">
-          <div>
-            <dt>Email</dt>
-            <dd>{{ l.email }}</dd>
-          </div>
-          @if (l.username) {
-            <div>
-              <dt>Username</dt>
-              <dd>{{ '@' + l.username }}</dd>
-            </div>
-          }
-          <div>
-            <dt>Role</dt>
-            <dd>{{ l.role === 'admin' ? 'Admin' : 'Employee' }}</dd>
-          </div>
-          <div>
-            <dt>Joined</dt>
-            <dd>{{ l.joinedAt | date: 'd MMMM yyyy' }}</dd>
-          </div>
-        </dl>
-      </section>
+    @if (l.username) {
+    <div>
+      <dt>Username</dt>
+      <dd>{{ '@' + l.username }}</dd>
+    </div>
     }
-
-    @if (snapshot(); as s) {
-      <section
-        class="card stack strengths"
-        aria-labelledby="strengths-title">
-        <h2
-          id="strengths-title"
-          class="section-title">
-          Strengths
-        </h2>
-        @if (character(); as c) {
-          <div class="row character">
-            <app-character-sprite
-              [character]="c"
-              [size]="72" />
-            <span class="stack character-text">
-              <strong>{{ c.name }}</strong>
-              <span class="muted">{{ c.tagline }}</span>
-            </span>
-          </div>
-          <ul class="strength-list">
-            @for (strength of c.strengths; track strength) {
-              <li>{{ strength }}</li>
-            }
-          </ul>
+    <div>
+      <dt>Role</dt>
+      <dd>{{ l.role === 'admin' ? 'Admin' : 'Employee' }}</dd>
+    </div>
+    <div>
+      <dt>Joined</dt>
+      <dd>{{ l.joinedAt | date: 'd MMMM yyyy' }}</dd>
+    </div>
+  </dl>
+</section>
+} @if (snapshot(); as s) {
+<section
+  class="card stack strengths"
+  aria-labelledby="strengths-title">
+  <h2
+    id="strengths-title"
+    class="section-title">
+    Strengths
+  </h2>
+  @if (character(); as c) {
+  <div class="row character">
+    <app-character-sprite
+      [character]="c"
+      [look]="snapshot()?.characterLook ?? null"
+      [size]="72" />
+    <span class="stack character-text">
+      <strong>{{ c.name }}</strong>
+      <span class="muted">{{ c.tagline }}</span>
+    </span>
+  </div>
+  <ul class="strength-list">
+    @for (strength of c.strengths; track strength) {
+    <li>{{ strength }}</li>
+    }
+  </ul>
+  } @else {
+  <p class="muted">They haven't picked a character yet, so their strengths aren't known.</p>
+  }
+  <dl class="facts">
+    <div>
+      <dt>Personality</dt>
+      <dd>
+        @if (s.personality; as p) { {{ p.code + (p.closeCode ? ', close to ' + p.closeCode : '') }}
         } @else {
-          <p class="muted">They haven't picked a character yet, so their strengths aren't known.</p>
+        <span class="muted">Skipped the test</span>
         }
-        <dl class="facts">
-          <div>
-            <dt>Personality</dt>
-            <dd>
-              @if (s.personality; as p) {
-                {{ p.code + (p.closeCode ? ', close to ' + p.closeCode : '') }}
-              } @else {
-                <span class="muted">Skipped the test</span>
-              }
-            </dd>
-          </div>
-          @if (suited().length) {
-            <div>
-              <dt>Best suited to</dt>
-              <dd class="row wrap suited">
-                @for (p of suited(); track p.id) {
-                  <span
-                    class="pill"
-                    [class.pill--brand]="p.chosen"
-                    [class.pill--outline]="!p.chosen"
-                    >{{ p.name }}
-                    @if (p.chosen) {
-                      <span class="sr-only">(their path)</span>
-                      <app-icon
-                        name="check"
-                        [size]="12"
-                        aria-hidden="true" />
-                    }
-                  </span>
-                }
-              </dd>
-            </div>
+      </dd>
+    </div>
+    @if (suited().length) {
+    <div>
+      <dt>Best suited to</dt>
+      <dd class="row wrap suited">
+        @for (p of suited(); track p.id) {
+        <span
+          class="pill"
+          [class.pill--brand]="p.chosen"
+          [class.pill--outline]="!p.chosen"
+          >{{ p.name }} @if (p.chosen) {
+          <span class="sr-only">(their path)</span>
+          <app-icon
+            name="check"
+            [size]="12"
+            aria-hidden="true" />
           }
-        </dl>
-      </section>
-
-      <section
-        class="stack"
-        aria-labelledby="climb-title">
-        <h2
-          id="climb-title"
-          class="section-title">
-          Their climb
-        </h2>
-        <dl class="facts">
-          <div>
-            <dt>Career path</dt>
-            <dd>
-              @if (path(); as p) {
-                <a [routerLink]="['/my-path', p.id]">{{ p.name }}</a>, {{ p.percent }}% done
-              } @else {
-                <span class="muted">Not chosen yet</span>
-              }
-            </dd>
-          </div>
-          @if (path()?.stage; as stage) {
-            <div>
-              <dt>Career stage</dt>
-              <dd>{{ stage }}</dd>
-            </div>
-          }
-          <div>
-            <dt>Onboarding</dt>
-            <dd>{{ s.onboarded ? 'Done' : 'Not finished' }}</dd>
-          </div>
-          <div>
-            <dt>XP earned here</dt>
-            <dd>{{ s.bonusXp.toLocaleString('en-US') }}</dd>
-          </div>
-        </dl>
-      </section>
-
-      <section
-        id="onboarding"
-        class="stack onboarding"
-        aria-labelledby="onboarding-title">
-        <h2
-          id="onboarding-title"
-          class="section-title">
-          Company onboarding
-        </h2>
-        <app-onboarding-proof
-          [snapshot]="s"
-          [learnerName]="learnerName()"
-          (decided)="refresh()" />
-      </section>
-
-      <section
-        class="stack courses"
-        aria-labelledby="courses-title">
-        <h2
-          id="courses-title"
-          class="section-title">
-          Courses
-        </h2>
-        @for (group of courses(); track group.label) {
-          <details
-            class="card group"
-            [open]="group.label !== 'Finished' && group.items.length > 0">
-            <summary>
-              <span>{{ group.label }}</span>
-              <span class="count-chip">{{ group.items.length }}</span>
-            </summary>
-            @if (group.items.length) {
-              <ul class="lines">
-                @for (item of group.items; track item.id) {
-                  <li>
-                    <a [routerLink]="['/courses', item.id]">{{ item.title }}</a>
-                    <span class="caption muted">{{ item.note }}</span>
-                  </li>
-                }
-              </ul>
-            } @else {
-              <p class="caption muted">None.</p>
-            }
-          </details>
+        </span>
         }
-      </section>
+      </dd>
+    </div>
     }
+  </dl>
+</section>
+
+<section
+  class="stack"
+  aria-labelledby="climb-title">
+  <h2
+    id="climb-title"
+    class="section-title">
+    Their climb
+  </h2>
+  <dl class="facts">
+    <div>
+      <dt>Career path</dt>
+      <dd>
+        @if (path(); as p) {
+        <a [routerLink]="['/my-path', p.id]">{{ p.name }}</a>, {{ p.percent }}% done } @else {
+        <span class="muted">Not chosen yet</span>
+        }
+      </dd>
+    </div>
+    @if (path()?.stage; as stage) {
+    <div>
+      <dt>Career stage</dt>
+      <dd>{{ stage }}</dd>
+    </div>
+    }
+    <div>
+      <dt>Onboarding</dt>
+      <dd>{{ s.onboarded ? 'Done' : 'Not finished' }}</dd>
+    </div>
+    <div>
+      <dt>XP earned here</dt>
+      <dd>{{ s.bonusXp.toLocaleString('en-US') }}</dd>
+    </div>
+  </dl>
+</section>
+
+<section
+  id="onboarding"
+  class="stack onboarding"
+  aria-labelledby="onboarding-title">
+  <h2
+    id="onboarding-title"
+    class="section-title">
+    Company onboarding
+  </h2>
+  <app-onboarding-proof
+    [snapshot]="s"
+    [learnerName]="learnerName()"
+    (decided)="refresh()" />
+</section>
+
+<section
+  class="stack courses"
+  aria-labelledby="courses-title">
+  <h2
+    id="courses-title"
+    class="section-title">
+    Courses
+  </h2>
+  @for (group of courses(); track group.label) {
+  <details
+    class="card group"
+    [open]="group.label !== 'Finished' && group.items.length > 0">
+    <summary>
+      <span>{{ group.label }}</span>
+      <span class="count-chip">{{ group.items.length }}</span>
+    </summary>
+    @if (group.items.length) {
+    <ul class="lines">
+      @for (item of group.items; track item.id) {
+      <li>
+        <a [routerLink]="['/courses', item.id]">{{ item.title }}</a>
+        <span class="caption muted">{{ item.note }}</span>
+      </li>
+      }
+    </ul>
+    } @else {
+    <p class="caption muted">None.</p>
+    }
+  </details>
   }
-}
+</section>
+} } }

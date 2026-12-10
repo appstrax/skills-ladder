@@ -1,0 +1,138 @@
+@if (character(); as c) {
+<div
+  class="scope"
+  [class.is-readable]="text.on()">
+  <section class="intro fade-in">
+    <app-step-indicator [step]="2" />
+    <h1 class="hero-title">Your result</h1>
+    <p class="lead">
+      Here is how your answers read. If it fits, start building your character. If not, retake the
+      test or choose a type yourself.
+    </p>
+    <app-readable-switch />
+  </section>
+
+  <section
+    class="summary"
+    aria-label="Your personality">
+    <span class="portrait">
+      <app-character-sprite
+        [character]="c"
+        [size]="128" />
+    </span>
+    <div class="about">
+      <div class="nameplate">
+        <h2 class="char-name">{{ c.name }}</h2>
+        <span class="char-code tabular">{{ c.code }}</span>
+      </div>
+      <p class="tagline">{{ c.tagline }}</p>
+      <div class="group">
+        <span class="label">Your strengths</span>
+        <div class="chips">
+          @for (s of c.strengths; track s) {
+          <span class="pill pill--outline">{{ s }}</span>
+          }
+        </div>
+      </div>
+      @if (suits().length) {
+      <div class="group">
+        <span class="label">Paths that suit you</span>
+        <div class="chips">
+          @for (p of suits(); track p) {
+          <span class="pill pill--outline">{{ p }}</span>
+          }
+        </div>
+      </div>
+      } @if (nearMiss(); as n) {
+      <p class="near">
+        A close call: one of your scales was nearly even, so you could also be
+        <strong>{{ n.name }}</strong> ({{ n.code }}).
+      </p>
+      }
+    </div>
+  </section>
+
+  @if (profile(); as p) {
+  <section
+    class="more"
+    aria-label="More about your type">
+    <h2 class="more-title">More about {{ c.code }}</h2>
+    <p class="more-about">{{ p.about }}</p>
+    <div class="more-cols">
+      <div class="more-col">
+        <h3 class="label">How you tend to work</h3>
+        <ul>
+          @for (item of p.atWork; track item) {
+          <li>{{ item }}</li>
+          }
+        </ul>
+      </div>
+      <div class="more-col">
+        <h3 class="label">What to watch for</h3>
+        <ul>
+          @for (item of p.watchFor; track item) {
+          <li>{{ item }}</li>
+          }
+        </ul>
+      </div>
+    </div>
+    <p class="more-link">
+      Want a longer read?
+      <a
+        [href]="readMoreUrl()"
+        target="_blank"
+        rel="noopener noreferrer"
+        >See {{ c.code }} on 16Personalities</a
+      >. It is a separate site with its own test and wording, so your result there may read a little
+      differently.
+    </p>
+  </section>
+  }
+
+  <div class="row actions">
+    <a
+      class="btn-page-secondary"
+      routerLink="/onboarding/test"
+      >Retake the test</a
+    >
+    <button
+      type="button"
+      class="btn-page-secondary"
+      [attr.aria-expanded]="choosing()"
+      (click)="choosing.set(!choosing())">
+      Choose a different type
+    </button>
+    <a
+      class="btn-page"
+      routerLink="/onboarding/character"
+      >▶ Start building my character</a
+    >
+  </div>
+
+  @if (choosing()) {
+  <section
+    class="picker"
+    aria-label="Choose your type">
+    <p class="picker-hint">
+      Pick the type that sounds most like you. This replaces your test result.
+    </p>
+    <div class="types">
+      @for (t of types; track t.id) {
+      <button
+        type="button"
+        class="type"
+        [class.is-selected]="t.code === c.code"
+        [attr.aria-pressed]="t.code === c.code"
+        (click)="pick(t.code)">
+        <app-character-sprite
+          [character]="t"
+          [size]="48" />
+        <span class="type-name">{{ t.name }}</span>
+        <span class="type-code tabular">{{ t.code }}</span>
+      </button>
+      }
+    </div>
+  </section>
+  }
+</div>
+}

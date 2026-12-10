@@ -25,6 +25,7 @@ describe('OnboardingProof', () => {
   const snapshot = (over: Partial<LearnerSnapshot>): LearnerSnapshot => ({
     personality: null,
     characterId: null,
+    characterLook: null,
     pathId: null,
     pathChosen: false,
     onboarded: true,

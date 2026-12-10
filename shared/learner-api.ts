@@ -1,6 +1,7 @@
 // The learner progress the API stores and the browser shows. Shared so both sides agree on it.
 
 import type { Learner } from './auth-messages';
+import type { CharacterLook } from './character-look';
 
 /** Who made an admin decision, when, and what they said. */
 export interface AdminDecision {
@@ -120,10 +121,19 @@ export interface PersonalityResult {
   closeCode: string | null;
 }
 
+/** One pair of opposite statements in the personality test. The learner answers 1 (left) to 5 (right). */
+export interface PersonalityQuestion {
+  id: number;
+  leftTrait: string;
+  rightTrait: string;
+}
+
 /** Everything the API keeps about one learner's climb. */
 export interface LearnerSnapshot {
   personality: PersonalityResult | null;
   characterId: string | null;
+  /** How they dressed the character; null when they chose before looks existed. */
+  characterLook: CharacterLook | null;
   pathId: string | null;
   pathChosen: boolean;
   onboarded: boolean;
@@ -178,6 +188,7 @@ export interface FoldedRungs {
 export interface ProfileChange {
   personality?: PersonalityResult | null;
   characterId?: string | null;
+  characterLook?: CharacterLook | null;
   onboarded?: boolean;
   /** Today's daily challenge, done: its XP counts once per day, by the API's date. */
   dailyDone?: { xp: number };

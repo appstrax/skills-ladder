@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { STARTING_LOOK } from '@shared/character-look';
 import type { LearnerSnapshot } from '@shared/learner-api';
 
 import { DEFAULT_PATH_ID } from '../data/career-paths.data';
@@ -113,7 +114,7 @@ describe('SessionStore', () => {
       fake.api.updateProfile.mockImplementationOnce(
         () => new Promise<LearnerSnapshot>((r) => (first = r))
       );
-      store.chooseCharacter('tinkerer');
+      store.chooseCharacter('tinkerer', STARTING_LOOK);
       fake.set(snapshotOf(store, { onboarded: true, characterId: 'tinkerer' }));
       store.completeOnboarding();
       await vi.waitFor(() => expect(fake.api.updateProfile).toHaveBeenCalledTimes(2));
@@ -137,9 +138,12 @@ describe('SessionStore', () => {
     });
 
     it('sends profile changes to the API', () => {
-      store.chooseCharacter('tinkerer');
+      store.chooseCharacter('tinkerer', STARTING_LOOK);
       store.earnFeedXp('review');
-      expect(fake.api.updateProfile).toHaveBeenCalledWith({ characterId: 'tinkerer' });
+      expect(fake.api.updateProfile).toHaveBeenCalledWith({
+        characterId: 'tinkerer',
+        characterLook: STARTING_LOOK,
+      });
       // What was done, never an amount: the API decides the XP and caps it.
       expect(fake.api.updateProfile).toHaveBeenCalledWith({ feedXp: 'review' });
     });
@@ -261,6 +265,35 @@ describe('SessionStore', () => {
       expect(keys).toEqual(['skills-ladder.session']);
       expect(JSON.parse(localStorage.getItem('skills-ladder.session')!)).toEqual({
         role: store.role(),
+      });
+    });
+  });
+
+  describe('personality and character', () => {
+    it('clears a character built for another type, and keeps one that still fits', () => {
+      store.chooseCharacter('tinkerer', STARTING_LOOK); // INTP
+      fake.api.updateProfile.mockClear();
+
+      store.savePersonality({ code: 'INTP', closeCode: null });
+      expect(store.characterId()).toBe('tinkerer');
+      expect(fake.api.updateProfile).toHaveBeenCalledWith({
+        personality: { code: 'INTP', closeCode: null },
+      });
+
+      store.savePersonality({ code: 'INTJ', closeCode: null });
+      expect(store.characterId()).toBeNull();
+      expect(store.characterLook()).toBeNull();
+      expect(fake.api.updateProfile).toHaveBeenLastCalledWith({
+        personality: { code: 'INTJ', closeCode: null },
+        characterId: null,
+        characterLook: null,
+      });
+    });
+
+    it('has nothing to clear before a character is chosen', () => {
+      store.savePersonality({ code: 'INTJ', closeCode: null });
+      expect(fake.api.updateProfile).toHaveBeenCalledWith({
+        personality: { code: 'INTJ', closeCode: null },
       });
     });
   });
