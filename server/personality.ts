@@ -84,11 +84,13 @@ export function toResult(type: unknown, percentages: unknown): PersonalityResult
     throw unexpected();
   }
   let closest = -1;
-  let margin = CLOSE_MARGIN;
+  let margin = Infinity;
   PAIRS.forEach((_, i) => {
     const share = percentages[type[i]];
-    if (typeof share === 'number' && Math.abs(share - 50) <= margin) {
-      [closest, margin] = [i, Math.abs(share - 50)];
+    const distance = typeof share === 'number' ? Math.abs(share - 50) : Infinity;
+    // The closest scale wins, and the first of equally close ones.
+    if (distance <= CLOSE_MARGIN && (closest < 0 || distance < margin)) {
+      [closest, margin] = [i, distance];
     }
   });
   if (closest < 0) return { code: type, closeCode: null };

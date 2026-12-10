@@ -89,7 +89,7 @@ export class ChooseCharacter {
   });
 
   constructor() {
-    // The one onboarding page in the pixel theme, whatever theme the learner picked.
+    // The test, the result and this page use the pixel theme, whatever theme the learner picked.
     const release = inject(ThemeService).force('retro');
     inject(DestroyRef).onDestroy(release);
     // The test comes first: with no result there is no character to show, so send them to it.

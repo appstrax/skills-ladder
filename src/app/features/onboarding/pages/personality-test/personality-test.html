@@ -69,7 +69,13 @@
     <span>Neutral</span>
     <span>Strongly right</span>
   </div>
-  @if (index() > 0) {
+  @if (scoring()) {
+  <p
+    class="caption scoring"
+    role="status">
+    Scoring your answers…
+  </p>
+  } @if (index() > 0) {
   <button
     type="button"
     class="previous"

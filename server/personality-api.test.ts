@@ -38,6 +38,13 @@ describe('personality scoring rules', () => {
     });
     assert.throws(() => toResult('XXXX', clear));
   });
+
+  it('flips the closest scale, and the first one when several are equally close', () => {
+    const even = { E: 50, I: 50, N: 50, S: 50, F: 50, T: 50, P: 50, J: 50 };
+    assert.equal(toResult('ENFP', even).closeCode, 'INFP');
+    const uneven = { E: 60, I: 40, N: 56, S: 44, F: 52, T: 48, P: 58, J: 42 };
+    assert.equal(toResult('ENFP', uneven).closeCode, 'ENTP'); // F/T is the closest to 50
+  });
 });
 
 describe('personality API', () => {
