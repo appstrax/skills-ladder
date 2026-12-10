@@ -1,17 +1,14 @@
 <section class="intro fade-in">
   <app-step-indicator [step]="4" />
   @if (session.character(); as c) {
-    <app-character-sprite
-      class="ready-sprite"
-      [character]="c"
-      [size]="96" />
+  <app-character-sprite
+    class="ready-sprite"
+    [character]="c"
+    [look]="session.characterLook()"
+    [size]="96" />
   }
   <h1 class="hero-title">
-    @if (session.character(); as c) {
-      {{ c.name }} is ready
-    } @else {
-      You're ready
-    }
+    @if (session.character(); as c) { {{ c.name }} is ready } @else { You're ready }
   </h1>
   <p class="lead">
     Start with company onboarding. Finish these courses to unlock the career paths, then choose the

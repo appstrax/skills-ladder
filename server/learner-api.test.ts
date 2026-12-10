@@ -79,6 +79,7 @@ describe('learner progress API', () => {
     assert.deepEqual(body.snapshot, {
       personality: null,
       characterId: null,
+      characterLook: null,
       pathId: null,
       pathChosen: false,
       onboarded: false,
@@ -93,6 +94,40 @@ describe('learner progress API', () => {
       celebrations: { courses: [], rungs: [] },
       foldedRungs: {},
     });
+  });
+
+  it('saves how a learner dressed their character, and refuses unknown gear', async () => {
+    const jane = await account(app, 'Jane');
+    const look = {
+      skin: '#c68642',
+      hair: '#7a4a1e',
+      hairStyle: 'long',
+      eyes: '#2b6cb0',
+      hat: 'goggles',
+      held: 'laptop',
+      shirt: 'terminal-tee',
+      pants: null,
+      shoes: 'black-runners',
+    };
+    const saved = await jane.patch('/api/me/learner/profile', {
+      characterId: 'tinkerer',
+      characterLook: look,
+    });
+    assert.equal(saved.status, 200);
+    assert.deepEqual(saved.body.snapshot.characterLook, look);
+    assert.deepEqual((await jane.get('/api/me/learner')).body.snapshot.characterLook, look);
+
+    for (const bad of [
+      { ...look, hat: 'tinfoil' },
+      { ...look, skin: '#123456' },
+      { ...look, hairStyle: 'mohawk' },
+      { ...look, eyes: undefined },
+      'goggles',
+    ]) {
+      const res = await jane.patch('/api/me/learner/profile', { characterLook: bad });
+      assert.equal(res.status, 400, JSON.stringify(bad));
+    }
+    assert.deepEqual((await jane.get('/api/me/learner')).body.snapshot.characterLook, look);
   });
 
   it('saves profile choices, adds XP, and rejects bad values', async () => {

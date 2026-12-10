@@ -31,10 +31,14 @@ export class ThemeService {
     });
   }
 
-  /** Shows `mode` until the returned function is called, leaving the saved choice alone. */
+  /**
+   * Shows `mode` until the returned function is called, leaving the saved choice alone. Releasing
+   * brings back whatever was forced before, so a page can override the one around it.
+   */
   force(mode: ThemeMode): () => void {
+    const before = this.forced();
     this.forced.set(mode);
-    return () => this.forced.set(null);
+    return () => this.forced.set(before);
   }
 
   /** The theme the next toggle() will switch to. */

@@ -18,6 +18,7 @@ const USER = {
 const PAST_ONBOARDING = {
   personality: null,
   characterId: null,
+  characterLook: null,
   pathId: null,
   pathChosen: false,
   onboarded: true,
