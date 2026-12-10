@@ -99,5 +99,4 @@ scratch/
 
 # Local agent config (holds personal access tokens)
 .codex/
-.claude
 .superpowers

@@ -4,6 +4,7 @@ import {
   computed,
   DestroyRef,
   effect,
+  untracked,
   inject,
   signal,
 } from '@angular/core';
@@ -55,6 +56,8 @@ export class ChooseCharacter {
   readonly character = this.session.character;
 
   readonly look = signal<CharacterLook>(this.session.characterLook() ?? STARTING_LOOK);
+  /** What the page opened with: a reload opens before the saved look has arrived. */
+  private readonly opened = this.look();
 
   /** The free colour pickers, by tab. */
   readonly swatches = {
@@ -97,6 +100,12 @@ export class ChooseCharacter {
       if (this.session.loaded() && !this.character()) {
         this.router.navigateByUrl('/onboarding/test');
       }
+    });
+    // Once the saved look arrives, show it, unless they have already started changing the default.
+    effect(() => {
+      const saved = this.session.characterLook();
+      if (this.session.loaded() && saved && untracked(this.look) === this.opened)
+        this.look.set(saved);
     });
   }
 

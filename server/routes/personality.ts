@@ -11,7 +11,7 @@ import {
 import { requireCsrf } from '../security/csrf';
 import { currentUser, requireUser } from '../security/require-user';
 
-const UNAVAILABLE = 'The personality test is unavailable right now. Try again, or skip it for now.';
+const UNAVAILABLE = 'The personality test is unavailable right now. Try again in a moment.';
 
 /** Sends `run`'s result as JSON, or a 502 when OpenJung can't be used. */
 async function respond(res: Response, run: () => Promise<object>): Promise<void> {

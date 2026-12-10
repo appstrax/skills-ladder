@@ -111,6 +111,20 @@ describe('ChooseCharacter', () => {
     expect(router.navigateByUrl).toHaveBeenCalledWith('/profile');
   });
 
+  it('shows the saved look once it arrives after a reload, and saves that, not the default', () => {
+    onboarded.set(true);
+    loaded.set(false);
+    chosen.set({ id: 'tactician', code: 'INTJ' });
+    fixture = TestBed.createComponent(ChooseCharacter);
+    fixture.detectChanges();
+    const saved = { ...STARTING_LOOK, hairStyle: 'spiky' as const };
+    characterLook.set(saved);
+    loaded.set(true);
+    fixture.detectChanges();
+    button('Save look').click();
+    expect(chooseCharacter).toHaveBeenCalledWith('tactician', saved);
+  });
+
   it('changes a look without a test result, since the character is already known', () => {
     onboarded.set(true);
     chosen.set({ id: 'tactician', code: 'INTJ' });
