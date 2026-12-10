@@ -33,6 +33,7 @@ const record = (status: 'verified' | 'rejected', at: string, note = ''): CourseR
 const snapshot = (over: Partial<LearnerSnapshot>): LearnerSnapshot => ({
   personality: null,
   characterId: null,
+  characterLook: null,
   pathId: null,
   pathChosen: false,
   onboarded: true,

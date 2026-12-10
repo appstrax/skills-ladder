@@ -25,6 +25,14 @@ export const onboardingRoutes: Routes = [
           import('./pages/personality-test/personality-test').then((m) => m.PersonalityTest),
       },
       {
+        path: 'result',
+        title: 'Your result · Skill Ladder',
+        loadComponent: () =>
+          import('./pages/personality-summary/personality-summary').then(
+            (m) => m.PersonalitySummary
+          ),
+      },
+      {
         path: 'character',
         title: 'Choose your character · Skill Ladder',
         loadComponent: () =>

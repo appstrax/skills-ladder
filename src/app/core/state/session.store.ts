@@ -9,6 +9,7 @@ import {
 } from '@ngrx/signals';
 
 import type { UserRole } from '@shared/auth-messages';
+import type { CharacterLook } from '@shared/character-look';
 import {
   FEED_XP,
   type FeedAction,
@@ -93,10 +94,12 @@ interface SessionState {
   /** The latest enrolment request per course. */
   enrolmentRequests: EnrolmentRequest[];
   onboarded: boolean;
-  /** Result of the onboarding personality test; null when skipped. */
+  /** Result of the onboarding personality test; null until the test is done. */
   personality: PersonalityResult | null;
   /** Character picked during onboarding; null until chosen. */
   characterId: string | null;
+  /** How the character is dressed; null for a character chosen before looks existed. */
+  characterLook: CharacterLook | null;
   /** The week (its Monday, YYYY-MM-DD) the weekly challenge was last completed. */
   weeklyDoneOn: string | null;
   /** XP earned on top of lifetime XP: onboarding, challenges, reviews and verified courses. */
@@ -135,6 +138,7 @@ const EMPTY_PROGRESS = {
   onboarded: false,
   personality: null,
   characterId: null,
+  characterLook: null,
   weeklyDoneOn: null,
   bonusXp: 0,
 } satisfies Partial<SessionState>;
@@ -179,7 +183,16 @@ export const SessionStore = signalStore(
       ),
       /** The path the learner chose; null until they pick one (pathId alone is just a default). */
       myPathId: computed(() => (store.pathChosen() ? store.pathId() : null)),
-      character: computed(() => CHARACTERS.find((c) => c.id === store.characterId()) ?? null),
+      /**
+       * Who the learner plays as: the character they chose or, until they have built one, the
+       * character their personality points to. Null only before the test.
+       */
+      character: computed(
+        () =>
+          CHARACTERS.find((c) => c.id === store.characterId()) ??
+          CHARACTERS.find((c) => c.code === store.personality()?.code) ??
+          null
+      ),
       companyDoneCount: computed(
         () => COMPANY_COURSES.filter((c) => store.companyDone().includes(c.id)).length
       ),
@@ -248,6 +261,7 @@ export const SessionStore = signalStore(
           onboarded: snapshot.onboarded,
           personality: snapshot.personality,
           characterId: snapshot.characterId,
+          characterLook: snapshot.characterLook,
           // The API keeps the date the challenge was last completed; here it counts as that week.
           weeklyDoneOn: snapshot.dailyDoneOn ? weekOfDay(snapshot.dailyDoneOn) : null,
           bonusXp: snapshot.bonusXp,
@@ -433,13 +447,20 @@ export const SessionStore = signalStore(
           });
           sendProfile({ companyDone: todo.map((c) => c.id) });
         },
+        /**
+         * Saves the personality. A character built for a different type no longer fits it, so
+         * that character and its look are cleared, and the learner builds the right one next.
+         */
         savePersonality(personality: PersonalityResult | null): void {
-          patchState(store, { personality });
-          sendProfile({ personality });
+          const built = CHARACTERS.find((c) => c.id === store.characterId());
+          const stale = !!built && built.code !== personality?.code;
+          const cleared = stale ? ({ characterId: null, characterLook: null } as const) : {};
+          patchState(store, { personality, ...cleared });
+          sendProfile({ personality, ...cleared });
         },
-        chooseCharacter(characterId: string): void {
-          patchState(store, { characterId });
-          sendProfile({ characterId });
+        chooseCharacter(characterId: string, characterLook: CharacterLook): void {
+          patchState(store, { characterId, characterLook });
+          sendProfile({ characterId, characterLook });
         },
         completeOnboarding(): void {
           patchState(store, { onboarded: true });

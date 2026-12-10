@@ -1,4 +1,5 @@
 import { courseXp } from '@shared/catalogue';
+import { isCharacterLook, type CharacterLook } from '@shared/character-look';
 import { COMPANY_COURSE_XP, FEED_XP, MAX_FEED_XP_PER_DAY } from '@shared/learner-api';
 import type {
   AdminDecision,
@@ -58,12 +59,24 @@ function latestWithHistory<R extends { course_id: string; user_id: number }>(
   }));
 }
 
+/** The saved look, whether the driver parsed the JSON column or left it as text; null if unusable. */
+export function readLook(raw: CharacterLook | string | null | undefined): CharacterLook | null {
+  if (!raw) return null;
+  try {
+    const look = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return isCharacterLook(look) ? look : null;
+  } catch {
+    return null;
+  }
+}
+
 // ---- reading ------------------------------------------------------------------------------
 
 interface ProfileRow {
   personality_code: string | null;
   personality_close_code: string | null;
   character_id: string | null;
+  character_look: CharacterLook | string | null;
   path_id: string | null;
   path_chosen: number;
   onboarded: number;
@@ -212,6 +225,7 @@ export async function snapshot(userId: number): Promise<LearnerSnapshot> {
       ? { code: p.personality_code, closeCode: p.personality_close_code }
       : null,
     characterId: p?.character_id ?? null,
+    characterLook: readLook(p?.character_look),
     pathId: p?.path_id ?? null,
     pathChosen: !!p?.path_chosen,
     onboarded: !!p?.onboarded,
@@ -256,6 +270,10 @@ export async function updateProfile(userId: number, change: ProfileChange): Prom
     if (change.characterId !== undefined) {
       sets.push('character_id = ?');
       params.push(change.characterId);
+    }
+    if (change.characterLook !== undefined) {
+      sets.push('character_look = ?');
+      params.push(change.characterLook ? JSON.stringify(change.characterLook) : null);
     }
     if (change.onboarded !== undefined) {
       sets.push('onboarded = ?');

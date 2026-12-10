@@ -1,3 +1,4 @@
+import { GEAR_SLOTS, isCharacterLook, type CharacterLook } from '@shared/character-look';
 import {
   CERTIFICATE_TYPES,
   COMPANY_COURSE_IDS,
@@ -29,6 +30,18 @@ const isWhole = (v: unknown, min: number, max: number): v is number =>
   Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
 const isType = (v: unknown): v is string => typeof v === 'string' && /^[EI][SN][TF][JP]$/.test(v);
 
+/** The look's known fields only, so nothing extra a client sends is stored. */
+function pickLook(look: CharacterLook): CharacterLook {
+  const { skin, hair, hairStyle, eyes } = look;
+  return {
+    skin,
+    hair,
+    hairStyle,
+    eyes,
+    ...Object.fromEntries(GEAR_SLOTS.map((s) => [s, look[s]])),
+  } as CharacterLook;
+}
+
 export function checkProfile(input: unknown): Checked<ProfileChange> {
   const b = asBody(input);
   const change: ProfileChange = {};
@@ -46,6 +59,12 @@ export function checkProfile(input: unknown): Checked<ProfileChange> {
   if ('characterId' in b) {
     if (b['characterId'] !== null && !isId(b['characterId'])) return fail('Unknown character.');
     change.characterId = b['characterId'] as string | null;
+  }
+  if ('characterLook' in b) {
+    if (b['characterLook'] !== null && !isCharacterLook(b['characterLook'])) {
+      return fail('That look is not valid.');
+    }
+    change.characterLook = b['characterLook'] === null ? null : pickLook(b['characterLook']);
   }
   if ('onboarded' in b) {
     if (typeof b['onboarded'] !== 'boolean') return fail('Invalid request.');

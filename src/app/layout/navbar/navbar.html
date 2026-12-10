@@ -71,6 +71,7 @@
         <app-character-sprite
           class="me-sprite"
           [character]="c"
+          [look]="session.characterLook()"
           [size]="32" />
       } @else {
         <app-avatar

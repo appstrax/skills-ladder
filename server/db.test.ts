@@ -72,6 +72,7 @@ describe('database and migrations', () => {
       '0013_add_feed_xp.sql',
       '0014_add_path_version.sql',
       '0015_fresh_catalogue.sql',
+      '0016_add_character_look.sql',
       'default catalogue',
     ]);
     assert.deepEqual(await migrate(), []);

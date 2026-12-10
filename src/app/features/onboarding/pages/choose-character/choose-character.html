@@ -1,74 +1,177 @@
+@if (character(); as c) {
 <section class="intro fade-in">
   @if (!isChange()) {
-    <app-step-indicator [step]="3" />
+  <app-step-indicator [step]="3" />
   } @else {
-    <span class="eyebrow">Change character</span>
+  <span class="eyebrow">Change look</span>
   }
-  <h1 class="hero-title">Choose your character</h1>
-  @if (bestMatch(); as best) {
-    <p class="lead">
-      Your answers point to <strong>{{ best.code }}</strong>, so
-      <strong>{{ best.name }}</strong> is your best match. Every character can climb every path. Pick
-      the one that feels like you.
-    </p>
-  } @else {
-    <p class="lead">
-      Every character can climb every path. The tags show which paths suit their strengths.
-    </p>
+  <h1 class="hero-title">{{ isChange() ? 'Change your look' : 'Make it yours' }}</h1>
+  @if (!isChange()) {
+  <p class="lead">
+    Your answers point to <strong>{{ c.code }}</strong>, so you play as
+    <strong>{{ c.name }}</strong>. Everyone gets the character that fits them. The look is up to
+    you, and you can change it any time from your profile.
+  </p>
   }
 </section>
 
-<div class="roster">
-  @for (o of options(); track o.character.id) {
-    @let c = o.character;
-    <button
-      type="button"
-      class="char lift"
-      [class.is-selected]="c.id === selected()"
-      [attr.aria-pressed]="c.id === selected()"
-      (click)="selected.set(c.id)">
-      @if (o.match === 'best') {
-        <span class="pill pill--brand-solid char-flag">Best match</span>
-      } @else if (o.match === 'close') {
-        <span class="pill pill--ink char-flag">Close match</span>
-      }
-      <span class="char-portrait">
-        <app-character-sprite
-          [character]="c"
-          [size]="80" />
-      </span>
+<div class="builder">
+  <div class="stage">
+    <span class="player-tag">Player 1</span>
+    <span class="portrait">
+      <app-character-sprite
+        class="hero"
+        [character]="c"
+        [look]="look()"
+        [size]="208" />
+      <span
+        class="pedestal"
+        aria-hidden="true"></span>
+    </span>
+    <span class="nameplate">
       <span class="char-name">{{ c.name }}</span>
       <span class="char-code tabular">{{ c.code }}</span>
-      <span class="char-tagline">{{ c.tagline }}</span>
-      <ul class="char-strengths">
-        @for (s of c.strengths; track s) {
-          <li>{{ s }}</li>
-        }
-      </ul>
-      <span class="char-suits">
-        @for (p of o.suits; track p.id) {
-          <span
-            class="pill"
-            [class.pill--success]="session.pathChosen() && p.id === session.pathId()"
-            [class.pill--outline]="!session.pathChosen() || p.id !== session.pathId()"
-            >{{ p.name }}</span
-          >
-        }
-      </span>
-    </button>
-  }
+    </span>
+    <span class="char-tagline">{{ c.tagline }}</span>
+    <span class="chips">
+      @for (s of c.strengths; track s) {
+      <span class="pill pill--outline">{{ s }}</span>
+      }
+    </span>
+  </div>
+
+  <div class="options">
+    <div
+      class="tabs"
+      role="tablist"
+      aria-label="What to change">
+      @for (t of tabs(); track t.id) {
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        [id]="'tab-' + t.id"
+        aria-controls="options-panel"
+        [class.is-active]="tab() === t.id"
+        [attr.aria-selected]="tab() === t.id"
+        [attr.tabindex]="tab() === t.id ? 0 : -1"
+        (keydown)="onTabKey($event)"
+        (click)="tab.set(t.id)">
+        {{ t.label }}
+      </button>
+      }
+    </div>
+    <div
+      class="panel"
+      id="options-panel"
+      role="tabpanel"
+      [attr.aria-labelledby]="'tab-' + tab()">
+      <div class="panel-head">
+        <h2 class="panel-title">{{ panelTitle() }}</h2>
+        <p class="panel-hint">{{ panelHint() }}</p>
+      </div>
+      @if (tab() === 'hair') {
+      <div class="field">
+        <span class="field-label">Style</span>
+        <div class="tiles">
+          @for (style of hairStyles; track style) {
+          <button
+            type="button"
+            class="tile"
+            [class.is-selected]="look().hairStyle === style"
+            [attr.aria-pressed]="look().hairStyle === style"
+            (click)="set('hairStyle', style)">
+            <app-character-sprite
+              [character]="c"
+              [look]="with('hairStyle', style)"
+              [size]="56" />
+            <span class="tile-name">{{ style }}</span>
+          </button>
+          }
+        </div>
+      </div>
+      } @if (swatch(); as w) {
+      <div class="field">
+        <span class="field-label">{{ w.label }}</span>
+        <div class="chips">
+          @for (colour of w.colours; track colour) {
+          <button
+            type="button"
+            class="swatch"
+            [style.background]="colour"
+            [class.is-selected]="look()[w.key] === colour"
+            [attr.aria-pressed]="look()[w.key] === colour"
+            [attr.aria-label]="w.label + ': ' + colourName(colour)"
+            [attr.title]="colourName(colour)"
+            (click)="set(w.key, colour)"></button>
+          }
+        </div>
+      </div>
+      } @else { @if (activeSlot(); as s) {
+      <div class="field">
+        <span class="field-label">{{ s.label }}</span>
+        <div class="tiles">
+          <button
+            type="button"
+            class="tile"
+            [class.is-selected]="look()[s.slot] === null"
+            [attr.aria-pressed]="look()[s.slot] === null"
+            (click)="set(s.slot, null)">
+            <app-character-sprite
+              [character]="c"
+              [look]="with(s.slot, null)"
+              [size]="56" />
+            <span class="tile-name">Plain</span>
+          </button>
+          @for (o of s.options; track o.id; let first = $first) {
+          <button
+            type="button"
+            class="tile"
+            [class.is-selected]="look()[s.slot] === o.id"
+            [attr.aria-pressed]="look()[s.slot] === o.id"
+            (click)="set(s.slot, o.id)">
+            <app-character-sprite
+              [character]="c"
+              [look]="with(s.slot, o.id)"
+              [size]="56" />
+            @if (s.slot === 'held' && first) {
+            <span class="own">Your own</span>
+            }
+            <span class="tile-name">{{ o.name }}</span>
+          </button>
+          }
+        </div>
+      </div>
+      } }
+    </div>
+    <div class="tools">
+      <button
+        type="button"
+        class="btn-page-secondary"
+        (click)="shuffle()">
+        Shuffle look
+      </button>
+      <button
+        type="button"
+        class="btn-page-secondary"
+        (click)="reset()">
+        Reset
+      </button>
+    </div>
+  </div>
 </div>
 
 <div class="row actions">
   <a
     class="btn-page-secondary"
-    [routerLink]="isChange() ? '/profile' : '/onboarding/test'"
+    [routerLink]="isChange() ? '/profile' : '/onboarding/result'"
     >Back</a
   >
   <button
     type="button"
     class="btn-page"
     (click)="continue()">
-    Play as {{ selectedCharacter().name }}
+    {{ isChange() ? 'Save look' : '▶ Play as ' + c.name }}
   </button>
 </div>
+}

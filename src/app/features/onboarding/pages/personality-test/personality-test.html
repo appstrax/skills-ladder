@@ -2,77 +2,94 @@
   <app-step-indicator [step]="2" />
   <h1 class="hero-title">How do you play?</h1>
   <p class="lead">
-    Quick questions about how you work. We'll suggest characters that fit, then you pick
-    the one you want to be.
+    {{ questions().length || 32 }} quick questions about how you work. Your answers decide which
+    character you play as, then you make it your own.
   </p>
 </section>
 
-<div class="quiz card">
+<div
+  class="quiz"
+  [class.is-readable]="text.on()">
   @if (loading()) {
-    <p class="caption">Loading the questions…</p>
+  <p class="caption">Loading the questions…</p>
   } @else if (question(); as q) {
-    <div class="quiz-head">
-      <span class="caption tabular">Question {{ index() + 1 }} of {{ questions().length }}</span>
-      <progress
-        class="bar"
-        [value]="index()"
-        [max]="questions().length"
-        aria-label="Test progress"></progress>
-    </div>
-
-    <h2 class="prompt">Which sounds more like you?</h2>
-
+  <div class="quiz-head">
+    <span class="count tabular">Question {{ index() + 1 }}</span>
+    <span class="of">of {{ questions().length }}</span>
+    <app-readable-switch />
+  </div>
+  <div
+    class="bar"
+    role="progressbar"
+    aria-label="Test progress"
+    aria-valuemin="0"
+    [attr.aria-valuemax]="questions().length"
+    [attr.aria-valuenow]="index()">
     <div
-      class="traits"
-      aria-live="polite">
-      <span>{{ q.leftTrait }}</span>
-      <span>{{ q.rightTrait }}</span>
-    </div>
+      class="bar-fill"
+      [style.width.%]="progress()"></div>
+  </div>
 
-    <div
-      class="scale"
-      role="group"
-      [attr.aria-label]="q.leftTrait + ' or ' + q.rightTrait">
-      @for (s of scale; track s.value) {
-        <button
-          type="button"
-          class="step lift"
-          [class.is-selected]="answers()[q.id] === s.value"
-          [disabled]="scoring()"
-          [attr.aria-label]="s.value + ' of 5, ' + s.label"
-          (click)="answer(s.value)">
-          {{ s.value }}
-        </button>
-      }
-    </div>
-    <p class="caption scale-hint">1 = the left, 5 = the right, 3 = neither</p>
-    @if (index() > 0) {
-      <button
-        type="button"
-        class="btn-chip previous"
-        aria-label="Previous question"
-        title="Previous question"
-        [disabled]="scoring()"
-        (click)="previous()">
-        ←
-      </button>
-    }
-  }
+  <h2 class="prompt">Which sounds more like you?</h2>
 
-  @if (error(); as message) {
-    <p
-      class="error"
-      role="alert">
-      {{ message }}
-    </p>
-  }
-  @if (error() && !questions().length) {
+  <div
+    class="traits"
+    aria-live="polite">
+    <div class="trait">
+      <span class="side">Left</span>
+      <span class="name">{{ q.leftTrait }}</span>
+    </div>
+    <div class="trait trait--right">
+      <span class="side">Right</span>
+      <span class="name">{{ q.rightTrait }}</span>
+    </div>
+  </div>
+
+  <div
+    class="scale"
+    role="group"
+    [attr.aria-label]="q.leftTrait + ' or ' + q.rightTrait">
+    @for (s of scale; track s.value) {
     <button
       type="button"
-      class="btn-page-secondary"
-      (click)="load()">
-      Try again
+      class="step"
+      [style.width.px]="s.size"
+      [style.height.px]="s.size"
+      [class.is-selected]="answers()[q.id] === s.value"
+      [attr.aria-pressed]="answers()[q.id] === s.value"
+      [disabled]="scoring()"
+      [attr.aria-label]="s.label"
+      (click)="answer(s.value)">
+      {{ s.value }}
     </button>
+    }
+  </div>
+  <div class="ends">
+    <span>Strongly left</span>
+    <span>Neutral</span>
+    <span>Strongly right</span>
+  </div>
+  @if (index() > 0) {
+  <button
+    type="button"
+    class="previous"
+    [disabled]="scoring()"
+    (click)="previous()">
+    ← Previous
+  </button>
+  } } @if (error(); as message) {
+  <p
+    class="error"
+    role="alert">
+    {{ message }}
+  </p>
+  } @if (error() && !questions().length) {
+  <button
+    type="button"
+    class="btn-page-secondary"
+    (click)="load()">
+    Try again
+  </button>
   }
 </div>
 
@@ -100,13 +117,6 @@
     class="btn-page-secondary"
     [disabled]="scoring()"
     (click)="back()">
-    Back
-  </button>
-  <button
-    type="button"
-    class="btn-chip"
-    [disabled]="scoring()"
-    (click)="skip()">
-    Skip the test
+    Back to welcome
   </button>
 </div>

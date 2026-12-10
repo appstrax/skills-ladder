@@ -12,6 +12,7 @@ export function snapshotOf(store: Store, over: Partial<LearnerSnapshot> = {}): L
   return {
     personality: store.personality(),
     characterId: store.characterId(),
+    characterLook: store.characterLook(),
     pathId: store.pathId(),
     pathChosen: store.pathChosen(),
     onboarded: store.onboarded(),
