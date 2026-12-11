@@ -45,8 +45,8 @@
   width: 28px;
   height: 28px;
   border-radius: var(--radius-full);
-  background: #fff;
-  color: #166534;
+  background: var(--success-muted);
+  color: var(--success-ink);
   display: grid;
   place-items: center;
 }

@@ -43,7 +43,7 @@ type DayState = 'done' | 'today' | 'pending' | 'future';
     }
     .dot.is-pending {
       background: transparent;
-      border: 2px dashed var(--border);
+      border: 1px solid var(--border);
     }
   `,
   host: { role: 'img', 'aria-label': 'This week’s activity' },

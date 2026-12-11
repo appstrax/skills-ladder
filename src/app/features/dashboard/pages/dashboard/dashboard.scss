@@ -41,9 +41,9 @@
   height: 48px;
   display: grid;
   place-items: center;
-  border-radius: var(--radius-lg);
-  background: var(--brand-muted);
-  color: var(--cc-yellow-deep);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  color: var(--muted-foreground);
 }
 
 .stat-body {

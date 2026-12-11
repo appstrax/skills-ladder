@@ -24,14 +24,14 @@ export interface SegmentOption<T = string> {
       display: inline-flex;
       gap: 4px;
       padding: 4px;
-      border-radius: var(--radius-full);
+      border-radius: var(--radius-md);
       background: var(--muted);
     }
     button {
-      height: 36px;
-      padding: 0 16px;
+      height: 32px;
+      padding: 0 14px;
       border: 0;
-      border-radius: var(--radius-full);
+      border-radius: var(--radius-sm);
       background: transparent;
       color: var(--muted-foreground);
       font-size: var(--text-sm);
@@ -42,7 +42,7 @@ export interface SegmentOption<T = string> {
     button.on {
       background: var(--card);
       color: var(--foreground);
-      box-shadow: var(--shadow-sm);
+      box-shadow: 0 0 0 1px var(--border);
     }
   `,
   host: { role: 'group' },

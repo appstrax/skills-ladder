@@ -1,4 +1,4 @@
-// Page-level primary CTA — yellow pill.
+// Page-level primary CTA.
 .btn-page {
   appearance: none;
   cursor: pointer;
@@ -9,7 +9,7 @@
   height: var(--control-h-lg);
   padding: 0 var(--sp-5);
   border: 0;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md);
   background: var(--brand);
   color: var(--brand-foreground);
   font-size: var(--text-base);
@@ -17,7 +17,6 @@
   letter-spacing: var(--tracking-tight);
   white-space: nowrap;
   text-decoration: none;
-  box-shadow: var(--shadow-sm);
   transition: filter var(--dur-fast) var(--ease-out);
 
   &:hover {
@@ -32,7 +31,7 @@
   }
 }
 
-// Page-level secondary — card pill with hairline border.
+// Page-level secondary — outlined.
 .btn-page-secondary {
   appearance: none;
   cursor: pointer;
@@ -43,7 +42,7 @@
   height: var(--control-h-lg);
   padding: 0 var(--sp-4);
   border: 1px solid var(--border);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md);
   background: var(--card);
   color: var(--foreground);
   font-size: var(--text-base);
@@ -51,11 +50,10 @@
   letter-spacing: var(--tracking-tight);
   white-space: nowrap;
   text-decoration: none;
-  box-shadow: var(--shadow-sm);
-  transition: box-shadow var(--dur-base) var(--ease-out);
+  transition: background var(--dur-fast) var(--ease-out);
 
   &:hover {
-    box-shadow: var(--shadow-md);
+    background: var(--muted);
     color: var(--foreground);
   }
 }
@@ -78,17 +76,17 @@
   }
 }
 
-// Small outline pill action.
+// Small outlined action.
 .btn-chip {
   appearance: none;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 36px;
-  padding: 0 14px;
+  height: 34px;
+  padding: 0 12px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--foreground);
   font-size: var(--text-xs);
@@ -121,7 +119,7 @@
   color: #fff;
 }
 
-// Round icon button (40px).
+// Square icon button (40px).
 .btn-icon {
   appearance: none;
   cursor: pointer;
@@ -133,13 +131,13 @@
   height: 40px;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md);
   background: var(--card);
   color: var(--foreground);
-  transition: box-shadow var(--dur-base) var(--ease-out);
+  transition: background var(--dur-fast) var(--ease-out);
 
   &:hover {
-    box-shadow: var(--shadow-sm);
+    background: var(--muted);
   }
 }
 

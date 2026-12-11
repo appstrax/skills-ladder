@@ -223,7 +223,7 @@ app-completion-celebration {
   align-items: center;
   gap: 3px;
   background: var(--inverse);
-  color: var(--cc-yellow);
+  color: var(--inverse-accent);
 }
 
 .tag--wait {
@@ -269,7 +269,7 @@ app-completion-celebration {
   align-items: center;
   gap: 14px;
   text-align: left;
-  border: 2px dashed var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-xl);
   background: var(--card);
   cursor: pointer;
@@ -284,7 +284,7 @@ app-completion-celebration {
     }
 
     .stage-xp {
-      color: var(--cc-yellow);
+      color: var(--inverse-accent);
     }
   }
 
@@ -360,7 +360,7 @@ app-completion-celebration {
 }
 
 .add-course {
-  border-style: dashed;
+  border-style: solid;
 }
 
 .stage-card.is-selected {

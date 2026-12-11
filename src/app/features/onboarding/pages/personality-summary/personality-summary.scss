@@ -197,8 +197,15 @@
   flex-wrap: wrap;
   justify-content: center;
 
+  // Bigger than the usual page buttons: these are the choices that move the onboarding on.
+  .btn-page,
+  .btn-page-secondary {
+    height: 56px;
+    font-size: var(--text-lg);
+  }
+
   .btn-page {
-    padding: 0 28px;
+    padding: 0 32px;
   }
 }
 

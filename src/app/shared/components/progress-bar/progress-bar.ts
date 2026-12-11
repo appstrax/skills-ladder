@@ -9,7 +9,7 @@ export type ProgressTone = 'brand' | 'ink' | 'tier' | 'custom';
     :host {
       display: block;
       height: var(--h, 6px);
-      border-radius: var(--radius-full);
+      border-radius: var(--radius-sm);
       background: var(--muted);
       overflow: hidden;
     }
