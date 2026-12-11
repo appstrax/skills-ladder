@@ -12,6 +12,7 @@ import { config } from './config';
 import * as passwords from './passwords';
 import { adminRouter } from './routes/admin';
 import { authRouter, type AuthDeps } from './routes/auth';
+import { BLOG_BODY_LIMIT, blogsRouter } from './routes/blogs';
 import { mentorsRouter } from './routes/mentors';
 import { personalityRouter } from './routes/personality';
 import { notificationsRouter, usersRouter } from './routes/people';
@@ -118,9 +119,14 @@ export function buildApp(options: AppOptions = {}): express.Express {
     requireCsrf,
     express.json({ limit: ONBOARDING_BODY_LIMIT })
   );
+  // A blog is long-form text, so writing one gets a larger allowance than the rest of the API.
+  for (const method of ['post', 'put'] as const) {
+    app[method]('/api/blogs{/:id}', requireUser, requireCsrf, express.json({ limit: BLOG_BODY_LIMIT }));
+  }
   app.use(express.json({ limit: '10kb' }));
   app.use('/api/auth', authRouter(deps, { signupLimit, signupEmailLimit, loginLimit }));
   app.use('/api/mentors', mentorsRouter());
+  app.use('/api/blogs', blogsRouter());
   app.use('/api/users', usersRouter());
   app.use('/api/notifications', notificationsRouter());
   app.use('/api/admin', adminRouter());

@@ -37,6 +37,10 @@ describe('database and migrations', () => {
     assert.match(config.db.name, /_test$/);
     await pool.query('SET FOREIGN_KEY_CHECKS = 0');
     const tables = [
+      'blog_comment_likes',
+      'blog_comments',
+      'blog_likes',
+      'blogs',
       'learner_folded_rungs',
       'learner_celebrations',
       'onboarding_proof_files',
@@ -99,6 +103,8 @@ describe('database and migrations', () => {
       '0016_create_onboarding_courses.sql',
       '0017_create_learner_scenes_and_folds.sql',
       '0018_add_character_look.sql',
+      '0019_create_blogs.sql',
+      '0020_create_blog_engagement.sql',
       'default catalogue',
       'default onboarding courses',
     ]);
