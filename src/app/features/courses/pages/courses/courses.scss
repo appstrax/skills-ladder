@@ -1,47 +1,335 @@
+// One board of every approved course, in the My path card style, filtered by path.
+$px: var(--font-display);
+
 .page {
-  gap: 28px;
-  padding-top: var(--sp-2);
+  gap: var(--sp-6);
 }
 
-// New course sits in the top right corner.
 app-page-header {
   align-items: flex-start;
 }
 
-// Search sits with the category and path filters, since all three narrow the same list.
-.search {
-  // Wide enough for the placeholder in the arcade theme's pixel font too.
-  min-width: 320px;
-}
-
 .toolbar {
   gap: 12px;
+  flex-wrap: wrap;
+}
+
+.search {
+  flex: 1;
+  min-width: 0;
+}
+
+// The filter button opens its options in a panel under the search row, in the page's flow, so
+// nothing is covered. Its wrapper steps aside so the button sits in the row and the panel under it.
+.filter-wrap {
+  display: contents;
+}
+
+.filter-toggle {
+  gap: 8px;
+  // As tall as the search box beside it.
+  height: var(--control-h-lg);
+  padding: 0 var(--sp-5);
+
+  &.is-open {
+    background: var(--muted);
+    border-color: var(--foreground);
+  }
+}
+
+.filter-count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--brand);
+  color: var(--brand-foreground);
+  font-size: var(--text-2xs);
+  font-weight: var(--fw-heavy);
+  text-align: center;
+}
+
+.filter-pop {
+  order: 10;
+  flex: 0 0 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  align-content: start;
+  gap: 12px;
+  padding: 18px 20px;
+
+  & + & {
+    border-left: 1px solid var(--border);
+  }
+}
+
+.filter-head {
+  display: flex;
+  align-items: baseline;
   justify-content: space-between;
 }
 
-.selects {
-  gap: 12px;
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.path-select {
+.option {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
 
-  .select {
-    width: auto;
-    min-width: 220px;
+  &:hover {
+    background: var(--muted);
+  }
+
+  &.on {
+    background: var(--brand);
+    color: var(--brand-foreground);
+    border-color: var(--brand);
+  }
+
+  .dot {
+    width: 9px;
+    height: 9px;
     border-radius: var(--radius-full);
   }
 }
 
-.result-line {
-  margin-top: -12px;
+.filter-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border);
+  grid-column: 1 / -1;
+  background: var(--muted);
+  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+
+  .caption {
+    margin-right: auto;
+  }
 }
 
-.catalogue {
-  --card-min: 260px;
-  gap: 20px;
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+// ---- results ----------------------------------------------------------------
+.result-line {
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: var(--sp-2);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 14px;
+}
+
+// A course as a card: title and XP on top, who runs it, then difficulty, path and status.
+.course-card {
+  width: 100%;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out);
+
+  &:hover {
+    border-color: var(--foreground);
+  }
+
+  &.is-selected {
+    border-color: var(--foreground);
+    box-shadow: 0 0 0 1px var(--foreground);
+  }
+
+  &.is-progress {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 1px var(--brand);
+  }
+
+  &.is-done {
+    background: var(--muted);
+  }
+}
+
+.card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.course-title {
+  font-size: var(--text-base);
+  font-weight: var(--fw-semibold);
+  line-height: 1.35;
+}
+
+.course-xp {
+  flex: none;
+  font-size: var(--text-sm);
+  font-weight: var(--fw-bold);
+  color: var(--muted-foreground);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  font-weight: var(--fw-semibold);
+  background: var(--brand);
+  color: var(--brand-foreground);
+}
+
+.tag--tier {
+  background: var(--t-band);
+  color: var(--t-ink);
+}
+
+.tag--done {
+  gap: 3px;
+  background: var(--success-muted);
+  color: var(--success-ink);
+}
+
+.tag--wait,
+.tag--path {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+.is-done .tag--path {
+  background: var(--card);
+}
+
+.cell-muted {
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+
+// ---- list view --------------------------------------------------------------
+.list {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.list-row {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1.6fr) 150px 70px 110px;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 12px 16px;
+  text-align: left;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+
+  &:first-child {
+    border-top: 0;
+  }
+
+  &:hover {
+    background: var(--muted);
+  }
+
+  &.is-selected {
+    background: var(--muted);
+    box-shadow: inset 3px 0 0 var(--foreground);
+  }
+}
+
+.list-head {
+  cursor: default;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  font-size: var(--text-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--muted-foreground);
+  background: var(--muted);
+
+  &:hover {
+    background: var(--muted);
+  }
+}
+
+.view-controls {
+  gap: 12px;
+}
+
+.sort {
+  gap: 8px;
+
+  .select {
+    width: auto;
+    height: 34px;
+    min-width: 140px;
+  }
 }
 
 .clear {
   margin-left: 8px;
+}
+
+@media (max-width: 900px) {
+  .list-head {
+    display: none;
+  }
+
+  .list-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 6px;
+  }
+}
+
+@media (max-width: 720px) {
+  .search {
+    min-width: 0;
+    width: 100%;
+  }
 }
