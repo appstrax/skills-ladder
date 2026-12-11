@@ -198,8 +198,8 @@ export const SessionStore = signalStore(
           () => companyCourses().filter((c) => companySent().has(c.id)).length
         ),
         careerUnlocked,
-        /** Path trees stay locked until onboarding is done and a path is picked. */
-        treeLocked: computed(() => !careerUnlocked() || !store.pathChosen()),
+        /** Path trees stay locked until onboarding is done and a path is picked; admins can always open them. */
+        treeLocked: computed(() => !canAdmin() && (!careerUnlocked() || !store.pathChosen())),
         fullName: computed(() => `${store.user().firstName} ${store.user().lastName}`),
         totalXp: computed(() => store.user().lifetimeXp + store.bonusXp()),
         pathPercent: computed(() => pathPercent(path(), store.courseRecords())),
@@ -359,11 +359,10 @@ export const SessionStore = signalStore(
           send(() => api.choosePath({ pathId }));
         },
         /**
-         * Starts a course on the ladder. Any course can be started, whatever rung it's on, once
-         * onboarding is done and a path is chosen.
+         * Starts a course on the ladder. Any course can be started, whatever rung it's on.
          */
         startCourse(course: PathCourse): void {
-          if (store.treeLocked() || store.courseRecords()[course.id]) return;
+          if (store.courseRecords()[course.id]) return;
           const record: CourseRecord = {
             title: course.title,
             xp: xpFor(course.weight),

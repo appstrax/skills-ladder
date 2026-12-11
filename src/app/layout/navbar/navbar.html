@@ -18,7 +18,11 @@
           [name]="item.icon"
           [size]="20" />
         <span class="nav-label">{{ item.label }}</span>
-        @if (item.link === '/my-path' && !session.careerUnlocked()) {
+        @if (
+          !session.careerUnlocked() &&
+          !session.canAdmin() &&
+          (item.link === '/my-path' || item.link === '/courses')
+        ) {
           <app-icon
             class="nav-lock"
             name="lock"

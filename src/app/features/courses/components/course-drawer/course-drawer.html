@@ -1,0 +1,210 @@
+@if (course(); as c) {
+  <button
+    type="button"
+    class="scrim"
+    aria-label="Close details"
+    (click)="closed.emit()"></button>
+
+  <aside
+    class="drawer"
+    role="dialog"
+    aria-modal="true"
+    [class]="tierCls()"
+    [attr.aria-label]="c.title">
+    <div class="head">
+      <div class="stack head-text">
+        <h2 class="title">{{ c.title }}</h2>
+        <span class="row wrap pills">
+          <span
+            class="pill"
+            [class.pill--brand-solid]="c.status === 'done'"
+            [class.pill--brand]="c.status === 'progress'"
+            [class.pill--muted]="c.status === 'open'"
+            >{{ status() }}</span
+          >
+          <span class="pill pill--outline">{{ tierName() }} · {{ c.weight }}/10</span>
+          @if (entry()?.archived) {
+            <span class="pill pill--muted">Archived</span>
+          }
+        </span>
+      </div>
+      <button
+        type="button"
+        class="btn-icon"
+        aria-label="Close panel"
+        (click)="closed.emit()">
+        <app-icon
+          name="close"
+          [size]="16"
+          [strokeWidth]="2.4" />
+      </button>
+    </div>
+
+    <div class="facts">
+      <div class="stack fact">
+        <strong class="xp">+{{ c.xp }}</strong>
+        <span class="caption">XP</span>
+      </div>
+      <div class="stack fact">
+        <strong>{{ c.hours }}</strong>
+        <span class="caption">Duration</span>
+      </div>
+      <div class="stack fact">
+        <strong>{{ c.lessons }}</strong>
+        <span class="caption">Lessons</span>
+      </div>
+    </div>
+
+    @if (overview(); as o) {
+      <div class="stack section">
+        <span class="label-caps">Overview</span>
+        <p class="about">{{ o.about }}</p>
+        <dl class="details">
+          <div>
+            <dt>Provider</dt>
+            <dd>{{ o.provider }}</dd>
+          </div>
+          <div>
+            <dt>Format</dt>
+            <dd>{{ o.format }}</dd>
+          </div>
+          <div>
+            <dt>Cost</dt>
+            <dd>{{ price() }}</dd>
+          </div>
+          <div>
+            <dt>Certificate</dt>
+            <dd>{{ o.certificate ? 'Yes' : 'No' }}</dd>
+          </div>
+          @if (c.pathName && c.rungName) {
+            <div>
+              <dt>On path</dt>
+              <dd>{{ c.pathName }} · {{ c.rungName }}</dd>
+            </div>
+          }
+        </dl>
+      </div>
+    }
+
+    <div class="stack section">
+      <span class="label-caps">Taking it now</span>
+      @if (imDoing() || doing().length) {
+        <div class="row wrap people">
+          @if (imDoing()) {
+            <span class="row person"
+              ><app-my-avatar [size]="30" />You</span
+            >
+          }
+          @for (p of doing(); track p.id) {
+            <span class="row person"
+              ><app-avatar
+                [initials]="p.initials"
+                [seed]="p.id"
+                [size]="30" />{{ p.name }}</span
+            >
+          }
+        </div>
+      } @else {
+        <p class="empty">Nobody has said they’re taking this yet. Be the first.</p>
+      }
+    </div>
+
+    <div class="stack section">
+      <span class="row head-row">
+        <span class="label-caps">Reviews</span>
+        @if (rating(); as r) {
+          <span
+            class="rating"
+            [attr.aria-label]="r.toFixed(1) + ' out of 5'"
+            ><span aria-hidden="true">{{ stars(r) }}</span> {{ r.toFixed(1) }} ·
+            {{ reviews().length }}</span
+          >
+        }
+      </span>
+      @for (r of reviews(); track r.id) {
+        <article class="review">
+          <span class="row">
+            <app-avatar
+              [initials]="r.author.initials"
+              [seed]="r.author.id"
+              [size]="28" />
+            <span class="stack">
+              <strong>{{ r.author.name }}</strong>
+              <span class="caption">{{ r.createdAt | date: 'd MMM yyyy' }}</span>
+            </span>
+            <span
+              class="stars ml-auto"
+              [attr.aria-label]="r.rating + ' out of 5'"
+              aria-hidden="false"
+              >{{ stars(r.rating) }}</span
+            >
+          </span>
+          <p>{{ r.body }}</p>
+        </article>
+      } @empty {
+        <p class="empty">No reviews yet. They appear once someone finishes it and is verified.</p>
+      }
+    </div>
+
+    <div class="stack foot">
+      @if (requesting()) {
+        <app-enrol-form
+          [courseId]="c.id"
+          [title]="c.title"
+          [price]="overview()?.price ?? 0"
+          (sent)="requesting.set(false)"
+          (cancelled)="requesting.set(false)" />
+      } @else {
+        @if (denied(); as d) {
+          <div
+            class="stack denied"
+            role="status">
+            <span class="card-title">Request not approved</span>
+            <p>{{ d.decision?.note || 'No reason was given.' }}</p>
+          </div>
+        }
+        @if (pending()) {
+          <button
+            type="button"
+            class="btn-page w-full"
+            disabled>
+            Request pending
+          </button>
+          <p class="caption muted">Waiting for your manager to approve it.</p>
+          <button
+            type="button"
+            class="btn-chip"
+            [disabled]="cancelling()"
+            (click)="cancelRequest()">
+            Cancel request
+          </button>
+        } @else if (c.status === 'open') {
+          <button
+            type="button"
+            class="btn-page w-full"
+            (click)="requesting.set(true)">
+            Request this course
+          </button>
+        } @else {
+          <a
+            class="btn-page w-full"
+            [routerLink]="['/courses', c.id]"
+            >{{ c.status === 'done' ? 'Review this course' : 'Continue course' }}</a
+          >
+        }
+        @if (overview()?.link; as link) {
+          <a
+            class="btn-page-secondary w-full"
+            target="_blank"
+            rel="noopener noreferrer"
+            [href]="link"
+            >{{ entry()?.provider ? 'Preview on ' + entry()!.provider : 'Preview course' }}
+            <app-icon
+              name="arrow-up"
+              [size]="14"
+          /></a>
+        }
+      }
+    </div>
+  </aside>
+}

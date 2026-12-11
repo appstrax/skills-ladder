@@ -22,7 +22,7 @@
             [size]="28"
             [strokeWidth]="2.4"
         /></span>
-        @if (session.careerUnlocked()) {
+        @if (needsPath() && session.careerUnlocked()) {
           <strong class="lock-title">Choose your career path</strong>
           <span class="muted">Onboarding is done. Pick a path to open its tree.</span>
           <a
@@ -32,10 +32,10 @@
             >Choose your career path</a
           >
         } @else {
-          <strong class="lock-title">Tree locked</strong>
+          <strong class="lock-title">{{ what() }} locked</strong>
           <span class="muted"
-            >Finish the {{ courseCount() }} onboarding courses above to unlock your career
-            tree.</span
+            >Finish the {{ courseCount() }} onboarding courses above to unlock
+            {{ unlocks() }}.</span
           >
         }
       </div>

@@ -1,8 +1,7 @@
 <div class="page stack">
   <app-page-header
-    eyebrow="Course catalogue"
-    title="Pick your next climb"
-    lead="Every course has a category and a weight from 1 to 10. Heavier courses take longer and earn more XP.">
+    title="Select your course"
+    lead="Courses approved by admins. Each one is run by an outside provider. Request it here, then claim the XP when you finish.">
     @if (session.isAdmin()) {
       <button
         type="button"
@@ -15,15 +14,11 @@
     }
   </app-page-header>
 
-  <app-difficulty-scale />
-
-  <div class="row wrap toolbar">
-    <app-filter-chips
-      aria-label="Filter by difficulty"
-      [options]="tierOptions"
-      [value]="tierValue()"
-      (valueChange)="onTier($event)" />
-    <div class="row wrap selects">
+  <app-tree-lock
+    [needsPath]="false"
+    what="Courses"
+    unlocks="the course catalogue">
+    <div class="row toolbar">
       <label class="search">
         <app-icon
           name="search"
@@ -31,76 +26,249 @@
         <span class="sr-only">Search courses</span>
         <input
           type="search"
-          placeholder="Search courses or categories"
+          placeholder="Search courses"
           [value]="q() ?? ''"
           (input)="onSearch($any($event.target).value)" />
       </label>
-      <label class="row path-select">
-        <span class="caption">Category</span>
-        <select
-          class="select"
-          (change)="onCategory($any($event.target).value)">
-          <option
-            value=""
-            [selected]="!category()">
-            All categories
-          </option>
-          @for (cat of catalogue.categories(); track cat.id) {
-            <option
-              [value]="cat.id"
-              [selected]="cat.id === category()">
-              {{ cat.name }}
-            </option>
+
+      <div class="filter-wrap">
+        <button
+          type="button"
+          class="btn-chip filter-toggle"
+          [class.is-open]="filtersOpen()"
+          aria-haspopup="dialog"
+          aria-controls="filter-pop"
+          [attr.aria-expanded]="filtersOpen()"
+          (click)="filtersOpen.set(!filtersOpen())">
+          <app-icon
+            name="sliders"
+            [size]="16" />
+          Filters
+          @if (active().length; as n) {
+            <span class="filter-count tabular">{{ n }}</span>
           }
-        </select>
-      </label>
-      <label class="row path-select">
-        <span class="caption">Path</span>
-        <select
-          class="select"
-          (change)="onPath($any($event.target).value)">
-          <option
-            value=""
-            [selected]="!pathId()">
-            Whole catalogue
-          </option>
-          @for (p of paths.paths(); track p.id) {
-            <option
-              [value]="p.id"
-              [selected]="p.id === pathId()">
-              {{ p.name }}{{ p.id === session.pathId() && session.pathChosen() ? ' (yours)' : '' }}
-            </option>
-          }
-        </select>
-      </label>
+        </button>
+
+        @if (filtersOpen()) {
+          <div
+            id="filter-pop"
+            class="filter-pop"
+            role="dialog"
+            aria-label="Filter courses">
+            <section class="filter-group">
+              <header class="filter-head">
+                <span class="label-caps">Category</span>
+              </header>
+              <div
+                class="options"
+                role="group"
+                aria-label="Filter by category">
+                @for (o of pathOptions(); track o.value) {
+                  <button
+                    type="button"
+                    class="option"
+                    [class.on]="categoryValue() === o.value"
+                    [attr.aria-pressed]="categoryValue() === o.value"
+                    (click)="onPath(o.value)">
+                    {{ o.label }}
+                  </button>
+                }
+              </div>
+            </section>
+
+            <section class="filter-group">
+              <header class="filter-head">
+                <span class="label-caps">Difficulty</span>
+              </header>
+              <div
+                class="options"
+                role="group"
+                aria-label="Filter by difficulty">
+                @for (o of tierOptions; track o.value) {
+                  <button
+                    type="button"
+                    class="option"
+                    [class.on]="o.value === tierValue()"
+                    [attr.aria-pressed]="o.value === tierValue()"
+                    (click)="onTier(o.value)">
+                    <span
+                      class="dot"
+                      [style.background]="o.dot"></span>
+                    {{ o.label }}
+                  </button>
+                }
+              </div>
+            </section>
+
+            <section class="filter-group">
+              <header class="filter-head">
+                <span class="label-caps">XP</span>
+              </header>
+              <div
+                class="options"
+                role="group"
+                aria-label="Filter by XP">
+                <button
+                  type="button"
+                  class="option"
+                  [class.on]="!xp()"
+                  [attr.aria-pressed]="!xp()"
+                  (click)="onXp('')">
+                  Any XP
+                </button>
+                @for (b of xpBands; track b.key) {
+                  <button
+                    type="button"
+                    class="option"
+                    [class.on]="xpBand()?.key === b.key"
+                    [attr.aria-pressed]="xpBand()?.key === b.key"
+                    (click)="onXp(b.key)">
+                    {{ b.label }}
+                  </button>
+                }
+              </div>
+            </section>
+
+            <footer class="filter-foot">
+              <span class="caption">{{ courses().length }} courses match</span>
+              <button
+                type="button"
+                class="btn-chip"
+                [disabled]="!active().length"
+                (click)="clearFilters()">
+                Clear all
+              </button>
+              <button
+                type="button"
+                class="btn-page"
+                (click)="filtersOpen.set(false)">
+                Show courses
+              </button>
+            </footer>
+          </div>
+        }
+      </div>
     </div>
-  </div>
 
-  <div class="row result-line">
-    <span class="caption">{{ courses().length }} courses · {{ doneCount() }} completed</span>
-  </div>
+    <div class="row wrap result-line">
+      <span class="caption"
+        >{{ courses().length }} courses · {{ doneCount() }} of {{ all().length }} cleared</span
+      >
+      <div class="row view-controls">
+        <label class="row sort">
+          <span class="caption">Sort</span>
+          <select
+            class="select"
+            (change)="onSort($any($event.target).value)">
+            @for (o of sorts; track o.value) {
+              <option
+                [value]="o.value"
+                [selected]="o.value === sortValue()">
+                {{ o.label }}
+              </option>
+            }
+          </select>
+        </label>
+        <app-segmented-control
+          aria-label="View"
+          [options]="viewOptions"
+          [value]="viewValue()"
+          (valueChange)="onView($event)" />
+      </div>
+    </div>
 
-  @if (courses().length) {
-    <div class="grid-cards catalogue">
-      @for (c of courses(); track c.id) {
-        <app-course-card
-          [course]="c"
-          variant="catalogue" />
+    @if (courses().length) {
+      @if (viewValue() === 'cards') {
+        <div class="cards">
+          @for (c of courses(); track c.id) {
+            <button
+              type="button"
+              class="course-card"
+              [class]="'tier-' + tierLevel(c.weight) + ' is-' + c.status"
+              [class.is-selected]="c.id === course()"
+              (click)="open(c.id)">
+              <span class="card-top">
+                <span class="course-title">{{ c.title }}</span>
+                <span class="course-xp tabular">+{{ c.xp }} XP</span>
+              </span>
+              <span class="caption">{{ provider(c.id) || c.category }}</span>
+              <span class="card-foot">
+                <span class="tag tag--tier">{{ tierName(c.weight) }}</span>
+                <span class="tag tag--path">{{ c.pathName ?? 'Standalone' }}</span>
+                <ng-container *ngTemplateOutlet="status; context: { $implicit: c }" />
+              </span>
+            </button>
+          }
+        </div>
+      } @else {
+        <div
+          class="list"
+          role="table"
+          aria-label="Courses">
+          <div
+            class="list-row list-head"
+            role="row">
+            <span role="columnheader">Course</span>
+            <span role="columnheader">Path</span>
+            <span role="columnheader">Difficulty</span>
+            <span role="columnheader">XP</span>
+            <span role="columnheader">Status</span>
+          </div>
+          @for (c of courses(); track c.id) {
+            <button
+              type="button"
+              class="list-row"
+              role="row"
+              [class]="'tier-' + tierLevel(c.weight) + ' is-' + c.status"
+              [class.is-selected]="c.id === course()"
+              (click)="open(c.id)">
+              <span
+                class="stack"
+                role="cell">
+                <span class="course-title">{{ c.title }}</span>
+                <span class="caption">{{ provider(c.id) || c.category }}</span>
+              </span>
+              <span
+                class="cell-muted"
+                role="cell"
+                >{{ c.pathName ?? 'Standalone' }}</span
+              >
+              <span role="cell"
+                ><span class="tag tag--tier"
+                  >{{ tierName(c.weight) }} · {{ c.weight }}/10</span
+                ></span
+              >
+              <span
+                class="tabular"
+                role="cell"
+                >+{{ c.xp }}</span
+              >
+              <span role="cell"
+                ><ng-container *ngTemplateOutlet="status; context: { $implicit: c }"
+              /></span>
+            </button>
+          }
+        </div>
       }
-    </div>
-  } @else {
-    <div class="empty-state">
-      No courses match those filters.
-      <button
-        type="button"
-        class="btn-chip clear"
-        (click)="clear()">
-        Clear filters
-      </button>
-    </div>
-  }
+    } @else {
+      <div class="empty-state">
+        No courses match those filters.
+        <button
+          type="button"
+          class="btn-chip clear"
+          (click)="clear()">
+          Clear filters
+        </button>
+      </div>
+    }
+  </app-tree-lock>
 </div>
 
+@if (course(); as id) {
+  <app-course-drawer
+    [courseId]="id"
+    (closed)="open(null)" />
+}
 @if (adding()) {
   <app-course-form
     [placeable]="true"
@@ -108,3 +276,21 @@
     (saved)="added($event)"
     (closed)="adding.set(false)" />
 }
+
+<ng-template
+  #status
+  let-c>
+  @if (c.status === 'done') {
+    <span class="tag tag--done"
+      ><app-icon
+        name="check"
+        [size]="11" />Done</span
+    >
+  } @else if (c.status === 'progress') {
+    <span class="tag">In progress</span>
+  } @else if (isPending(c.id)) {
+    <span class="tag tag--wait">Requested</span>
+  } @else {
+    <span class="cell-muted">Not started</span>
+  }
+</ng-template>

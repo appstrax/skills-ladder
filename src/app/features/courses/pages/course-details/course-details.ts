@@ -167,7 +167,7 @@ export class CourseDetails {
 
   primary(): void {
     const c = this.course();
-    if (!c || this.session.treeLocked()) return;
+    if (!c) return;
     if (this.nextAction() === 'request') {
       this.openRequest();
     } else if (c.status === 'open') {
