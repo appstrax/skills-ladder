@@ -2,62 +2,57 @@
   class="post"
   [attr.data-kind]="post().kind">
   @if (confirmingDelete()) {
-  <div
-    class="confirm"
-    role="alert">
-    <span>Delete this post{{ post().comments.length ? ' and its comments' : '' }}?</span>
-    <button
-      type="button"
-      class="act danger"
-      (click)="remove()">
-      Delete
-    </button>
-    <button
-      type="button"
-      class="act"
-      (click)="confirmingDelete.set(false)">
-      Keep
-    </button>
-  </div>
+    <div
+      class="confirm"
+      role="alert">
+      <span>Delete this post{{ post().comments.length ? ' and its comments' : '' }}?</span>
+      <button
+        type="button"
+        class="act danger"
+        (click)="remove()">
+        Delete
+      </button>
+      <button
+        type="button"
+        class="act"
+        (click)="confirmingDelete.set(false)">
+        Keep
+      </button>
+    </div>
   }
 
   <header class="head">
     @if (mine()) {
-    <a
-      routerLink="/profile"
-      class="av"
-      tabindex="-1"
-      aria-hidden="true"
-      ><app-avatar
-        [initials]="post().author.initials"
-        [seed]="post().author.name"
-        [size]="48"
-    /></a>
+      <a
+        routerLink="/profile"
+        class="av"
+        tabindex="-1"
+        aria-hidden="true"
+        ><app-my-avatar [size]="48"
+      /></a>
     } @else {
-    <span class="av"
-      ><app-avatar
-        [initials]="post().author.initials"
-        [seed]="post().author.name"
-        [size]="48"
-    /></span>
+      <span class="av"
+        ><app-avatar
+          [initials]="post().author.initials"
+          [seed]="post().author.name"
+          [size]="48"
+      /></span>
     }
     <div class="who">
       @if (mine()) {
-      <a
-        routerLink="/profile"
-        class="name"
-        >{{ post().author.name }}</a
-      >
+        <a
+          routerLink="/profile"
+          class="name"
+          >{{ post().author.name }}</a
+        >
       } @else {
-      <span class="name">{{ post().author.name }}</span>
+        <span class="name">{{ post().author.name }}</span>
       }
       <span class="dim">{{ byline() }}</span>
-      <span class="dim"
-        >{{ ago() }}{{ post().editedAt ? ' · Edited' : '' }}</span
-      >
+      <span class="dim">{{ ago() }}{{ post().editedAt ? ' · Edited' : '' }}</span>
     </div>
     @if (answered()) {
-    <span class="flair good">Answered</span>
+      <span class="flair good">Answered</span>
     }
     <span class="flair kind">
       <app-icon
@@ -66,179 +61,206 @@
       {{ kindLabel() }}
     </span>
     @if (editable() || store.canDelete(post().author)) {
-    <div class="menu-wrap">
-      <button
-        type="button"
-        class="icon-btn"
-        aria-label="Post options"
-        aria-haspopup="menu"
-        [attr.aria-expanded]="menuOpen()"
-        (click)="toggleMenu()">
-        <app-icon
-          name="more"
-          [size]="20" />
-      </button>
-      @if (menuOpen()) {
-      <div
-        class="menu"
-        role="menu"
-        (keydown)="onMenuKey($event)">
-        @if (editable()) {
+      <div class="menu-wrap">
         <button
           type="button"
-          role="menuitem"
-          (click)="menuEdit()">
+          class="icon-btn"
+          aria-label="Post options"
+          aria-haspopup="menu"
+          [attr.aria-expanded]="menuOpen()"
+          (click)="toggleMenu()">
           <app-icon
-            name="edit"
-            [size]="16" />
-          Edit post
+            name="more"
+            [size]="20" />
         </button>
-        } @if (store.canDelete(post().author)) {
-        <button
-          type="button"
-          role="menuitem"
-          class="danger"
-          (click)="menuDelete()">
-          <app-icon
-            name="trash"
-            [size]="16" />
-          Delete post
-        </button>
+        @if (menuOpen()) {
+          <div
+            class="menu"
+            role="menu"
+            (keydown)="onMenuKey($event)">
+            @if (editable()) {
+              <button
+                type="button"
+                role="menuitem"
+                (click)="menuEdit()">
+                <app-icon
+                  name="edit"
+                  [size]="16" />
+                Edit post
+              </button>
+            }
+            @if (store.canDelete(post().author)) {
+              <button
+                type="button"
+                role="menuitem"
+                class="danger"
+                (click)="menuDelete()">
+                <app-icon
+                  name="trash"
+                  [size]="16" />
+                Delete post
+              </button>
+            }
+          </div>
         }
       </div>
-      }
-    </div>
     }
   </header>
 
   @if (editing()) {
-  <form
-    class="edit"
-    (submit)="$event.preventDefault(); saveEdit()">
-    @if (!hasCourse()) {
-    <input
-      class="field-box"
-      type="text"
-      aria-label="Title"
-      [attr.maxlength]="titleMax"
-      [value]="editTitle()"
-      (input)="editTitle.set(value($event))" />
-    }
-    <textarea
-      class="field-box"
-      rows="3"
-      aria-label="Details"
-      [attr.maxlength]="hasCourse() ? noteMax : bodyMax"
-      [value]="editBody()"
-      (input)="editBody.set(value($event))"></textarea>
-    <input
-      class="field-box"
-      type="text"
-      aria-label="Labels"
-      placeholder="Labels, separated by commas"
-      [value]="editTags()"
-      (input)="editTags.set(value($event))" />
-    @if (error()) {
-    <p
-      class="error"
-      role="alert">
-      {{ error() }}
-    </p>
-    }
-    <div class="row">
-      <button
-        type="button"
-        class="act"
-        (click)="editing.set(false)">
-        Cancel
-      </button>
-      <button
-        type="submit"
-        class="send">
-        Save
-      </button>
-    </div>
-  </form>
+    <form
+      class="edit"
+      (submit)="$event.preventDefault(); saveEdit()">
+      @if (!hasCourse()) {
+        <input
+          class="field-box"
+          type="text"
+          aria-label="Title"
+          [attr.maxlength]="titleMax"
+          [value]="editTitle()"
+          (input)="editTitle.set(value($event))" />
+      }
+      <textarea
+        class="field-box"
+        rows="3"
+        aria-label="Details"
+        [attr.maxlength]="hasCourse() ? noteMax : bodyMax()"
+        [value]="editBody()"
+        (input)="editBody.set(value($event))"></textarea>
+      <input
+        class="field-box"
+        type="text"
+        aria-label="Labels"
+        placeholder="Labels, separated by commas"
+        [value]="editTags()"
+        (input)="editTags.set(value($event))" />
+      @if (error()) {
+        <p
+          class="error"
+          role="alert">
+          {{ error() }}
+        </p>
+      }
+      <div class="row">
+        <button
+          type="button"
+          class="act"
+          (click)="editing.set(false)">
+          Cancel
+        </button>
+        <button
+          type="submit"
+          class="send">
+          Save
+        </button>
+      </div>
+    </form>
   } @else {
-  <div class="content">
-    @if (!hasCourse()) {
-    <h3 class="title">{{ post().title }}</h3>
-    } @if (post().body) {
-    <p class="text">{{ post().body }}</p>
-    } @if (post().tags.length) {
-    <div class="labels">
-      @for (t of post().tags; track t) {
-      <button
-        type="button"
-        class="label"
-        (click)="store.setTag(t)">
-        #{{ t }}
-      </button>
-      }
-    </div>
-    }
-  </div>
-
-  @if (hasCourse()) {
-  <div class="course">
-    <span class="course-icon">
-      <app-icon
-        [name]="kindIcon()"
-        [size]="26" />
-    </span>
-    <div class="course-body">
-      <span class="dim">{{ courseLabel() }}</span>
-      @if (course()) {
-      <a
-        class="course-title"
-        [routerLink]="['/courses', post().courseId]"
-        >{{ courseTitle() }}</a
-      >
+    <div class="content">
+      @if (isBlog()) {
+        <button
+          type="button"
+          class="blog-open"
+          aria-haspopup="dialog"
+          (click)="readerOpen.set(true)">
+          <h3 class="title">{{ post().title }}</h3>
+          @if (post().body) {
+            <p class="text clamped">{{ post().body }}</p>
+          }
+          <span class="read-more">Read blog</span>
+        </button>
       } @else {
-      <span class="course-title">{{ courseTitle() }}</span>
-      }
-      @if (post().kind === 'review') {
-      <span
-        class="stars"
-        role="img"
-        [attr.aria-label]="post().rating + ' out of 5 stars'">
-        @for (on of stars(); track $index) {<span [class.on]="on">★</span>}
-      </span>
-      }
-      <span class="dim">
-        @if (courseCategory(); as category) {
-        {{ category }}
+        @if (!hasCourse()) {
+          <h3 class="title">{{ post().title }}</h3>
         }
-        @if (post().targetDate) { · Aiming to finish by {{ post().targetDate }} }
-      </span>
+        @if (post().body) {
+          <p class="text">{{ post().body }}</p>
+        }
+      }
+      @if (post().tags.length) {
+        <div class="labels">
+          @for (t of post().tags; track t) {
+            <button
+              type="button"
+              class="label"
+              (click)="store.setTag(t)">
+              #{{ t }}
+            </button>
+          }
+        </div>
+      }
     </div>
-  </div>
-  } @if (certImage(); as src) {
-  <img
-    class="cert"
-    [src]="src"
-    alt="Certificate"
-    referrerpolicy="no-referrer"
-    loading="lazy" />
-  } @else if (post().certificateUrl; as link) {
-  <a
-    class="cert-link"
-    [href]="link"
-    target="_blank"
-    rel="noopener noreferrer"
-    >View certificate</a
-  >
-  } }
+
+    @if (hasCourse()) {
+      <div class="course">
+        <span class="course-icon">
+          <app-icon
+            [name]="kindIcon()"
+            [size]="26" />
+        </span>
+        <div class="course-body">
+          <span class="dim">{{ courseLabel() }}</span>
+          @if (course()) {
+            <a
+              class="course-title"
+              [routerLink]="['/courses', post().courseId]"
+              >{{ courseTitle() }}</a
+            >
+          } @else {
+            <span class="course-title">{{ courseTitle() }}</span>
+          }
+          @if (post().kind === 'review') {
+            <span
+              class="stars"
+              role="img"
+              [attr.aria-label]="post().rating + ' out of 5 stars'">
+              @for (on of stars(); track $index) {
+                <span [class.on]="on">★</span>
+              }
+            </span>
+          }
+          <span class="dim">
+            @if (courseCategory(); as category) {
+              {{ category }}
+            }
+            @if (post().targetDate) {
+              · Aiming to finish by {{ post().targetDate }}
+            }
+          </span>
+        </div>
+      </div>
+    }
+    @if (certImage(); as src) {
+      <img
+        class="cert"
+        [src]="src"
+        alt="Certificate"
+        referrerpolicy="no-referrer"
+        loading="lazy" />
+    } @else if (post().certificateUrl; as link) {
+      <a
+        class="cert-link"
+        [href]="link"
+        target="_blank"
+        rel="noopener noreferrer"
+        >View certificate</a
+      >
+    }
+  }
 
   <div class="stats">
     <span class="count">
       @if (post().likes.length || post().congrats.length) {
-      <app-icon
-        [name]="upvotes() ? 'arrow-up' : 'thumb'"
-        [size]="14" />
-      {{ post().likes.length }}
-      @if (post().congrats.length) { · {{ post().congrats.length }} congratulating }
-      } @else { Be the first to react }
+        <app-icon
+          [name]="upvotes() ? 'arrow-up' : 'thumb'"
+          [size]="14" />
+        {{ post().likes.length }}
+        @if (post().congrats.length) {
+          · {{ post().congrats.length }} congratulating
+        }
+      } @else {
+        Be the first to react
+      }
     </span>
     <button
       type="button"
@@ -265,16 +287,16 @@
       {{ upvotes() ? 'Upvote' : 'Like' }}
     </button>
     @if (post().kind === 'completed') {
-    <button
-      type="button"
-      class="act big"
-      [attr.aria-pressed]="congratulated()"
-      (click)="store.toggleCongrats(post().id)">
-      <app-icon
-        name="trophy"
-        [size]="20" />
-      Congratulate
-    </button>
+      <button
+        type="button"
+        class="act big"
+        [attr.aria-pressed]="congratulated()"
+        (click)="store.toggleCongrats(post().id)">
+        <app-icon
+          name="trophy"
+          [size]="20" />
+        Congratulate
+      </button>
     }
     <button
       type="button"
@@ -289,6 +311,12 @@
   </footer>
 
   @if (showComments()) {
-  <app-post-comments [post]="post()" />
+    <app-post-comments [post]="post()" />
   }
 </article>
+
+@if (readerOpen()) {
+  <app-blog-reader
+    [post]="post()"
+    (closed)="readerOpen.set(false)" />
+}

@@ -1,0 +1,136 @@
+// How a blog's body looks. Used by the editor (while writing) and the reader (when published),
+// so what you write is what people read. Include it inside `:host ::ng-deep .blog-content { ... }`.
+@mixin blog-content {
+  font-size: 17px;
+  line-height: 1.7;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+
+  > :first-child {
+    margin-top: 0;
+  }
+
+  p,
+  div {
+    margin: 0 0 1em;
+  }
+
+  li > p {
+    margin: 0;
+  }
+
+  h2 {
+    margin: 1.4em 0 0.5em;
+    font-size: 1.6em;
+    line-height: 1.25;
+  }
+
+  h3 {
+    margin: 1.3em 0 0.4em;
+    font-size: 1.3em;
+    line-height: 1.3;
+  }
+
+  h4 {
+    margin: 1.2em 0 0.4em;
+    font-size: 1.1em;
+  }
+
+  ul,
+  ol {
+    margin: 0 0 1em;
+    padding-left: 1.5em;
+  }
+
+  li {
+    margin: 0.25em 0;
+  }
+
+  blockquote {
+    margin: 1.2em 0;
+    padding: 2px 0 2px 16px;
+    border-left: 3px solid var(--border);
+    color: var(--muted-foreground);
+  }
+
+  pre,
+  code {
+    font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+    font-size: 0.9em;
+    background: var(--muted);
+    border-radius: var(--radius-sm);
+  }
+
+  code {
+    padding: 1px 5px;
+  }
+
+  pre {
+    padding: 12px 14px;
+    overflow-x: auto;
+    white-space: pre-wrap;
+  }
+
+  a {
+    color: var(--cc-blue);
+    text-decoration: underline;
+  }
+
+  img,
+  video {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 1.2em auto;
+    border-radius: var(--radius-md);
+  }
+
+  .embed {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    margin: 1.2em 0;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    background: var(--muted);
+  }
+
+  iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  .ls-tight {
+    line-height: 1.3;
+  }
+
+  .ls-relaxed {
+    line-height: 1.95;
+  }
+
+  .ls-loose {
+    line-height: 2.4;
+  }
+
+  .fs-small {
+    font-size: 0.8em;
+  }
+
+  .fs-large {
+    font-size: 1.35em;
+  }
+
+  .fs-huge {
+    font-size: 1.9em;
+    line-height: 1.25;
+  }
+
+  hr {
+    border: 0;
+    border-top: 1px solid var(--border);
+    margin: 1.6em 0;
+  }
+}

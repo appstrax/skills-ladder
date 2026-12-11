@@ -1,7 +1,7 @@
-export type PostKind = 'completed' | 'starting' | 'question' | 'discussion' | 'review';
+export type PostKind = 'completed' | 'starting' | 'question' | 'discussion' | 'blog' | 'review';
 /** The kinds a person writes from the community page. Reviews are posted when a certificate is verified. */
 export type ComposedKind = Exclude<PostKind, 'review'>;
-export type FeedTab = 'all' | 'achievements' | 'questions' | 'discussions' | 'reviews';
+export type FeedTab = 'all' | 'achievements' | 'questions' | 'discussions' | 'blogs' | 'reviews';
 export type FeedSort = 'newest' | 'top';
 
 /** Who wrote a post or comment, as they were at the time. */
@@ -52,6 +52,8 @@ export interface CommunityPost {
   acceptedCommentId: string | null;
   /** Reviews only: 1 to 5 stars. */
   rating: number | null;
+  /** Blogs only: the written post as cleaned HTML. `body` holds its plain text. */
+  html?: string | null;
 }
 
 /** A course review, handed over once the learner's certificate has been verified. */

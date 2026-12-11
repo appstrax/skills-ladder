@@ -10,7 +10,7 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { CourseCatalogueService } from '../../../../core/services/course-catalogue.service';
 import { timeAgoFrom } from '../../../../core/utils/format.util';
@@ -18,13 +18,15 @@ import { Avatar } from '../../../../shared/components/avatar/avatar';
 import { Icon } from '../../../../shared/components/icon/icon';
 import { CommunityPost } from '../../models/community.model';
 import { CommunityStore } from '../../state/community.store';
-import { BODY_MAX, isImageUrl, KIND_LABEL, NOTE_MAX, TITLE_MAX } from '../../utils/community.util';
+import { bodyMaxFor, isImageUrl, KIND_LABEL, NOTE_MAX, TITLE_MAX } from '../../utils/community.util';
+import { BlogReader } from '../blog-reader/blog-reader';
 import { PostComments } from '../post-comments/post-comments';
+import { MyAvatar } from '../../../../shared/components/my-avatar/my-avatar';
 
 /** One post in the feed: who wrote it, what it says, and how people reacted. */
 @Component({
   selector: 'app-post-card',
-  imports: [RouterLink, Avatar, Icon, PostComments],
+  imports: [MyAvatar, RouterLink, Avatar, BlogReader, Icon, PostComments],
   templateUrl: './post-card.html',
   styleUrl: './post-card.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,6 +34,7 @@ import { PostComments } from '../post-comments/post-comments';
 export class PostCard {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly router = inject(Router);
   protected readonly store = inject(CommunityStore);
   private readonly catalogue = inject(CourseCatalogueService);
 
@@ -69,10 +72,10 @@ export class PostCard {
     const c = this.course();
     return c ? this.catalogue.categoryName(c.categoryId) : null;
   });
-  readonly upvotes = computed(() => this.post().kind === 'question' || this.post().kind === 'discussion');
+  readonly upvotes = computed(() => ['question', 'discussion', 'blog'].includes(this.post().kind));
   readonly answered = computed(() => this.post().kind === 'question' && !!this.post().acceptedCommentId);
   readonly kindIcon = computed(
-    () => ({ completed: 'trophy', starting: 'play', question: 'help', discussion: 'message', review: 'star' } as const)[this.post().kind]
+    () => ({ completed: 'trophy', starting: 'play', question: 'help', discussion: 'message', blog: 'edit', review: 'star' } as const)[this.post().kind]
   );
 
   readonly showComments = signal(false);
@@ -81,7 +84,11 @@ export class PostCard {
   readonly confirmingDelete = signal(false);
   readonly error = signal('');
   readonly titleMax = TITLE_MAX;
-  readonly bodyMax = BODY_MAX;
+  readonly bodyMax = computed(() => bodyMaxFor(this.post().kind));
+  /** Blog posts are long, so the feed shows the start and a Read more toggle. */
+  readonly isBlog = computed(() => this.post().kind === 'blog');
+  readonly readerOpen = signal(false);
+  /** A blog with pictures or video in it: the feed shows a hint of that. */
   readonly noteMax = NOTE_MAX;
 
   readonly editTitle = signal('');
@@ -112,6 +119,10 @@ export class PostCard {
   }
 
   startEdit(): void {
+    if (this.isBlog()) {
+      void this.router.navigate(['/community/write', this.post().id]);
+      return;
+    }
     const p = this.post();
     this.editTitle.set(p.title);
     this.editBody.set(p.body);

@@ -1,0 +1,55 @@
+<button
+  type="button"
+  class="scrim"
+  aria-label="Close blog"
+  (click)="closed.emit()"></button>
+
+<article
+  class="dialog"
+  role="dialog"
+  aria-modal="true"
+  [attr.aria-label]="post().title">
+  <header class="bar">
+    <span class="kind">Blog</span>
+    <button
+      type="button"
+      class="close"
+      aria-label="Close blog"
+      (click)="closed.emit()">
+      <app-icon
+        name="close"
+        [size]="16"
+        [strokeWidth]="2.4" />
+    </button>
+  </header>
+
+  <div class="scroll">
+    <div class="inner">
+      <h1 class="title">{{ post().title }}</h1>
+      <div class="byline">
+        <app-avatar
+          [initials]="post().author.initials"
+          [size]="40" />
+        <div class="who">
+          <strong>{{ post().author.name }}</strong>
+          <span class="meta"
+            >{{ ago() }}{{ post().editedAt ? ' · Edited' : '' }} · {{ readMinutes() }} min
+            read</span
+          >
+        </div>
+      </div>
+
+      <div
+        class="blog-content"
+        [innerHTML]="content()"></div>
+
+      @if (post().tags.length) {
+        <div class="labels">
+          @for (t of post().tags; track t) {
+            <span class="label">#{{ t }}</span>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</article>

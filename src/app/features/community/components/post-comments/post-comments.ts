@@ -7,6 +7,7 @@ import { timeAgoFrom } from '../../../../core/utils/format.util';
 import { CommunityComment, CommunityPost } from '../../models/community.model';
 import { CommunityStore } from '../../state/community.store';
 import { COMMENT_MAX } from '../../utils/community.util';
+import { MyAvatar } from '../../../../shared/components/my-avatar/my-avatar';
 
 interface Thread {
   comment: CommunityComment;
@@ -16,7 +17,7 @@ interface Thread {
 /** A post's comments, with one level of replies. */
 @Component({
   selector: 'app-post-comments',
-  imports: [Avatar, Icon, NgTemplateOutlet],
+  imports: [MyAvatar, Avatar, Icon, NgTemplateOutlet],
   templateUrl: './post-comments.html',
   styleUrl: './post-comments.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
