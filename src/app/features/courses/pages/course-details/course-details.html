@@ -71,17 +71,7 @@
           </div>
         }
         <div class="row wrap actions">
-          @if (session.treeLocked()) {
-            <button
-              type="button"
-              class="btn-page"
-              disabled>
-              <app-icon
-                name="lock"
-                [size]="16" />
-              Finish onboarding first
-            </button>
-          } @else if (request()) {
+          @if (request()) {
             <button
               type="button"
               class="btn-page"
