@@ -56,6 +56,11 @@ export interface ActiveFilter {
  * The company course catalogue. Filters live in the URL (?path=&standalone=&tier=&xp=&q=&sort=&view=&course=) so Back
  * keeps them. Admins add courses here; paths then pick from them.
  */
+/** A query-string value as the router hands it over: a repeated one (`?q=a&q=b`) arrives as a list. */
+type QueryValue = string | string[] | undefined;
+/** The first value of a query parameter, so a repeated one cannot break the page. */
+const firstValue = (value: QueryValue): string | undefined => (Array.isArray(value) ? value[0] : value);
+
 @Component({
   selector: 'app-courses',
   imports: [
@@ -80,17 +85,19 @@ export class Courses {
   protected readonly catalogue = inject(CourseCatalogueService);
 
   // Query params (bound via withComponentInputBinding)
-  readonly path = input<string>();
-  readonly standalone = input<string>();
-  readonly tier = input<string>();
-  readonly xp = input<string>();
-  readonly sort = input<string>();
-  readonly view = input<string>();
-  readonly q = input<string>();
+  readonly path = input<string | undefined, QueryValue>(undefined, { transform: firstValue });
+  readonly standalone = input<string | undefined, QueryValue>(undefined, { transform: firstValue });
+  readonly tier = input<string | undefined, QueryValue>(undefined, { transform: firstValue });
+  readonly xp = input<string | undefined, QueryValue>(undefined, { transform: firstValue });
+  readonly sort = input<string | undefined, QueryValue>(undefined, { transform: firstValue });
+  readonly view = input<string | undefined, QueryValue>(undefined, { transform: firstValue });
+  readonly q = input<string | undefined, QueryValue>(undefined, { transform: firstValue });
   /** The course whose overview is open. */
-  readonly course = input<string>();
+  readonly course = input<string | undefined, QueryValue>(undefined, { transform: firstValue });
 
   /** A path to narrow to; null shows every course. */
+  /** Courses wait for company onboarding (admins skip it), the same rule as the lock around the page. */
+  readonly locked = computed(() => !this.session.canAdmin() && !this.session.careerUnlocked());
   readonly pathId = computed(() => this.paths.byId(this.path())?.id ?? null);
   /** Only courses that aren't part of any path. */
   readonly onlyStandalone = computed(() => this.standalone() === '1');

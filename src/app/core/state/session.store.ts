@@ -362,7 +362,8 @@ export const SessionStore = signalStore(
          * Starts a course on the ladder. Any course can be started, whatever rung it's on.
          */
         startCourse(course: PathCourse): void {
-          if (store.courseRecords()[course.id]) return;
+          // Courses wait for company onboarding (admins skip it), whatever rung they are on.
+          if ((!store.canAdmin() && !store.careerUnlocked()) || store.courseRecords()[course.id]) return;
           const record: CourseRecord = {
             title: course.title,
             xp: xpFor(course.weight),

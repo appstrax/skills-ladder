@@ -265,9 +265,11 @@
 </div>
 
 @if (course(); as id) {
-  <app-course-drawer
-    [courseId]="id"
-    (closed)="open(null)" />
+  @if (!locked()) {
+    <app-course-drawer
+      [courseId]="id"
+      (closed)="open(null)" />
+  }
 }
 @if (adding()) {
   <app-course-form
