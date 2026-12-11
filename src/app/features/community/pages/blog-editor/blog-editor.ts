@@ -39,7 +39,7 @@ interface ToolbarMenu {
 /** The toolbar's on/off buttons, and the editor commands behind them. */
 type Toggle = 'bold' | 'italic' | 'underline' | 'strike' | 'bulletList' | 'orderedList';
 
-const DRAFT_KEY = 'skills-ladder.blog-draft';
+const DRAFT_PREFIX = 'skills-ladder.blog-draft';
 interface Draft {
   title: string;
   tags: string;
@@ -72,7 +72,7 @@ export class BlogEditor {
     return id ? (this.store.posts().find((p) => p.id === id) ?? null) : null;
   });
   /** False while the blog being edited is still being fetched. */
-  readonly checked = signal(!this.id());
+  readonly checked = signal(false);
   /** Why this page can't be used for the post in the address, if so. */
   readonly blocked = computed(() => {
     if (!this.store.signedIn()) return 'Sign in to write a blog.';
@@ -140,6 +140,10 @@ export class BlogEditor {
   }
 
   private draftTimer: ReturnType<typeof setTimeout> | undefined;
+  /** One draft per person, so a shared browser does not offer one writer's draft to another. */
+  private get draftKey(): string {
+    return `${DRAFT_PREFIX}.${this.store.meId()}`;
+  }
 
   constructor() {
     // Fill the page when the blog being edited arrives (or its formatted text does).
@@ -157,20 +161,26 @@ export class BlogEditor {
         else if (!el && this.editor) this.unmount();
       });
     });
-    if (this.id()) {
-      // A direct link to an edit page: make sure the blog has been fetched before judging it.
-      const id = this.id()!;
-      void this.store
-        .loadBlogs()
-        .then(() => this.store.loadBlogHtml(id))
-        .finally(() => {
-          this.checked.set(true);
-          this.fill();
-        });
-    }
+    // The id is bound after the constructor runs, so the edit page is set up when it arrives.
+    effect(() => {
+      const id = this.id();
+      if (!id) return;
+      untracked(() => {
+        this.checked.set(false);
+        void this.store
+          .loadBlogs()
+          .then(() => this.store.loadBlogHtml(id))
+          .finally(() => {
+            this.checked.set(true);
+            this.fill();
+          });
+      });
+    });
     // Clicking anywhere else, or pressing Escape, closes an open toolbar menu.
     dismissOnOutside(() => !!this.menu(), () => this.menu.set(null), (el) => !!el.closest?.('.dd'));
     inject(DestroyRef).onDestroy(() => {
+      // Typing in the last moments before leaving is still kept.
+      if (this.draftTimer !== undefined && this.editor && !this.id()) this.saveDraft();
       clearTimeout(this.draftTimer);
       this.unmount();
     });
@@ -185,6 +195,8 @@ export class BlogEditor {
         // Pasting keeps the text and the formatting we allow, and drops everything else.
         transformPastedHTML: (html) => sanitizeBlogHtml(html),
       },
+      // An edit page stays read-only until the blog's text is in, so nothing typed is overwritten.
+      editable: !this.id(),
       onUpdate: () => this.changed(),
       onTransaction: () => this.syncToolbar(),
     });
@@ -213,13 +225,14 @@ export class BlogEditor {
     this.title.set(post.title);
     this.tags.set(post.tags.join(', '));
     this.editor.commands.setContent(sanitizeBlogHtml(post.html || bodyToHtml(post.body)), { emitUpdate: false });
+    this.editor.setEditable(true);
     this.updateLength();
   }
 
   /** Brings back the unsent draft of a new blog. */
   private loadDraft(): void {
     try {
-      const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null') as Draft | null;
+      const d = JSON.parse(localStorage.getItem(this.draftKey) ?? 'null') as Draft | null;
       if (d && typeof d.html === 'string') {
         this.title.set(String(d.title ?? ''));
         this.tags.set(String(d.tags ?? ''));
@@ -290,12 +303,11 @@ export class BlogEditor {
   setSize(value: string): void {
     const e = this.editor;
     if (!e) return;
+    const { from, to, empty, $from } = e.state.selection;
     const chain = e.chain().focus();
-    if (e.state.selection.empty) {
-      const { $from } = e.state.selection;
-      chain.setTextSelection({ from: $from.start(), to: $from.end() });
-    }
-    chain.setFontSize(value).run();
+    // A bare caret sizes its whole paragraph; either way the selection is put back afterwards.
+    if (empty) chain.setTextSelection({ from: $from.start(), to: $from.end() });
+    chain.setFontSize(value).setTextSelection({ from, to }).run();
   }
 
   /** Sets the line spacing of every paragraph the selection touches (or the one with the caret). */
@@ -330,7 +342,7 @@ export class BlogEditor {
   applyLink(): void {
     const value = this.url().trim();
     if (!/^(https?:\/\/|mailto:)/i.test(value)) {
-      this.error.set('A link must start with https:// (or http://).');
+      this.error.set('A link must start with https://, http:// or mailto:');
       return;
     }
     const chain = this.editor?.chain().focus();
@@ -367,10 +379,10 @@ export class BlogEditor {
     const html = this.html();
     try {
       if (!this.title().trim() && !blogText(html)) {
-        localStorage.removeItem(DRAFT_KEY);
+        localStorage.removeItem(this.draftKey);
         return;
       }
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ title: this.title(), tags: this.tags(), html } satisfies Draft));
+      localStorage.setItem(this.draftKey, JSON.stringify({ title: this.title(), tags: this.tags(), html } satisfies Draft));
       this.saved.set(true);
     } catch {
       // Storage is full: the draft is only kept while this page is open.
@@ -395,14 +407,14 @@ export class BlogEditor {
       return;
     }
     clearTimeout(this.draftTimer);
-    if (!id) localStorage.removeItem(DRAFT_KEY);
+    if (!id) localStorage.removeItem(this.draftKey);
     this.toast.show(id ? 'Blog updated' : 'Blog published');
     void this.router.navigateByUrl('/community');
   }
 
   discard(): void {
     clearTimeout(this.draftTimer);
-    if (!this.id()) localStorage.removeItem(DRAFT_KEY);
+    if (!this.id()) localStorage.removeItem(this.draftKey);
     void this.router.navigateByUrl('/community');
   }
 }

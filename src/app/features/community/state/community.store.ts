@@ -106,10 +106,17 @@ export const CommunityStore = signalStore(
       });
     // Callers that ask while a fetch is already under way share it, so opening the page does not fetch twice.
     let loading: Promise<void> | null = null;
-    const loadBlogs = (): Promise<void> =>
-      (loading ??= blogsApi
+    // Counts the changes made here. A list asked for before a change would put the old state back over it,
+    // so such an answer is dropped, and a fetch that is already under way is not joined after a change.
+    let changes = 0;
+    let loadingAt = 0;
+    const loadBlogs = (): Promise<void> => {
+      if (loading && loadingAt === changes) return loading;
+      const startedAt = (loadingAt = changes);
+      const request: Promise<void> = blogsApi
         .list()
         .then((blogs) => {
+          if (startedAt !== changes) return;
           // The server's blogs, with everyone's upvotes and comments, replace the ones shown. A blog
           // that has not changed keeps its object, so the feed does not redraw on every refresh.
           const shown = new Map(store.posts().map((p) => [p.id, p]));
@@ -127,8 +134,10 @@ export const CommunityStore = signalStore(
           // Offline or signed out: the feed keeps what it shows.
         })
         .finally(() => {
-          loading = null;
-        }));
+          if (loading === request) loading = null;
+        });
+      return (loading = request);
+    };
     /** Fetches one blog's formatted text (the feed has only the plain text) and keeps it with the post. */
     const loadBlogHtml = async (postId: string): Promise<void> => {
       try {
@@ -147,6 +156,7 @@ export const CommunityStore = signalStore(
     };
     /** Sends a change to a blog to the server and applies its answer; a failure is reported and the real state reloaded. */
     const syncBlog = <T>(request: Promise<T>, apply: (saved: T) => void = () => undefined): void => {
+      changes++;
       request.then(apply).catch(unsaved);
     };
     const reason = (e: unknown): string => (e instanceof ApiError ? e.message : 'Could not save the blog. Try again.');
@@ -287,6 +297,7 @@ export const CommunityStore = signalStore(
         if (!post || !mineOrAdmin(post.author)) return false;
         patchState(store, { posts: store.posts().filter((p) => p.id !== postId) });
         if (post.kind === 'blog') {
+          changes++;
           // Gone from the screen at once; if the server refuses, the blog comes back.
           void blogsApi.remove(Number(post.id)).catch(() => loadBlogs());
         }
@@ -333,7 +344,12 @@ export const CommunityStore = signalStore(
               level: store.me().level,
               pathName: store.me().pathName,
             }),
-            (saved) => patchPost(postId, (p) => ({ ...p, comments: [...p.comments, fromComment(saved)] }))
+            (saved) =>
+              patchPost(postId, (p) => {
+                const added = fromComment(saved);
+                // A refresh that landed first may already have it.
+                return p.comments.some((c) => c.id === added.id) ? p : { ...p, comments: [...p.comments, added] };
+              })
           );
           return true;
         }
