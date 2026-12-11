@@ -189,7 +189,10 @@ export class ChooseCharacter {
       this.toast.show(`Looking sharp, ${c.name}`);
       this.router.navigateByUrl('/profile');
     } else {
-      this.router.navigateByUrl('/onboarding/ready');
+      // The last onboarding step: finish it and land on the dashboard.
+      this.session.completeOnboarding();
+      this.toast.show(`Welcome aboard, ${c.name}. Start with company onboarding.`);
+      this.router.navigateByUrl('/dashboard');
     }
   }
 }

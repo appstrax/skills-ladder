@@ -18,6 +18,7 @@ describe('ChooseCharacter', () => {
   const characterLook = signal<CharacterLook | null>(null);
   const onboarded = signal(false);
   const chooseCharacter = vi.fn();
+  const completeOnboarding = vi.fn();
   const chosen = signal<{ id: string; code: string } | null>(null);
   /** Like the store: the chosen character, else the one the personality points to. */
   const character = computed(
@@ -41,6 +42,7 @@ describe('ChooseCharacter', () => {
     characterLook.set(null);
     onboarded.set(false);
     chooseCharacter.mockClear();
+    completeOnboarding.mockClear();
     chosen.set(null);
     TestBed.configureTestingModule({
       providers: [
@@ -54,6 +56,7 @@ describe('ChooseCharacter', () => {
             character,
             onboarded,
             chooseCharacter,
+            completeOnboarding,
           },
         },
       ],
@@ -74,7 +77,8 @@ describe('ChooseCharacter', () => {
     expect(router.navigateByUrl).not.toHaveBeenCalled();
     button('Play as').click();
     expect(chooseCharacter).toHaveBeenCalledWith('tinkerer', STARTING_LOOK);
-    expect(router.navigateByUrl).toHaveBeenCalledWith('/onboarding/ready');
+    expect(completeOnboarding).toHaveBeenCalled();
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/dashboard');
   });
 
   it('offers a personality’s own gadget first, tagged as its own', () => {

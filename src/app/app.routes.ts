@@ -17,7 +17,7 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/pages/landing/landing').then((m) => m.Landing),
   },
   {
-    // First run: welcome → personality test → result → character → ready. The path step is reached
+    // First run: welcome → personality test → result → character → dashboard. The path step is reached
     // later, once company onboarding unlocks career paths (and from Profile to change path).
     path: 'onboarding',
     canActivate: [authGuard],
