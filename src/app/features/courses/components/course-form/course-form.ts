@@ -25,6 +25,7 @@ import {
 } from '../../../../core/utils/tier.util';
 import { Icon } from '../../../../shared/components/icon/icon';
 import { addCourse } from '../../../my-path/utils/ladder-edit.util';
+import { lockScrollWhile } from '../../../../core/utils/scroll-lock.util';
 
 const NEW_CATEGORY = '__new';
 
@@ -57,6 +58,10 @@ export interface Placement {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseForm {
+  constructor() {
+    lockScrollWhile();
+  }
+
   protected readonly catalogue = inject(CourseCatalogueService);
   private readonly paths = inject(CareerPathsService);
 

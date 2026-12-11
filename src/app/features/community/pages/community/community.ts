@@ -1,8 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { SessionStore } from '../../../../core/state/session.store';
-import { Avatar } from '../../../../shared/components/avatar/avatar';
 import { Icon } from '../../../../shared/components/icon/icon';
 import { IconName } from '../../../../shared/components/icon/icon.registry';
 import { PostCard } from '../../components/post-card/post-card';
@@ -10,11 +9,12 @@ import { PostComposer } from '../../components/post-composer/post-composer';
 import { FeedSort, FeedTab } from '../../models/community.model';
 import { CommunityStore } from '../../state/community.store';
 import { labelKey, matchLabels, TAB_LABEL } from '../../utils/community.util';
+import { MyAvatar } from '../../../../shared/components/my-avatar/my-avatar';
 
 /** The community feed: a post box on top and the company's posts below, with filters beside them. */
 @Component({
   selector: 'app-community',
-  imports: [RouterLink, Avatar, Icon, PostComposer, PostCard],
+  imports: [MyAvatar, RouterLink, Icon, PostComposer, PostCard],
   templateUrl: './community.html',
   styleUrl: './community.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -23,11 +23,31 @@ export class Community {
   protected readonly store = inject(CommunityStore);
   protected readonly session = inject(SessionStore);
 
+  constructor() {
+    // Other people's blogs, upvotes and comments: fetch now, then every 30 seconds while the page
+    // is open, and again when the tab is brought back.
+    let last = 0;
+    const refresh = () => {
+      // The tab coming back can land just after the timer: once is enough.
+      if (document.visibilityState !== 'visible' || !this.store.signedIn() || Date.now() - last < 5000) return;
+      last = Date.now();
+      void this.store.loadBlogs();
+    };
+    refresh();
+    const timer = setInterval(refresh, 30_000);
+    document.addEventListener('visibilitychange', refresh);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    });
+  }
+
   readonly tabs: { id: FeedTab; icon: IconName }[] = [
     { id: 'all', icon: 'blocks' },
     { id: 'achievements', icon: 'trophy' },
     { id: 'questions', icon: 'help' },
     { id: 'discussions', icon: 'message' },
+    { id: 'blogs', icon: 'edit' },
     { id: 'reviews', icon: 'star' },
   ];
   readonly tabLabel = TAB_LABEL;

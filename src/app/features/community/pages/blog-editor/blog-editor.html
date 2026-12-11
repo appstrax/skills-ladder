@@ -1,0 +1,239 @@
+<div class="wrap">
+  <div class="topbar">
+    <a
+      class="back"
+      routerLink="/community">
+      ← Community
+    </a>
+    <span class="status caption">
+      @if (id()) {
+        Editing a published blog
+      } @else if (saved()) {
+        Draft saved
+      } @else {
+        Drafts save automatically
+      }
+    </span>
+  </div>
+
+  @if (blocked()) {
+    <div class="empty-state">
+      <strong>{{ blocked() }}</strong>
+      <a
+        class="btn-chip"
+        routerLink="/community"
+        >Back to the community</a
+      >
+    </div>
+  } @else {
+    <h1 class="page-title">{{ heading() }}</h1>
+
+    <label class="field">
+      <span class="sr-only">Title</span>
+      <input
+        class="title-input"
+        type="text"
+        placeholder="Blog title"
+        autocomplete="off"
+        [attr.maxlength]="titleMax"
+        [value]="title()"
+        (input)="title.set(value($event)); changed()" />
+    </label>
+
+    <div
+      class="toolbar"
+      role="toolbar"
+      aria-label="Formatting"
+      (mousedown)="$event.target === $event.currentTarget && $event.preventDefault()">
+      @for (m of menus; track m.key) {
+        <div class="dd">
+          <button
+            type="button"
+            class="tool dd-btn"
+            aria-haspopup="menu"
+            [attr.aria-label]="m.name"
+            [attr.aria-expanded]="menu() === m.key"
+            (mousedown)="$event.preventDefault()"
+            (click)="toggleMenu(m.key)">
+            {{ labelOf(m)
+            }}<span
+              class="caret"
+              aria-hidden="true"
+              >▾</span
+            >
+          </button>
+          @if (menu() === m.key) {
+            <div
+              class="dd-menu"
+              role="menu"
+              [attr.aria-label]="m.name">
+              @for (o of m.options; track o.value) {
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  [class]="'dd-item ' + m.optionClass(o.value)"
+                  [attr.aria-checked]="o.value === m.value()"
+                  (mousedown)="$event.preventDefault()"
+                  (click)="pick(m, o.value)">
+                  {{ o.label }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+      }
+      <span class="sep"></span>
+      <button
+        type="button"
+        class="tool"
+        title="Bold (Ctrl+B)"
+        aria-label="Bold"
+        (mousedown)="$event.preventDefault()"
+        (click)="toggle('bold')"
+        [attr.aria-pressed]="active('bold')">
+        <b>B</b>
+      </button>
+      <button
+        type="button"
+        class="tool"
+        title="Italic (Ctrl+I)"
+        aria-label="Italic"
+        (mousedown)="$event.preventDefault()"
+        (click)="toggle('italic')"
+        [attr.aria-pressed]="active('italic')">
+        <i>I</i>
+      </button>
+      <button
+        type="button"
+        class="tool"
+        title="Underline (Ctrl+U)"
+        aria-label="Underline"
+        (mousedown)="$event.preventDefault()"
+        (click)="toggle('underline')"
+        [attr.aria-pressed]="active('underline')">
+        <u>U</u>
+      </button>
+      <button
+        type="button"
+        class="tool"
+        title="Strikethrough"
+        aria-label="Strikethrough"
+        (mousedown)="$event.preventDefault()"
+        (click)="toggle('strike')"
+        [attr.aria-pressed]="active('strike')">
+        <s>S</s>
+      </button>
+      <span class="sep"></span>
+      <button
+        type="button"
+        class="tool wide"
+        aria-label="Bulleted list"
+        (mousedown)="$event.preventDefault()"
+        (click)="toggle('bulletList')"
+        [attr.aria-pressed]="active('bulletList')">
+        • List
+      </button>
+      <button
+        type="button"
+        class="tool wide"
+        aria-label="Numbered list"
+        (mousedown)="$event.preventDefault()"
+        (click)="toggle('orderedList')"
+        [attr.aria-pressed]="active('orderedList')">
+        1. List
+      </button>
+      <span class="sep"></span>
+      <button
+        type="button"
+        class="tool wide"
+        [attr.aria-pressed]="linkOpen()"
+        (mousedown)="$event.preventDefault()"
+        (click)="toggleLink()">
+        Link
+      </button>
+      <span class="sep"></span>
+      <button
+        type="button"
+        class="tool wide"
+        title="Remove formatting from the selected text"
+        (mousedown)="$event.preventDefault()"
+        (click)="clearFormatting()">
+        Clear
+      </button>
+    </div>
+
+    @if (linkOpen()) {
+      <form
+        class="panel"
+        (submit)="$event.preventDefault(); applyLink()">
+        <label class="panel-label">
+          <span>Link address</span>
+          <input
+            class="input"
+            type="url"
+            autocomplete="off"
+            placeholder="https://…"
+            [value]="url()"
+            (input)="url.set(value($event))" />
+        </label>
+        <button
+          type="submit"
+          class="btn-chip">
+          Add link
+        </button>
+        <button
+          type="button"
+          class="btn-chip"
+          (click)="linkOpen.set(false)">
+          Cancel
+        </button>
+        <span class="caption panel-hint">Select some text first to turn it into a link.</span>
+      </form>
+    }
+
+    <div
+      #editor
+      class="editor"></div>
+
+    <label class="field">
+      <span class="field-label">Labels</span>
+      <input
+        class="input"
+        type="text"
+        autocomplete="off"
+        placeholder="Career, Tips, Kubernetes (separate with commas)"
+        [value]="tags()"
+        (input)="tags.set(value($event)); changed()" />
+    </label>
+
+    @if (error()) {
+      <p
+        class="error"
+        role="alert">
+        {{ error() }}
+      </p>
+    }
+
+    <div class="footer">
+      <span
+        class="caption count"
+        [class.over]="overLimit()"
+        >{{ textLength() }} / {{ textMax }} characters</span
+      >
+      <span class="spacer"></span>
+      <button
+        type="button"
+        class="btn-chip"
+        (click)="discard()">
+        {{ id() ? 'Cancel' : 'Discard' }}
+      </button>
+      <button
+        type="button"
+        class="btn-page"
+        [disabled]="busy() || overLimit()"
+        (click)="publish()">
+        {{ busy() ? 'Saving…' : id() ? 'Save changes' : 'Publish' }}
+      </button>
+    </div>
+  }
+</div>

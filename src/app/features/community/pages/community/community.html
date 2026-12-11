@@ -10,11 +10,7 @@
         routerLink="/profile"
         class="profile-link">
         <span class="av"
-          ><app-avatar
-            [initials]="session.user().initials"
-            [me]="true"
-            [size]="64"
-        /></span>
+          ><app-my-avatar [size]="64" /></span>
         <strong>{{ session.fullName() }}</strong>
         <span class="dim">{{ byline() }}</span>
       </a>
@@ -131,7 +127,7 @@
       <span class="dim">{{
         store.posts().length
           ? 'Try another type or label.'
-          : 'Share a win, ask a question or start a discussion.'
+          : 'Share a win, ask a question, start a discussion or write a blog.'
       }}</span>
     </div>
     }
