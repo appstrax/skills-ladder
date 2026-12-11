@@ -67,19 +67,10 @@
       routerLinkActive="is-active"
       class="me"
       aria-label="Your profile">
-      @if (session.character(); as c) {
-        <app-character-sprite
-          class="me-sprite"
-          [character]="c"
-          [look]="session.characterLook()"
-          [size]="32" />
-      } @else {
-        <app-avatar
-          [initials]="session.user().initials"
-          [me]="true"
-          [ringed]="true"
-          [size]="36" />
-      }
+      <app-my-avatar
+          [size]="36"
+          [spriteSize]="32"
+          [ring]="2" />
       <span class="me-text">
         <strong>{{ session.fullName() }}</strong>
         <span class="me-sub">View profile</span>

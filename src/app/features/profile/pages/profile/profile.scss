@@ -61,14 +61,6 @@
   }
 }
 
-.hero-sprite {
-  width: 120px;
-  height: 120px;
-  border-radius: var(--radius-full);
-  background: var(--brand-muted);
-  box-shadow: 0 0 0 4px var(--brand);
-}
-
 .level-badge {
   position: absolute;
   right: -6px;
@@ -167,7 +159,7 @@
   font-weight: var(--fw-bold);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
-  color: var(--cc-yellow);
+  color: var(--inverse-accent);
 }
 
 .stage-title {

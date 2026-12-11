@@ -5,8 +5,7 @@ import { CareerPathsService } from '../../core/services/career-paths.service';
 import { AuthStore } from '../../core/state/auth.store';
 import { SessionStore } from '../../core/state/session.store';
 import { ThemeMode, ThemeService } from '../../core/theme/theme.service';
-import { Avatar } from '../../shared/components/avatar/avatar';
-import { CharacterSprite } from '../../shared/components/character-sprite/character-sprite';
+import { MyAvatar } from '../../shared/components/my-avatar/my-avatar';
 import { Icon } from '../../shared/components/icon/icon';
 import { IconName } from '../../shared/components/icon/icon.registry';
 import { Logo } from '../../shared/components/logo/logo';
@@ -20,7 +19,7 @@ interface NavItem {
 
 @Component({
   selector: 'app-navbar',
-  imports: [RouterLink, RouterLinkActive, Logo, Icon, Avatar, CharacterSprite, NotificationMenu],
+  imports: [RouterLink, RouterLinkActive, Logo, Icon, MyAvatar, NotificationMenu],
   templateUrl: './navbar.html',
   styleUrl: './navbar.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

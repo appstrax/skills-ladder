@@ -23,6 +23,7 @@ import {
 import { CourseCatalogueService } from '../../../../core/services/course-catalogue.service';
 import { Icon } from '../../../../shared/components/icon/icon';
 import { PROOF_LABEL } from '../../../company-onboarding/utils/onboarding-tree.util';
+import { lockScrollWhile } from '../../../../core/utils/scroll-lock.util';
 
 const BLANK_STEP: OnboardingStepInput = {
   title: '',
@@ -52,6 +53,10 @@ const BLANK: OnboardingCourseInput = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OnboardingCourseForm {
+  constructor() {
+    lockScrollWhile();
+  }
+
   private readonly catalogue = inject(CourseCatalogueService);
 
   /** The course to edit; null to add a new one. */

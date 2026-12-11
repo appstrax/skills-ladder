@@ -25,6 +25,7 @@ import {
   swapCourse,
   updateMilestone,
 } from '../../utils/ladder-edit.util';
+import { lockScrollWhile } from '../../../../core/utils/scroll-lock.util';
 
 /** What the admin panel is editing. */
 export type PanelTarget =
@@ -52,6 +53,10 @@ interface PickerGroup {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LadderPanel {
+  constructor() {
+    lockScrollWhile();
+  }
+
   protected readonly catalogue = inject(CourseCatalogueService);
 
   readonly path = input.required<CareerPath>();

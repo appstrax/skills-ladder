@@ -149,15 +149,6 @@
   color: var(--muted-foreground);
 }
 
-.me-sprite {
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-full);
-  background: var(--brand-muted);
-  box-shadow: 0 0 0 2px var(--brand);
-}
-
 @media (max-width: 640px) {
   :host ::ng-deep app-logo .logo-word {
     display: none;
