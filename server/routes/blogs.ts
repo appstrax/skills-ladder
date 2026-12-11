@@ -29,7 +29,8 @@ const handle =
 
 /** A positive integer id from a route param, or null. */
 function idOf(value: unknown): number | null {
-  const n = typeof value === 'string' ? Number(value) : value;
+  // Plain digits only, so '1e3', '0x10' and ' 5' do not turn into some other id.
+  const n = typeof value === 'string' && /^[1-9]\d*$/.test(value) ? Number(value) : value;
   return typeof n === 'number' && Number.isSafeInteger(n) && n > 0 ? n : null;
 }
 
