@@ -1,10 +1,10 @@
-// Small rounded labels.
+// Small labels.
 .pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
-  border-radius: var(--radius-full);
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
   font-size: var(--text-xs);
   font-weight: var(--fw-bold);
   white-space: nowrap;
@@ -34,7 +34,7 @@
 
 .pill--ink {
   background: var(--inverse);
-  color: var(--cc-yellow);
+  color: var(--inverse-accent);
 }
 
 .pill--success {
@@ -56,9 +56,8 @@
 .count-chip {
   padding: var(--sp-1) var(--sp-2);
   border: 1px solid var(--border);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-sm);
   background: var(--card);
-  box-shadow: var(--shadow-sm);
   font-size: var(--text-xs);
   font-weight: var(--fw-semibold);
   color: var(--muted-foreground);

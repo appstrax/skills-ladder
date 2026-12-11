@@ -19,6 +19,11 @@
   --primary: oklch(0.88 0.15 90);
   --primary-foreground: oklch(0.08 0 0);
   --inverse: oklch(0.17 0.02 256);
+  --inverse-foreground: #ffffff;
+  --inverse-muted: rgba(255, 255, 255, 0.68);
+  --inverse-chip: rgba(255, 255, 255, 0.1);
+  --inverse-accent: var(--cc-yellow);
+  --inverse-border: transparent;
   --destructive: oklch(0.704 0.191 22.216);
   --success: oklch(0.75 0.18 155);
   --success-muted: #14532d;
@@ -37,9 +42,9 @@
   --streak-muted: #431d07;
   --streak-ink: #fdba74;
 
-  --shadow-sm: 0 3px 8px rgba(0, 0, 0, 0.4);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.55);
+  --shadow-sm: none;
+  --shadow-md: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.6);
 
   --tier-1-band: #12321f; --tier-1-ink: #86efac; --tier-1-chip: rgba(255, 255, 255, 0.1); --tier-1-chip-ink: #bbf7d0;
   --tier-2-band: #26330f; --tier-2-ink: #bef264; --tier-2-chip: rgba(255, 255, 255, 0.1); --tier-2-chip-ink: #d9f99d;

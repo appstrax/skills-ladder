@@ -29,7 +29,7 @@ import { Logo } from '../../shared/components/logo/logo';
       height: 640px;
       margin-left: -450px;
       border-radius: var(--radius-full);
-      background: radial-gradient(circle, var(--brand-halo), transparent 65%);
+      background: none;
       pointer-events: none;
     }
     .onboarding-main {

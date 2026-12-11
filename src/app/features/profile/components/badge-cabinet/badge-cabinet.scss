@@ -33,7 +33,7 @@
   place-items: center;
   font-size: var(--text-md);
   font-weight: var(--fw-heavy);
-  border: 2px dashed var(--border);
+  border: 1px solid var(--border);
   color: var(--muted-foreground);
 
   .is-earned & {

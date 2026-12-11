@@ -160,7 +160,7 @@ import {
       color: var(--foreground);
       text-decoration: none;
       &.is-locked {
-        border: 1px dashed var(--border);
+        border: 1px solid var(--border);
         background: var(--background);
         color: var(--muted-foreground);
       }

@@ -24,7 +24,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
       font-weight: var(--fw-bold);
       letter-spacing: var(--tracking-label);
       text-transform: uppercase;
-      color: var(--cc-yellow);
+      color: var(--inverse-accent);
     }
     .rule {
       gap: 4px;

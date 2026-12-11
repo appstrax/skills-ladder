@@ -29,8 +29,8 @@
 
   &:focus {
     outline: none;
-    border-color: var(--ring);
-    box-shadow: 0 0 0 3px var(--brand-glow);
+    border-color: var(--foreground);
+    box-shadow: 0 0 0 1px var(--foreground);
   }
 }
 
@@ -47,21 +47,20 @@
 
 .input--pill {
   height: 36px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md);
   font-size: var(--text-sm);
 }
 
-// Pill search field.
+// Search field.
 .search {
   display: flex;
   align-items: center;
   gap: 10px;
   height: var(--control-h-lg);
-  padding: 0 16px;
+  padding: 0 12px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md);
   background: var(--card);
-  box-shadow: var(--shadow-sm);
   color: var(--muted-foreground);
 
   input {
@@ -76,7 +75,8 @@
   }
 
   &:focus-within {
-    border-color: var(--ring);
+    border-color: var(--foreground);
+    box-shadow: 0 0 0 1px var(--foreground);
   }
 }
 

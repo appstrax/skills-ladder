@@ -3,9 +3,9 @@
     transform var(--dur-base) var(--ease-out),
     box-shadow var(--dur-base) var(--ease-out);
 
+  // No bounce: the border darkens to show it's clickable.
   &:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-md);
+    border-color: color-mix(in oklab, var(--foreground) 40%, var(--border));
   }
 }
 

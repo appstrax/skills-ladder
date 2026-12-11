@@ -27,10 +27,14 @@
   --placeholder: oklch(0.7 0 0);
   --primary: oklch(0.13 0 0);
   --primary-foreground: oklch(1 0 0);
-  --inverse: #0a0a0a;
-  --inverse-foreground: #ffffff;
-  --inverse-muted: rgba(255, 255, 255, 0.68);
-  --inverse-chip: rgba(255, 255, 255, 0.1);
+  // "Inverse" is the emphasis surface (weekly challenge, root nodes, tags). In the light theme it
+  // is a soft warm grey with a border, not black.
+  --inverse: oklch(0.955 0.014 95);
+  --inverse-foreground: oklch(0.13 0 0);
+  --inverse-muted: oklch(0.45 0 0);
+  --inverse-chip: rgba(0, 0, 0, 0.06);
+  --inverse-accent: var(--cc-yellow-deep);
+  --inverse-border: var(--border);
   --destructive: oklch(0.577 0.245 27.325);
   --success: oklch(0.52 0.14 155);
   --success-muted: #dcfce7;
@@ -55,9 +59,10 @@
   --streak-ink: #9a3412;
 
   // shadows
-  --shadow-sm: 0 3px 8px rgba(0, 0, 0, 0.06);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.08);
-  --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04);
+  // Flat: surfaces are separated by borders; only things that float (menus, drawers) get one.
+  --shadow-sm: none;
+  --shadow-md: 0 1px 3px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.14);
 
   // difficulty tiers (1 Foundation … 5 Expert)
   --tier-1-band: #e7f6ec; --tier-1-ink: #166534; --tier-1-accent: #22a35a; --tier-1-chip: #ffffff; --tier-1-chip-ink: #166534;

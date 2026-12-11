@@ -29,7 +29,7 @@
 // Thin progress track used by <app-progress-bar> and inline bars.
 .track {
   height: 6px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-sm);
   background: var(--muted);
   overflow: hidden;
 
