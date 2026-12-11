@@ -158,7 +158,7 @@
   background: var(--brand-muted);
 
   .stage-label {
-    color: var(--inverse-accent);
+    color: var(--cc-yellow-deep);
   }
 }
 
@@ -167,7 +167,7 @@
   font-weight: var(--fw-bold);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
-  color: var(--cc-yellow);
+  color: var(--inverse-accent);
 }
 
 .stage-title {
