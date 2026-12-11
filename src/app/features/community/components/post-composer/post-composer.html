@@ -2,214 +2,216 @@
   class="composer"
   aria-label="Create a post">
   @if (!open()) {
-  <div class="collapsed">
-    <div class="start-row">
-      <span class="av"
-        ><app-avatar
-          [initials]="session.user().initials"
-          [me]="true"
-          [size]="48"
-      /></span>
-      <button
-        type="button"
-        class="start"
-        (click)="start('discussion')">
-        Start a post
-      </button>
-    </div>
-    <div class="quick">
-      @for (o of options; track o.kind) {
-      <button
-        type="button"
-        class="quick-btn"
-        [attr.data-kind]="o.kind"
-        (click)="start(o.kind)">
-        <app-icon
-          [name]="o.icon"
-          [size]="20" />
-        {{ o.action }}
-      </button>
-      }
-    </div>
-  </div>
-  } @else {
-  <form
-    class="open"
-    (submit)="$event.preventDefault(); submit()">
-    <div class="open-head">
-      <span class="av"
-        ><app-avatar
-          [initials]="session.user().initials"
-          [me]="true"
-          [size]="48"
-      /></span>
-      <div class="who">
-        <strong>{{ session.fullName() }}</strong>
-        <span class="dim">Posting to everyone at the company</span>
-      </div>
-      <button
-        type="button"
-        class="icon-btn"
-        aria-label="Close"
-        (click)="close()">
-        <app-icon
-          name="close"
-          [size]="18" />
-      </button>
-    </div>
-
-    <div
-      class="kinds"
-      role="group"
-      aria-label="Post type">
-      @for (o of options; track o.kind) {
-      <button
-        type="button"
-        class="kind"
-        [attr.aria-pressed]="kind() === o.kind"
-        (click)="setKind(o.kind)">
-        <app-icon
-          [name]="o.icon"
-          [size]="16" />
-        {{ label[o.kind] }}
-      </button>
-      }
-    </div>
-
-    @if (withCourse()) {
-    <div class="field">
-      <label for="cp-course">{{
-        kind() === 'completed' ? 'Which course did you finish?' : 'Which course are you starting?'
-      }}</label>
-      <select
-        id="cp-course"
-        data-first
-        class="field-box"
-        [value]="courseId()"
-        (change)="pickCourse(value($event))">
-        <option value="">Choose a course</option>
-        @if (kind() === 'completed' && finished().length) {
-        <optgroup label="Your finished courses">
-          @for (c of finished(); track c.id) {
-          <option [value]="c.id">{{ c.title }}</option>
-          }
-        </optgroup>
-        }
-        <optgroup label="All courses">
-          @for (c of allCourses(); track c.id) {
-          <option [value]="c.id">{{ c.title }}</option>
-          }
-        </optgroup>
-      </select>
-    </div>
-    } @else {
-    <input
-      data-first
-      class="title-input"
-      type="text"
-      aria-label="Title"
-      [attr.maxlength]="titleMax"
-      [value]="title()"
-      (input)="title.set(value($event))"
-      [placeholder]="kind() === 'question' ? 'Your question' : 'Give your discussion a title'" />
-    }
-
-    <textarea
-      class="body-input"
-      rows="4"
-      aria-label="Details"
-      [attr.maxlength]="withCourse() ? noteMax : bodyMax"
-      [value]="body()"
-      (input)="body.set(value($event))"
-      [placeholder]="current().placeholder"></textarea>
-
-    @if (kind() === 'completed') {
-    <div class="field">
-      <label for="cp-cert">Certificate link (optional)</label>
-      <input
-        id="cp-cert"
-        class="field-box"
-        type="url"
-        [value]="certificateUrl()"
-        (input)="certificateUrl.set(value($event))"
-        placeholder="https://" />
-      <span class="hint">A link to an image shows on the post. Any other link shows as a link.</span>
-    </div>
-    } @if (kind() === 'starting') {
-    <div class="field">
-      <label for="cp-date">Target date (optional)</label>
-      <input
-        id="cp-date"
-        class="field-box date"
-        type="date"
-        [value]="targetDate()"
-        (input)="targetDate.set(value($event))" />
-    </div>
-    }
-
-    <div class="field">
-      <label for="cp-label">Labels · what is this about?</label>
-      <div class="label-box">
-        @for (l of labels(); track l) {
-        <span class="label chosen">
-          {{ l }}
-          <button
-            type="button"
-            [attr.aria-label]="'Remove ' + l"
-            (click)="removeLabel(l)">
-            <app-icon
-              name="close"
-              [size]="12" />
-          </button>
-        </span>
-        }
-        @if (!labelsFull()) {
-        <input
-          id="cp-label"
-          type="text"
-          [value]="labelText()"
-          (input)="labelText.set(value($event))"
-          (keydown)="labelKeydown($event)"
-          maxlength="30"
-          placeholder="Add a label" />
-        }
-      </div>
-      @if (!labelsFull()) {
-      <div class="suggest">
-        @for (s of suggestions(); track s) {
+    <div class="collapsed">
+      <div class="start-row">
+        <span class="av"><app-my-avatar [size]="48" /></span>
         <button
           type="button"
-          class="label pick"
-          (click)="toggleLabel(s)">
-          + {{ s }}
+          class="start"
+          (click)="start('discussion')">
+          Start a post
         </button>
+      </div>
+      <div class="quick">
+        @for (o of options; track o.kind) {
+          <button
+            type="button"
+            class="quick-btn"
+            [attr.data-kind]="o.kind"
+            [attr.aria-label]="o.action"
+            [attr.title]="o.action"
+            (click)="start(o.kind)">
+            <app-icon
+              [name]="o.icon"
+              [size]="22" />
+          </button>
         }
       </div>
-      } @else {
-      <span class="hint">That is the most labels a post can have.</span>
-      }
     </div>
+  } @else {
+    <form
+      class="open"
+      (submit)="$event.preventDefault(); submit()">
+      <div class="open-head">
+        <span class="av"><app-my-avatar [size]="48" /></span>
+        <div class="who">
+          <strong>{{ session.fullName() }}</strong>
+          <span class="dim">Posting to everyone at the company</span>
+        </div>
+        <button
+          type="button"
+          class="icon-btn"
+          aria-label="Close"
+          (click)="close()">
+          <app-icon
+            name="close"
+            [size]="18" />
+        </button>
+      </div>
 
-    @if (error()) {
-    <p
-      class="error"
-      role="alert">
-      {{ error() }}
-    </p>
-    }
-    <div class="foot">
-      <button
-        type="button"
-        class="ghost"
-        (click)="close()">
-        Cancel
-      </button>
-      <button
-        type="submit"
-        class="send">
-        Post
-      </button>
-    </div>
-  </form>
+      <div
+        class="kinds"
+        role="group"
+        aria-label="Post type">
+        @for (o of formOptions(); track o.kind) {
+          <button
+            type="button"
+            class="kind"
+            [attr.aria-pressed]="kind() === o.kind"
+            (click)="setKind(o.kind)">
+            <app-icon
+              [name]="o.icon"
+              [size]="16" />
+            {{ label[o.kind] }}
+          </button>
+        }
+      </div>
+
+      @if (withCourse()) {
+        <div class="field">
+          <label for="cp-course">{{
+            kind() === 'completed'
+              ? 'Which course did you finish?'
+              : 'Which course are you starting?'
+          }}</label>
+          <select
+            id="cp-course"
+            data-first
+            class="field-box"
+            [value]="courseId()"
+            (change)="pickCourse(value($event))">
+            <option value="">Choose a course</option>
+            @if (kind() === 'completed' && finished().length) {
+              <optgroup label="Your finished courses">
+                @for (c of finished(); track c.id) {
+                  <option [value]="c.id">{{ c.title }}</option>
+                }
+              </optgroup>
+            }
+            <optgroup label="All courses">
+              @for (c of allCourses(); track c.id) {
+                <option [value]="c.id">{{ c.title }}</option>
+              }
+            </optgroup>
+          </select>
+        </div>
+      } @else {
+        <input
+          data-first
+          class="title-input"
+          type="text"
+          aria-label="Title"
+          [attr.maxlength]="titleMax"
+          [value]="title()"
+          (input)="title.set(value($event))"
+          [placeholder]="
+            kind() === 'question'
+              ? 'Your question'
+              : kind() === 'blog'
+                ? 'Blog title'
+                : 'Give your discussion a title'
+          " />
+      }
+
+      <textarea
+        class="body-input"
+        rows="4"
+        aria-label="Details"
+        [attr.maxlength]="withCourse() ? noteMax : bodyMax()"
+        [value]="body()"
+        (input)="body.set(value($event))"
+        [placeholder]="current().placeholder"></textarea>
+
+      @if (kind() === 'completed') {
+        <div class="field">
+          <label for="cp-cert">Certificate link (optional)</label>
+          <input
+            id="cp-cert"
+            class="field-box"
+            type="url"
+            [value]="certificateUrl()"
+            (input)="certificateUrl.set(value($event))"
+            placeholder="https://" />
+          <span class="hint"
+            >A link to an image shows on the post. Any other link shows as a link.</span
+          >
+        </div>
+      }
+      @if (kind() === 'starting') {
+        <div class="field">
+          <label for="cp-date">Target date (optional)</label>
+          <input
+            id="cp-date"
+            class="field-box date"
+            type="date"
+            [value]="targetDate()"
+            (input)="targetDate.set(value($event))" />
+        </div>
+      }
+
+      <div class="field">
+        <label for="cp-label">Labels · what is this about?</label>
+        <div class="label-box">
+          @for (l of labels(); track l) {
+            <span class="label chosen">
+              {{ l }}
+              <button
+                type="button"
+                [attr.aria-label]="'Remove ' + l"
+                (click)="removeLabel(l)">
+                <app-icon
+                  name="close"
+                  [size]="12" />
+              </button>
+            </span>
+          }
+          @if (!labelsFull()) {
+            <input
+              id="cp-label"
+              type="text"
+              [value]="labelText()"
+              (input)="labelText.set(value($event))"
+              (keydown)="labelKeydown($event)"
+              maxlength="30"
+              placeholder="Add a label" />
+          }
+        </div>
+        @if (!labelsFull()) {
+          <div class="suggest">
+            @for (s of suggestions(); track s) {
+              <button
+                type="button"
+                class="label pick"
+                (click)="toggleLabel(s)">
+                + {{ s }}
+              </button>
+            }
+          </div>
+        } @else {
+          <span class="hint">That is the most labels a post can have.</span>
+        }
+      </div>
+
+      @if (error()) {
+        <p
+          class="error"
+          role="alert">
+          {{ error() }}
+        </p>
+      }
+      <div class="foot">
+        <button
+          type="button"
+          class="ghost"
+          (click)="close()">
+          Cancel
+        </button>
+        <button
+          type="submit"
+          class="send">
+          Post
+        </button>
+      </div>
+    </form>
   }
 </section>

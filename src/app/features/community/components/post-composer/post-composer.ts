@@ -1,3 +1,4 @@
+import { Router } from '@angular/router';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -12,14 +13,13 @@ import {
 import { CareerPathsService } from '../../../../core/services/career-paths.service';
 import { CourseCatalogueService } from '../../../../core/services/course-catalogue.service';
 import { SessionStore } from '../../../../core/state/session.store';
-import { Avatar } from '../../../../shared/components/avatar/avatar';
 import { Icon } from '../../../../shared/components/icon/icon';
 import { IconName } from '../../../../shared/components/icon/icon.registry';
 import { ToastService } from '../../../../shared/components/toast/toast.service';
 import { ComposedKind } from '../../models/community.model';
 import { CommunityStore } from '../../state/community.store';
 import {
-  BODY_MAX,
+  bodyMaxFor,
   KIND_LABEL,
   labelKey,
   MAX_TAGS,
@@ -28,6 +28,7 @@ import {
   TITLE_MAX,
   TOPIC_LABELS,
 } from '../../utils/community.util';
+import { MyAvatar } from '../../../../shared/components/my-avatar/my-avatar';
 
 interface KindOption {
   kind: ComposedKind;
@@ -40,7 +41,7 @@ interface KindOption {
 /** "Start a post": a bar at the top of the feed that opens into the full form. */
 @Component({
   selector: 'app-post-composer',
-  imports: [Avatar, Icon],
+  imports: [MyAvatar, Icon],
   templateUrl: './post-composer.html',
   styleUrl: './post-composer.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,17 +53,22 @@ export class PostComposer {
   private readonly toast = inject(ToastService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly router = inject(Router);
   protected readonly session = inject(SessionStore);
+
+  /** Blogs are written on their own page, so they are not a type in the quick form. */
+  readonly formOptions = computed(() => this.options.filter((o) => o.kind !== 'blog'));
 
   readonly options: KindOption[] = [
     { kind: 'completed', icon: 'trophy', action: 'Completed a course', placeholder: 'How did it go? What did you learn?' },
     { kind: 'starting', icon: 'play', action: 'Starting a course', placeholder: 'Why this one? Want company?' },
     { kind: 'question', icon: 'help', action: 'Ask a question', placeholder: 'Give some detail so people can help' },
     { kind: 'discussion', icon: 'message', action: 'Start a discussion', placeholder: 'What would you like to talk about?' },
+    { kind: 'blog', icon: 'edit', action: 'Write a blog', placeholder: 'Share what you learned, built or figured out' },
   ];
   readonly label = KIND_LABEL;
   readonly titleMax = TITLE_MAX;
-  readonly bodyMax = BODY_MAX;
+  readonly bodyMax = computed(() => bodyMaxFor(this.kind()));
   readonly noteMax = NOTE_MAX;
 
   readonly open = signal(false);
@@ -107,6 +113,10 @@ export class PostComposer {
 
   /** Opens the form on a type, with the first field ready to type in. */
   start(kind: ComposedKind): void {
+    if (kind === 'blog') {
+      void this.router.navigateByUrl('/community/write');
+      return;
+    }
     this.kind.set(kind);
     this.error.set('');
     this.open.set(true);

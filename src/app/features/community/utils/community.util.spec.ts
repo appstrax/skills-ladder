@@ -1,6 +1,9 @@
 import { CommunityPost, PostDraft } from '../models/community.model';
 import {
   applyFeed,
+  BLOG_MAX,
+  BODY_MAX,
+  textError,
   draftError,
   isImageUrl,
   parseTags,
@@ -86,7 +89,7 @@ describe('community util', () => {
     expect(applyFeed(posts, 'all', 'x', 'newest').map((p) => p.id)).toEqual(['c', 'a']);
     expect(tagCounts(posts)).toEqual([{ tag: 'x', count: 2 }]);
     expect(applyFeed(posts, 'all', 'X', 'newest').map((p) => p.id)).toEqual(['c', 'a']);
-    expect(tabCounts(posts)).toEqual({ all: 3, achievements: 1, questions: 1, discussions: 1, reviews: 0 });
+    expect(tabCounts(posts)).toEqual({ all: 3, achievements: 1, questions: 1, discussions: 1, blogs: 0, reviews: 0 });
   });
 
   it('drops malformed saved posts', () => {
@@ -103,6 +106,24 @@ describe('community util', () => {
   it('counts tabs within the active label', () => {
     const posts = [post({ id: 'a', kind: 'question', tags: ['x'] }), post({ id: 'b', kind: 'question', tags: ['y'] })];
     expect(tabCounts(posts, 'X')).toMatchObject({ all: 1, questions: 1 });
+  });
+});
+
+describe('blog posts', () => {
+  it('allow a longer body than a discussion', () => {
+    const long = 'x'.repeat(BODY_MAX + 1);
+    expect(textError('discussion', 'A good title', long)).toMatch(/body/);
+    expect(textError('blog', 'A good title', long)).toBeNull();
+    expect(textError('blog', 'A good title', 'x'.repeat(BLOG_MAX + 1))).toMatch(/body/);
+  });
+
+  it('need a title', () => {
+    expect(textError('blog', '', 'A body that is long enough')).toMatch(/title/);
+  });
+
+  it('get their own tab', () => {
+    const posts = [post({ id: 'a', kind: 'blog' }), post({ id: 'b', kind: 'discussion' })];
+    expect(tabCounts(posts)).toMatchObject({ all: 2, blogs: 1, discussions: 1 });
   });
 });
 
