@@ -154,7 +154,7 @@ src/
 │   │   ├── theme/       Theme switching
 │   │   └── utils/       Pure helper functions
 │   ├── features/        One folder per area of the product
-│   │   ├── onboarding/  Welcome, personality test, character, path, ready
+│   │   ├── onboarding/  Welcome, personality test, character, path
 │   │   ├── dashboard/   Home page
 │   │   ├── courses/     Course list and details
 │   │   ├── company-onboarding/

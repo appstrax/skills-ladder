@@ -38,11 +38,6 @@ export const onboardingRoutes: Routes = [
         loadComponent: () =>
           import('./pages/choose-character/choose-character').then((m) => m.ChooseCharacter),
       },
-      {
-        path: 'ready',
-        title: 'Ready to climb · Skill Ladder',
-        loadComponent: () => import('./pages/ready/ready').then((m) => m.Ready),
-      },
     ],
   },
 ];
