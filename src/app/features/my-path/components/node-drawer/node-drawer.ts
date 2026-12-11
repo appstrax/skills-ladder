@@ -8,6 +8,7 @@ import { Icon } from '../../../../shared/components/icon/icon';
 import { EnrolForm } from '../../../courses/components/enrol-form/enrol-form';
 import { DrawerAction, DrawerDetail } from '../../models/path-tree.model';
 import { NodeDot } from '../node-dot/node-dot';
+import { lockScrollWhile } from '../../../../core/utils/scroll-lock.util';
 
 @Component({
   selector: 'app-node-drawer',
@@ -18,6 +19,10 @@ import { NodeDot } from '../node-dot/node-dot';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NodeDrawer {
+  constructor() {
+    lockScrollWhile();
+  }
+
   readonly detail = input.required<DrawerDetail>();
   /** The page dims itself around a spotlit card, so the scrim only catches clicks. */
   readonly clearScrim = input(false);

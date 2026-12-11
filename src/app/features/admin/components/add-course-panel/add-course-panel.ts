@@ -23,6 +23,7 @@ import { Icon } from '../../../../shared/components/icon/icon';
 import { CourseForm } from '../../../courses/components/course-form/course-form';
 import { addCourse } from '../../../my-path/utils/ladder-edit.util';
 import { placementError } from '../../utils/admin-review.util';
+import { lockScrollWhile } from '../../../../core/utils/scroll-lock.util';
 
 /** How many search matches the list shows at once; searching narrows it further. */
 const LIST_LIMIT = 40;
@@ -40,6 +41,10 @@ const LIST_LIMIT = 40;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AddCoursePanel {
+  constructor() {
+    lockScrollWhile();
+  }
+
   private readonly paths = inject(CareerPathsService);
   protected readonly catalogue = inject(CourseCatalogueService);
 

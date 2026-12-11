@@ -8,19 +8,10 @@
         class="avatar-edit"
         routerLink="/onboarding/character"
         aria-label="Edit your avatar">
-        @if (session.character(); as c) {
-        <app-character-sprite
-          class="hero-sprite"
-          [character]="c"
-          [look]="session.characterLook()"
-          [size]="112" />
-        } @else {
-        <app-avatar
-          [initials]="session.user().initials"
-          [me]="true"
-          [ringed]="true"
-          [size]="120" />
-        }
+        <app-my-avatar
+          [size]="120"
+          [spriteSize]="112"
+          [ring]="4" />
         <span
           class="edit-badge"
           aria-hidden="true"

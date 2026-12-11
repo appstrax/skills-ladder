@@ -5,9 +5,8 @@ import { CareerPathsService } from '../../../../core/services/career-paths.servi
 import { SessionStore } from '../../../../core/state/session.store';
 import { formatNumber } from '../../../../core/utils/format.util';
 import { rungState } from '../../../../core/utils/path-progress.util';
-import { Avatar } from '../../../../shared/components/avatar/avatar';
+import { MyAvatar } from '../../../../shared/components/my-avatar/my-avatar';
 import { Icon } from '../../../../shared/components/icon/icon';
-import { CharacterSprite } from '../../../../shared/components/character-sprite/character-sprite';
 import { ProgressBar } from '../../../../shared/components/progress-bar/progress-bar';
 import { SectionHead } from '../../../../shared/components/section-head/section-head';
 import { BadgeCabinet } from '../../components/badge-cabinet/badge-cabinet';
@@ -22,9 +21,8 @@ import { MyMentorsCard } from '../../../mentors/components/my-mentors-card/my-me
   selector: 'app-profile',
   imports: [
     RouterLink,
-    Avatar,
+    MyAvatar,
     Icon,
-    CharacterSprite,
     ProgressBar,
     SectionHead,
     BadgeCabinet,
