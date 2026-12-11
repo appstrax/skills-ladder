@@ -32,6 +32,8 @@ import { CharacterSprite } from '../character-sprite/character-sprite';
     :host {
       display: inline-flex;
       flex: none;
+      /* No gap under it from the line the avatar would otherwise sit on. */
+      vertical-align: top;
     }
     .sprite {
       display: grid;

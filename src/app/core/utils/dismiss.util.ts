@@ -15,9 +15,11 @@ export function dismissOnOutside(isOpen: () => boolean, close: () => void, isIns
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape' && isOpen()) close();
   };
+  // Asked for first, so a call outside an injection context fails before any listener is attached.
+  const destroyRef = inject(DestroyRef);
   document.addEventListener('mousedown', onPress);
   document.addEventListener('keydown', onKey);
-  inject(DestroyRef).onDestroy(() => {
+  destroyRef.onDestroy(() => {
     document.removeEventListener('mousedown', onPress);
     document.removeEventListener('keydown', onKey);
   });
