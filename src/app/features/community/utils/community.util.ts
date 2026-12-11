@@ -1,3 +1,6 @@
+import { BLOG_TEXT_MAX, BLOG_TEXT_MIN, BLOG_TITLE_MAX, BLOG_TITLE_MIN } from '@shared/blog-html';
+import { BLOG_MAX_TAGS, BLOG_TAG_MAX, tidyLabel } from '@shared/blog-rules';
+
 import {
   CommunityComment,
   CommunityPost,
@@ -7,16 +10,20 @@ import {
   PostKind,
 } from '../models/community.model';
 
-export const TITLE_MIN = 5;
-export const TITLE_MAX = 120;
-export const BODY_MIN = 10;
+// The limits every post shares with the blog rules the server enforces.
+export const TITLE_MIN = BLOG_TITLE_MIN;
+export const TITLE_MAX = BLOG_TITLE_MAX;
+export const BODY_MIN = BLOG_TEXT_MIN;
 export const BODY_MAX = 2000;
+/** Blog posts are long-form, so they get more room than a question or discussion. */
+export const BLOG_MAX = BLOG_TEXT_MAX;
+export const bodyMaxFor = (kind: PostKind): number => (kind === 'blog' ? BLOG_MAX : BODY_MAX);
 /** Completed and starting posts are updates, so their text is optional and shorter. */
 export const NOTE_MAX = 1000;
 export const COMMENT_MAX = 1000;
 export const REVIEW_MAX = 1000;
-export const MAX_TAGS = 5;
-export const TAG_MAX = 30;
+export const MAX_TAGS = BLOG_MAX_TAGS;
+export const TAG_MAX = BLOG_TAG_MAX;
 
 /** Topics offered next to the career paths when labelling a post. */
 export const TOPIC_LABELS = ['General', 'Career', 'Certifications', 'Tips', 'Tools', 'Soft skills'];
@@ -26,6 +33,7 @@ export const KIND_LABEL: Record<PostKind, string> = {
   starting: 'Starting',
   question: 'Question',
   discussion: 'Discussion',
+  blog: 'Blog',
   review: 'Review',
 };
 
@@ -34,15 +42,17 @@ export const TAB_LABEL: Record<FeedTab, string> = {
   achievements: 'Achievements',
   questions: 'Questions',
   discussions: 'Discussions',
+  blogs: 'Blogs',
   reviews: 'Reviews',
 };
 
-const TAB_IDS = ['all', 'achievements', 'questions', 'discussions', 'reviews'] as const;
+const TAB_IDS = ['all', 'achievements', 'questions', 'discussions', 'blogs', 'reviews'] as const;
 const TAB_KINDS: Record<FeedTab, readonly PostKind[] | null> = {
   all: null,
   achievements: ['completed', 'starting'],
   questions: ['question'],
   discussions: ['discussion'],
+  blogs: ['blog'],
   reviews: ['review'],
 };
 
@@ -57,16 +67,10 @@ export function parseTags(text: string): string[] {
   const seen = new Set<string>();
   const labels: string[] = [];
   for (const part of text.split(/[,\n]+/)) {
-    const clean = part
-      .replace(/^[#\s]+/, '')
-      .replace(/[^\p{L}\p{N} &/+.-]/gu, '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, TAG_MAX)
-      .trim();
-    if (!clean || seen.has(labelKey(clean))) continue;
-    seen.add(labelKey(clean));
-    labels.push(clean[0].toUpperCase() + clean.slice(1));
+    const label = tidyLabel(part.replace(/[^\p{L}\p{N}#&/+.\s-]/gu, '')).slice(0, TAG_MAX).trim();
+    if (!label || seen.has(labelKey(label))) continue;
+    seen.add(labelKey(label));
+    labels.push(label);
   }
   return labels.slice(0, MAX_TAGS);
 }
@@ -89,7 +93,7 @@ export function isImageUrl(value: string): boolean {
   }
 }
 
-const needsTitle = (kind: PostKind) => kind === 'question' || kind === 'discussion';
+const needsTitle = (kind: PostKind) => kind === 'question' || kind === 'discussion' || kind === 'blog';
 
 /** The first thing wrong with a title and body for this kind of post, or null when fine. */
 export function textError(kind: PostKind, title: string, body: string): string | null {
@@ -99,7 +103,7 @@ export function textError(kind: PostKind, title: string, body: string): string |
     if (t.length < TITLE_MIN) return `Give your post a title of at least ${TITLE_MIN} characters.`;
     if (t.length > TITLE_MAX) return `Keep the title to ${TITLE_MAX} characters or fewer.`;
     if (b.length < BODY_MIN) return `Write at least ${BODY_MIN} characters in the body.`;
-    if (b.length > BODY_MAX) return `Keep the body to ${BODY_MAX} characters or fewer.`;
+    if (b.length > bodyMaxFor(kind)) return `Keep the body to ${bodyMaxFor(kind)} characters or fewer.`;
   } else if (b.length > NOTE_MAX) {
     return `Keep your note to ${NOTE_MAX} characters or fewer.`;
   }
@@ -180,7 +184,7 @@ export function matchLabels<T extends { tag: string }>(
 
 /** How many posts each tab holds (within the active label, if any). */
 export function tabCounts(posts: readonly CommunityPost[], tag: string | null = null): Record<FeedTab, number> {
-  const counts: Record<FeedTab, number> = { all: 0, achievements: 0, questions: 0, discussions: 0, reviews: 0 };
+  const counts: Record<FeedTab, number> = { all: 0, achievements: 0, questions: 0, discussions: 0, blogs: 0, reviews: 0 };
   const key = tag === null ? null : labelKey(tag);
   for (const p of posts) {
     if (key !== null && !p.tags.some((t) => labelKey(t) === key)) continue;
@@ -223,13 +227,13 @@ function isPost(p: unknown): p is CommunityPost {
     isText(x['title']) && isText(x['body']) && isTexts(x['tags']) && isNullableText(x['courseId']) &&
     isNullableText(x['courseTitle']) && isSafeLink(x['certificateUrl']) &&
     isNullableText(x['targetDate']) && isTexts(x['likes']) && isTexts(x['congrats']) &&
-    isNullableText(x['acceptedCommentId']) && isRating(x['rating']) && Array.isArray(x['comments']) && x['comments'].every(isComment)
+    isNullableText(x['acceptedCommentId']) && (x['html'] === undefined || isNullableText(x['html'])) && isRating(x['rating']) && Array.isArray(x['comments']) && x['comments'].every(isComment)
   );
 }
 
 /** Saved posts; anything malformed is dropped rather than breaking the page. */
 export function readSavedPosts(raw: unknown): CommunityPost[] {
   return Array.isArray(raw)
-    ? raw.filter(isPost).map((p) => ({ ...p, rating: p.rating ?? null }))
+    ? raw.filter(isPost).map((p) => ({ ...p, rating: p.rating ?? null, html: p.html ?? null }))
     : [];
 }

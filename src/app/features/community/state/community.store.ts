@@ -1,9 +1,15 @@
 import { computed, effect, inject } from '@angular/core';
 import { patchState, signalStore, withComputed, withHooks, withMethods, withState } from '@ngrx/signals';
 
+import type { Blog, BlogInput } from '@shared/blog-api';
+
+import { ApiError } from '../../../core/services/api-client';
+import { ToastService } from '../../../shared/components/toast/toast.service';
 import { CourseCatalogueService } from '../../../core/services/course-catalogue.service';
 import { AuthStore } from '../../../core/state/auth.store';
 import { SessionStore } from '../../../core/state/session.store';
+import { BlogsApi } from '../services/blogs-api.service';
+import { fromBlog, fromComment, ids } from './blog.mapper';
 import {
   Author,
   CommunityComment,
@@ -39,7 +45,7 @@ interface CommunityState {
 function readSaved(): CommunityPost[] {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
-    const posts = readSavedPosts(raw);
+    const posts = readSavedPosts(raw).filter((p) => p.kind !== 'blog');
     // Entries that no longer validate are dropped from the feed; keep a copy so nothing is lost for good.
     if (Array.isArray(raw) && raw.length !== posts.length) {
       localStorage.setItem(`${STORAGE_KEY}.backup`, JSON.stringify(raw));
@@ -85,7 +91,7 @@ export const CommunityStore = signalStore(
       myPostCount: computed(() => store.posts().filter((p) => p.author.id === meId()).length),
     };
   }),
-  withMethods((store, catalogue = inject(CourseCatalogueService)) => {
+  withMethods((store, catalogue = inject(CourseCatalogueService), blogsApi = inject(BlogsApi), toast = inject(ToastService)) => {
     const patchPost = (postId: string, change: (p: CommunityPost) => CommunityPost): void =>
       patchState(store, {
         posts: store.posts().map((p) => (p.id === postId ? change(p) : p)),
@@ -94,7 +100,69 @@ export const CommunityStore = signalStore(
     const isMine = (author: Author) => store.signedIn() && author.id === store.meId();
     const mineOrAdmin = (author: Author) => isMine(author) || (store.signedIn() && store.isAdmin());
 
+    const keepBlog = (b: Blog): void =>
+      patchState(store, {
+        posts: [fromBlog(b), ...store.posts().filter((p) => p.id !== String(b.id))],
+      });
+    // Callers that ask while a fetch is already under way share it, so opening the page does not fetch twice.
+    let loading: Promise<void> | null = null;
+    // Counts the changes made here. A list asked for before a change would put the old state back over it,
+    // so such an answer is dropped, and a fetch that is already under way is not joined after a change.
+    let changes = 0;
+    let loadingAt = 0;
+    const loadBlogs = (): Promise<void> => {
+      if (loading && loadingAt === changes) return loading;
+      const startedAt = (loadingAt = changes);
+      const request: Promise<void> = blogsApi
+        .list()
+        .then((blogs) => {
+          if (startedAt !== changes) return;
+          // The server's blogs, with everyone's upvotes and comments, replace the ones shown. A blog
+          // that has not changed keeps its object, so the feed does not redraw on every refresh.
+          const shown = new Map(store.posts().map((p) => [p.id, p]));
+          const next = blogs.map(fromBlog).map((p) => {
+            const old = shown.get(p.id);
+            // The list leaves out the formatted text: keep what was fetched, if the blog has not been edited since.
+            if (old && !p.html && old.editedAt === p.editedAt) p.html = old.html;
+            return old && JSON.stringify(old) === JSON.stringify(p) ? old : p;
+          });
+          const current = store.posts().filter((p) => p.kind === 'blog');
+          if (next.length === current.length && next.every((p, i) => p === current[i])) return;
+          patchState(store, { posts: [...next, ...store.posts().filter((p) => p.kind !== 'blog')] });
+        })
+        .catch(() => {
+          // Offline or signed out: the feed keeps what it shows.
+        })
+        .finally(() => {
+          if (loading === request) loading = null;
+        });
+      return (loading = request);
+    };
+    /** Fetches one blog's formatted text (the feed has only the plain text) and keeps it with the post. */
+    const loadBlogHtml = async (postId: string): Promise<void> => {
+      try {
+        const blog = await blogsApi.get(Number(postId));
+        patchState(store, {
+          posts: store.posts().map((p) => (p.id === postId ? { ...p, html: blog.html, editedAt: blog.editedAt ? Date.parse(blog.editedAt) : null } : p)),
+        });
+      } catch {
+        // The plain text is shown instead.
+      }
+    };
+    /** A change to a blog's upvotes or comments did not save: say so and show what the server has. */
+    const unsaved = (): void => {
+      toast.show('That could not be saved. Please try again.');
+      void loadBlogs();
+    };
+    /** Sends a change to a blog to the server and applies its answer; a failure is reported and the real state reloaded. */
+    const syncBlog = <T>(request: Promise<T>, apply: (saved: T) => void = () => undefined): void => {
+      changes++;
+      request.then(apply).catch(unsaved);
+    };
+    const reason = (e: unknown): string => (e instanceof ApiError ? e.message : 'Could not save the blog. Try again.');
+
     return {
+      loadBlogHtml,
       setTab(tab: FeedTab): void {
         patchState(store, { tab });
       },
@@ -109,6 +177,29 @@ export const CommunityStore = signalStore(
       clearFilters(): void {
         patchState(store, { tab: 'all', tag: null });
       },
+      /** Fetches the blogs from the server and shows them in the feed. */
+      loadBlogs,
+      /** Publishes a blog. Returns what is wrong, or null once it is saved. */
+      async publishBlog(input: BlogInput): Promise<string | null> {
+        if (!store.signedIn()) return 'Sign in to write a blog.';
+        try {
+          keepBlog(await blogsApi.create({ ...input, level: store.me().level, pathName: store.me().pathName }));
+          return null;
+        } catch (e) {
+          return reason(e);
+        }
+      },
+      /** Saves changes to one of the current user's blogs. Returns what is wrong, or null. */
+      async updateBlog(id: string, input: BlogInput): Promise<string | null> {
+        const post = findPost(id);
+        if (!post || !isMine(post.author)) return 'You can only edit your own blogs.';
+        try {
+          keepBlog(await blogsApi.update(Number(id), input));
+          return null;
+        } catch (e) {
+          return reason(e);
+        }
+      },
       /** Whether the current user may edit what this author wrote. */
       canEdit(author: Author): boolean {
         return isMine(author);
@@ -121,6 +212,7 @@ export const CommunityStore = signalStore(
       /** Posts a draft. Returns what is wrong with it, or null once it is posted. */
       createPost(draft: PostDraft): string | null {
         if (!store.signedIn()) return 'Sign in to post.';
+        if (draft.kind === 'blog') return 'Blogs are written on the blog page.';
         const error = draftError(draft, (id) => !!catalogue.byId(id));
         if (error) return error;
         const withCourse = draft.kind === 'completed' || draft.kind === 'starting';
@@ -187,6 +279,7 @@ export const CommunityStore = signalStore(
         const post = findPost(postId);
         if (!post || !isMine(post.author)) return 'You can only edit your own posts.';
         if (post.kind === 'review') return 'Reviews cannot be edited here.';
+        if (post.kind === 'blog') return 'Blogs are edited on the blog page.';
         const error = textError(post.kind, change.title, change.body);
         if (error) return error;
         const withCourse = post.kind === 'completed' || post.kind === 'starting';
@@ -203,11 +296,22 @@ export const CommunityStore = signalStore(
         const post = findPost(postId);
         if (!post || !mineOrAdmin(post.author)) return false;
         patchState(store, { posts: store.posts().filter((p) => p.id !== postId) });
+        if (post.kind === 'blog') {
+          changes++;
+          // Gone from the screen at once; if the server refuses, the blog comes back.
+          void blogsApi.remove(Number(post.id)).catch(() => loadBlogs());
+        }
         return true;
       },
       toggleLike(postId: string): void {
-        if (!store.signedIn()) return;
+        const post = findPost(postId);
+        if (!store.signedIn() || !post) return;
+        const on = !post.likes.includes(store.meId());
         patchPost(postId, (p) => ({ ...p, likes: toggle(p.likes, store.meId()) }));
+        if (post.kind === 'blog') {
+          // Shown at once, then confirmed with everyone's upvotes from the server.
+          syncBlog(blogsApi.like(Number(postId), on), (likes) => patchPost(postId, (p) => ({ ...p, likes: ids(likes) })));
+        }
       },
       /** The "Congratulate" reaction, on completed posts only. */
       toggleCongrats(postId: string): void {
@@ -232,6 +336,23 @@ export const CommunityStore = signalStore(
           parentId,
           likes: [],
         };
+        if (post.kind === 'blog') {
+          syncBlog(
+            blogsApi.addComment(Number(postId), {
+              text: trimmed,
+              parentId: parentId ? Number(parentId) : null,
+              level: store.me().level,
+              pathName: store.me().pathName,
+            }),
+            (saved) =>
+              patchPost(postId, (p) => {
+                const added = fromComment(saved);
+                // A refresh that landed first may already have it.
+                return p.comments.some((c) => c.id === added.id) ? p : { ...p, comments: [...p.comments, added] };
+              })
+          );
+          return true;
+        }
         patchPost(postId, (p) => ({ ...p, comments: [...p.comments, comment] }));
         return true;
       },
@@ -247,6 +368,11 @@ export const CommunityStore = signalStore(
             c.id === commentId ? { ...c, text: trimmed, editedAt: Date.now() } : c
           ),
         }));
+        if (findPost(postId)?.kind === 'blog') {
+          syncBlog(blogsApi.editComment(Number(postId), Number(commentId), trimmed), (saved) =>
+            patchPost(postId, (p) => ({ ...p, comments: p.comments.map((c) => (c.id === commentId ? fromComment(saved) : c)) }))
+          );
+        }
         return true;
       },
       /** Deletes a comment and the replies under it. */
@@ -258,16 +384,30 @@ export const CommunityStore = signalStore(
           const accepted = comments.some((c) => c.id === p.acceptedCommentId);
           return { ...p, comments, acceptedCommentId: accepted ? p.acceptedCommentId : null };
         });
+        if (findPost(postId)?.kind === 'blog') {
+          syncBlog(blogsApi.removeComment(Number(postId), Number(commentId)));
+        }
         return true;
       },
       toggleCommentLike(postId: string, commentId: string): void {
-        if (!store.signedIn()) return;
+        const post = findPost(postId);
+        const comment = post?.comments.find((c) => c.id === commentId);
+        if (!store.signedIn() || !post || !comment) return;
+        const on = !comment.likes.includes(store.meId());
         patchPost(postId, (p) => ({
           ...p,
           comments: p.comments.map((c) =>
             c.id === commentId ? { ...c, likes: toggle(c.likes, store.meId()) } : c
           ),
         }));
+        if (post.kind === 'blog') {
+          syncBlog(blogsApi.likeComment(Number(postId), Number(commentId), on), (likes) =>
+            patchPost(postId, (p) => ({
+              ...p,
+              comments: p.comments.map((c) => (c.id === commentId ? { ...c, likes: ids(likes) } : c)),
+            }))
+          );
+        }
       },
       /** The asker accepts one answer on their question; accepting it again clears it. */
       acceptAnswer(postId: string, commentId: string): boolean {
@@ -286,11 +426,15 @@ export const CommunityStore = signalStore(
     onInit(store) {
       // Another tab changed the feed: show what it saved instead of overwriting it later.
       window.addEventListener('storage', (e) => {
-        if (e.key === STORAGE_KEY) patchState(store, { posts: readSaved() });
+        if (e.key === STORAGE_KEY) patchState(store, { posts: [...store.posts().filter((p) => p.kind === 'blog'), ...readSaved()] });
+      });
+      effect(() => {
+        if (store.signedIn()) void store.loadBlogs();
       });
       effect(() => {
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(store.posts()));
+          // Blogs live in the database; only the other posts are kept in this browser.
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(store.posts().filter((p) => p.kind !== 'blog')));
         } catch {
           // Storage full or blocked: the feed still works for this visit.
         }

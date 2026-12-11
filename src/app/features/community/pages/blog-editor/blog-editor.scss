@@ -1,0 +1,297 @@
+@use '../../styles/blog-content' as blog;
+
+:host {
+  display: block;
+}
+
+.wrap {
+  max-width: 820px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.back {
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+  font-weight: var(--fw-semibold);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--foreground);
+  }
+}
+
+.page-title {
+  margin: 0;
+  font-size: var(--text-2xl);
+}
+
+.title-input {
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 30px;
+  font-weight: var(--fw-bold);
+  line-height: 1.25;
+  outline: none;
+
+  &::placeholder {
+    color: var(--placeholder);
+  }
+
+  &:focus {
+    border-bottom-color: var(--foreground);
+  }
+}
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+
+  .select {
+    width: auto;
+    height: 34px;
+    min-width: 104px;
+    padding-inline: 8px;
+  }
+}
+
+.tool {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+
+  &.wide {
+    padding: 0 7px;
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--muted);
+  }
+
+  &[aria-pressed='true'] {
+    background: var(--muted);
+    border-color: var(--border);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 2px;
+  background: var(--border);
+}
+
+.panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--muted);
+}
+
+.panel-label {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--text-xs);
+  font-weight: var(--fw-semibold);
+}
+
+.panel-hint {
+  flex-basis: 100%;
+}
+
+.editor {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+
+  &:focus-within {
+    border-color: var(--foreground);
+  }
+}
+
+// The writing surface itself, which the editor library puts inside `.editor`.
+:host ::ng-deep .editor .tiptap {
+  min-height: 380px;
+  padding: 20px 24px;
+  outline: none;
+
+  p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    color: var(--placeholder);
+    pointer-events: none;
+  }
+}
+
+:host ::ng-deep .blog-content {
+  @include blog.blog-content;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.error {
+  margin: 0;
+  color: var(--destructive);
+  font-size: var(--text-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 32px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.count.over {
+  color: var(--destructive);
+  font-weight: var(--fw-bold);
+}
+
+// ---- toolbar menus (style and size) -------------------------------------------------
+// Buttons, not native selects: a native select takes the focus and selection away from the text,
+// so the choice would have nothing to apply to.
+.dd {
+  position: relative;
+}
+
+.dd-btn {
+  min-width: 112px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-color: var(--border);
+
+  .caret {
+    font-size: 10px;
+    color: var(--muted-foreground);
+  }
+}
+
+.dd-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 10;
+  min-width: 100%;
+  width: max-content;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  box-shadow: var(--shadow-lg);
+}
+
+.dd-item {
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--muted);
+  }
+
+  &[aria-checked='true'] {
+    background: var(--muted);
+    font-weight: var(--fw-bold);
+  }
+}
+
+.dd-h2 {
+  font-size: 18px;
+  font-weight: var(--fw-bold);
+}
+
+.dd-h3 {
+  font-size: 15px;
+  font-weight: var(--fw-bold);
+}
+
+.dd-blockquote {
+  color: var(--muted-foreground);
+}
+
+.dd-pre {
+  font-family: ui-monospace, Menlo, monospace;
+}
+
+.dd-size-fs-small {
+  font-size: 12px;
+}
+
+.dd-size-fs-large {
+  font-size: 17px;
+}
+
+.dd-size-fs-huge {
+  font-size: 21px;
+}
