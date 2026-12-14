@@ -222,13 +222,15 @@ export function checkProof(
   return fail('Add a link or upload your certificate.');
 }
 
-/** An admin's note: optional unless `required`, trimmed, 500 characters at most. */
-export function checkNote(input: unknown, required: boolean): Checked<string> {
+/**
+ * An admin's note, trimmed, 500 characters at most. `required` is the message for a missing one,
+ * or false when it's optional.
+ */
+export function checkNote(input: unknown, required: string | false): Checked<string> {
   const raw = asBody(input)['note'];
   const note = typeof raw === 'string' ? raw.trim() : '';
   if (note.length > 500) return fail('Keep the note to 500 characters.');
-  if (required && !note)
-    return fail('Say what’s wrong, so the learner knows what to send instead.');
+  if (required && !note) return fail(required);
   return ok(note);
 }
 

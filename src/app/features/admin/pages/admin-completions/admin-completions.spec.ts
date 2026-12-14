@@ -31,9 +31,11 @@ describe('AdminCompletions', () => {
         waiting(2, 'Sam Tester', 4, 'Cadence'),
         waiting(3, 'Test Learner', 3, 'Code Capsules'),
       ],
+      stages: [],
       decidedRequests: [],
       reviewedCompletions: [],
       reviewedOnboarding: [],
+      decidedStages: [],
     };
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     vi.spyOn(TestBed.inject(AdminApiService), 'review').mockResolvedValue(queue);

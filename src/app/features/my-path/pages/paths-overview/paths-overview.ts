@@ -8,6 +8,7 @@ import {
   forLearner,
   pathPercent,
   rungState,
+  sortedMilestones,
 } from '../../../../core/utils/path-progress.util';
 import { Icon } from '../../../../shared/components/icon/icon';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
@@ -33,10 +34,16 @@ export class PathsOverview {
       const mine = p.id === this.session.myPathId();
       const records = this.session.courseRecords();
       const here = mine ? currentRungIndex(p, records) : -1;
+      const signedOff = this.session.signedOff();
       return {
         path: p,
         mine,
         pct: pathPercent(p, records),
+        /** The latest career stage the learner holds on this path; null before the first. */
+        stage:
+          sortedMilestones(p)
+            .filter((m) => signedOff.includes(m.id))
+            .at(-1)?.title ?? null,
         rungs: p.rungs.map((r, ri) => {
           const state = rungState(records, r);
           return { name: r.name, num: ri + 1, state, here: ri === here };

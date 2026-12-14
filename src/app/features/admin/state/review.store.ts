@@ -18,15 +18,17 @@ const EMPTY: ReviewQueue = {
   requests: [],
   completions: [],
   onboarding: [],
+  stages: [],
   decidedRequests: [],
   reviewedCompletions: [],
   reviewedOnboarding: [],
+  decidedStages: [],
 };
 
 const messageOf = (error: unknown): string =>
   error instanceof ApiError ? error.message : 'Something went wrong. Try again.';
 
-/** Every learner's requests and completions waiting for an admin, shared by the admin pages. */
+/** Every learner's requests, completions and stages waiting for an admin, for the admin pages. */
 export const ReviewStore = signalStore(
   { providedIn: 'root' },
   withState<ReviewState>({ queue: EMPTY, loading: true, error: '' }),

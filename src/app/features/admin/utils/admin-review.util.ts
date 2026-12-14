@@ -10,6 +10,7 @@ export const OUTCOME_LABEL: Record<PastDecision['outcome'], string> = {
   denied: 'denied',
   verified: 'verified',
   rejected: 'rejected',
+  declined: 'declined',
 };
 
 export interface StageSummary extends Milestone {

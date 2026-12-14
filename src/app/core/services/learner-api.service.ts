@@ -48,6 +48,12 @@ export class LearnerApiService {
     return (await this.api.sendJson<Reply>('POST', url)).snapshot;
   }
 
+  /** Asks for a career stage to be signed off. */
+  async requestSignoff(stageId: string): Promise<LearnerSnapshot> {
+    const url = `${BASE}/stages/${encodeURIComponent(stageId)}/signoff`;
+    return (await this.api.sendJson<Reply>('POST', url, {})).snapshot;
+  }
+
   async requestEnrolment(input: {
     courseId: string;
     reason: string;

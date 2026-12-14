@@ -1,3 +1,5 @@
+import type { StageRequest } from '@shared/learner-api';
+
 import { ProgressState } from '../../../core/models';
 import { CourseAction } from '../../../core/utils/course-action.util';
 import { CourseRecords } from '../../../core/utils/path-progress.util';
@@ -6,6 +8,8 @@ import { CourseRecords } from '../../../core/utils/path-progress.util';
 export interface TreeContext {
   records: CourseRecords;
   signedOff: readonly string[];
+  /** The latest sign-off request per stage; none when omitted. */
+  stageRequests?: readonly StageRequest[];
   /** The learner's own path: marks where they are and what to do next. */
   mine: boolean;
 }
@@ -75,6 +79,10 @@ export interface DrawerAction {
   course?: CourseAction;
   /** The course the action is for. */
   courseId?: string;
+  /** A stage's sign-off: ask for it, or it's waiting for an admin. */
+  stage?: 'request' | 'pending';
+  /** The stage the action is for. */
+  stageId?: string;
 }
 
 /** A paid course's enrolment, for requesting it from the drawer. */
@@ -101,4 +109,6 @@ export interface DrawerDetail {
   /** The panel's button; null when there's nothing to do (e.g. onboarding finished long ago). */
   action: DrawerAction | null;
   enrolment?: DrawerEnrolment;
+  /** The admin's note on a declined sign-off, shown until the learner asks again. */
+  declinedNote?: string;
 }

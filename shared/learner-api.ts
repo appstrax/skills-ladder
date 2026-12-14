@@ -15,7 +15,7 @@ export interface AdminDecision {
 
 /** A decision on an earlier request or submission for the same course. */
 export interface PastDecision extends AdminDecision {
-  outcome: 'approved' | 'denied' | 'verified' | 'rejected';
+  outcome: 'approved' | 'denied' | 'verified' | 'rejected' | 'declined';
 }
 
 /** Proof of finishing: a link, or an uploaded certificate the API serves by completion id. */
@@ -114,6 +114,22 @@ export interface EnrolmentRequest {
   history: PastDecision[];
 }
 
+export type StageRequestStatus = 'pending' | 'approved' | 'declined';
+
+/** A learner's request for a career stage to be signed off, approved or declined by an admin. */
+export interface StageRequest {
+  id: number;
+  pathId: string;
+  stageId: string;
+  /** ISO timestamp. */
+  requestedAt: string;
+  status: StageRequestStatus;
+  /** Null while the request is pending. */
+  decision: AdminDecision | null;
+  /** Decisions on earlier requests for the same stage, oldest first. */
+  history: PastDecision[];
+}
+
 export interface PersonalityResult {
   /** Four-letter type, e.g. INTJ. */
   code: string;
@@ -153,7 +169,10 @@ export interface LearnerSnapshot {
   courseRecords: Record<string, CourseRecord>;
   /** The latest request per course. */
   enrolmentRequests: EnrolmentRequest[];
+  /** Career stages signed off, by stage id. */
   signedOff: string[];
+  /** The latest sign-off request per stage. */
+  stageRequests: StageRequest[];
   /** Path tree scenes waiting to play on whichever device opens My Path next. */
   celebrations: Celebrations;
   /**
@@ -254,14 +273,41 @@ export interface OnboardingReview extends OnboardingClaim {
   courseTitle: string;
 }
 
+/** A course a career stage rests on, and whether the learner has finished it. */
+export interface StageCourse {
+  id: string;
+  title: string;
+  finished: boolean;
+}
+
+/** A pending or decided sign-off request, as the admin review lists show it. */
+export interface StageReview extends StageRequest {
+  learner: LearnerRef;
+  pathName: string;
+  stageTitle: string;
+  /** XP the stage awards on approval; 0 when the stage has since been removed. */
+  xp: number;
+  /**
+   * Every course up to the stage is finished, as the ladder is now. A pending request stays in the
+   * queue when the ladder changes under it, marked not ready.
+   */
+  ready: boolean;
+  /** An earlier stage on the same path the learner doesn't hold yet; approve that one first. */
+  waitingOn: string | null;
+  /** The courses up to the stage, in ladder order; empty when the stage has been removed. */
+  courses: StageCourse[];
+}
+
 /** Everything waiting for an admin, oldest first, plus the latest decisions. */
 export interface ReviewQueue {
   requests: RequestReview[];
   completions: CompletionReview[];
   onboarding: OnboardingReview[];
+  stages: StageReview[];
   decidedRequests: RequestReview[];
   reviewedCompletions: CompletionReview[];
   reviewedOnboarding: OnboardingReview[];
+  decidedStages: StageReview[];
 }
 
 export const MAX_CERTIFICATE_BYTES = 1024 * 1024;

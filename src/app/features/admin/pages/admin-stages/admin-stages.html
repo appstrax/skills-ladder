@@ -1,0 +1,183 @@
+<section
+  class="stack"
+  aria-labelledby="pending-title">
+  <h1
+    id="pending-title"
+    class="page-title">
+    Career stages
+  </h1>
+  <p class="muted lead-text">
+    Learners ask for a career stage once every course up to it is finished. Approving signs the
+    stage off and adds its XP. Declining needs a note saying what's missing; they can ask again.
+  </p>
+
+  @if (review.error(); as e) {
+    <div
+      class="card stack problem"
+      role="alert">
+      <p>{{ e }}</p>
+      <button
+        type="button"
+        class="btn-page-secondary"
+        (click)="review.load()">
+        Try again
+      </button>
+    </div>
+  }
+
+  @for (s of review.queue().stages; track s.id) {
+    <article
+      class="card stack review"
+      [attr.aria-label]="'Sign-off for ' + s.stageTitle + ' by ' + s.learner.name">
+      <div class="row wrap review-head">
+        <span class="stack review-title">
+          <a
+            [routerLink]="['/my-path', s.pathId]"
+            [queryParams]="{ stage: s.stageId }"
+            >{{ s.stageTitle }}</a
+          >
+          <span class="caption muted">
+            <a [routerLink]="['/admin/learners', s.learner.id]">{{ s.learner.name }}</a>, asked
+            {{ s.requestedAt | date: 'd MMM yyyy, HH:mm' }}
+          </span>
+        </span>
+        @if (s.ready && !s.waitingOn) {
+          <span class="pill pill--brand">+{{ s.xp }} XP once approved</span>
+        } @else {
+          <span class="pill pill--outline">Not ready</span>
+        }
+      </div>
+
+      <dl class="facts">
+        <div>
+          <dt>Path</dt>
+          <dd>{{ s.pathName }}</dd>
+        </div>
+        <div>
+          <dt>Courses</dt>
+          <dd>
+            @if (s.courses.length) {
+              <ul class="stage-courses">
+                @for (c of s.courses; track c.id) {
+                  <li [class.is-open]="!c.finished">
+                    <a [routerLink]="['/courses', c.id]">{{ c.title }}</a>
+                    <span class="caption muted">{{
+                      c.finished ? 'Finished' : 'Not finished'
+                    }}</span>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <span class="muted">This stage is no longer on the path.</span>
+            }
+          </dd>
+        </div>
+      </dl>
+      @if (s.waitingOn) {
+        <p class="caption">Sign off {{ s.waitingOn }} first: stages are reached in ladder order.</p>
+      } @else if (!s.ready && s.courses.length) {
+        <p class="caption">
+          The ladder changed since they asked, and not every course up to this stage is finished.
+        </p>
+      }
+      @for (h of s.history; track h.at) {
+        <p class="caption muted earlier">
+          Earlier: {{ outcomeLabel[h.outcome] }} by {{ h.by }}, {{ h.at | date: 'd MMM yyyy' }}
+          @if (h.note) {
+            : {{ h.note }}
+          }
+        </p>
+      }
+
+      @if (declining() === s.id) {
+        <label class="field">
+          <span class="field-label">What's missing</span>
+          <textarea
+            class="textarea"
+            rows="2"
+            maxlength="500"
+            [value]="note()"
+            (input)="note.set($any($event.target).value); failed.set(null)"></textarea>
+        </label>
+      }
+      @if (failed()?.id === s.id) {
+        <p
+          class="form-error"
+          role="alert">
+          {{ failed()!.message }}
+        </p>
+      }
+      <div class="row wrap actions">
+        @if (declining() === s.id) {
+          <button
+            type="button"
+            class="btn-page btn-danger"
+            [disabled]="busy()"
+            (click)="decline(s)">
+            Decline sign-off
+          </button>
+          <button
+            type="button"
+            class="btn-page-secondary"
+            (click)="declining.set(null)">
+            Cancel
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="btn-page"
+            [disabled]="busy() || !s.ready || !!s.waitingOn"
+            (click)="approve(s)">
+            Approve
+          </button>
+          <button
+            type="button"
+            class="btn-page-secondary"
+            (click)="startDecline(s.id)">
+            Decline
+          </button>
+        }
+      </div>
+    </article>
+  } @empty {
+    @if (!review.loading() && !review.error()) {
+      <p class="card empty-state">No career stages are waiting for sign-off.</p>
+    }
+  }
+</section>
+
+@if (review.queue().decidedStages.length) {
+  <section
+    class="stack"
+    aria-labelledby="decided-title">
+    <h2
+      id="decided-title"
+      class="section-title">
+      Decided
+    </h2>
+    <ul class="history">
+      @for (s of review.queue().decidedStages; track s.id) {
+        <li class="history-item">
+          <span
+            class="pill"
+            [class.pill--success]="s.status === 'approved'"
+            [class.pill--outline]="s.status === 'declined'"
+            >{{ s.status === 'approved' ? 'Approved' : 'Declined' }}</span
+          >
+          <span class="stack history-text">
+            <span>
+              {{ s.stageTitle }} for
+              <a [routerLink]="['/admin/learners', s.learner.id]">{{ s.learner.name }}</a>
+            </span>
+            <span class="caption muted"
+              >{{ s.decision!.by }}, {{ s.decision!.at | date: 'd MMM yyyy, HH:mm' }}</span
+            >
+            @if (s.decision!.note) {
+              <span class="caption">{{ s.decision!.note }}</span>
+            }
+          </span>
+        </li>
+      }
+    </ul>
+  </section>
+}

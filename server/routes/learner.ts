@@ -24,6 +24,7 @@ import {
   LearnerRuleError,
   onboardingScreenshot,
   requestEnrolment,
+  requestSignoff,
   saveFoldedRungs,
   scenePlayed,
   snapshot,
@@ -140,6 +141,18 @@ export function learnerRouter(): Router {
         .json({ errors: { form: 'No request is waiting for that course.' } });
     }
     await sendSnapshot(res);
+  });
+
+  router.post('/stages/:stageId/signoff', requireCsrf, async (req, res) => {
+    const stageId = req.params['stageId'];
+    try {
+      if (!isId(stageId) || !(await requestSignoff(currentUser(res).id, stageId))) {
+        return void res.status(404).json({ errors: { form: 'That career stage is gone.' } });
+      }
+    } catch (error) {
+      return conflict(res, error);
+    }
+    await sendSnapshot(res, 201);
   });
 
   // Its larger body parser is mounted in app.ts, ahead of the app-wide one.

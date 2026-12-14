@@ -145,6 +145,11 @@
   }
 }
 
+.path-stage {
+  font-weight: var(--fw-semibold);
+  color: var(--foreground);
+}
+
 .rung {
   margin: 0 8px;
   min-height: 48px;

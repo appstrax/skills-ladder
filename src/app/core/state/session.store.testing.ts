@@ -23,6 +23,7 @@ export function snapshotOf(store: Store, over: Partial<LearnerSnapshot> = {}): L
     courseRecords: store.courseRecords(),
     enrolmentRequests: store.enrolmentRequests(),
     signedOff: store.signedOff(),
+    stageRequests: store.stageRequests(),
     celebrations: { courses: store.pendingCelebrations(), rungs: store.pendingRungCelebrations() },
     foldedRungs: store.foldedRungs(),
     ...over,

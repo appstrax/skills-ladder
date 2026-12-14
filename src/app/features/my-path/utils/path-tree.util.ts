@@ -1,4 +1,6 @@
-import { CareerPath } from '../../../core/models';
+import type { StageRequest } from '@shared/learner-api';
+
+import { CareerPath, Milestone, ProgressState } from '../../../core/models';
 import {
   AHEAD_LABEL,
   courseState,
@@ -164,6 +166,9 @@ export function stageDetail(
   const milestone = milestones[index];
   if (!milestone) return null;
   const state = milestoneState(path, ctx.records, ctx.signedOff, milestone);
+  const request = ctx.stageRequests?.find((r) => r.stageId === milestoneId);
+  // A held stage needs nothing more; an older decline only matters while the stage isn't held.
+  const asked = state === 'done' ? undefined : request?.status;
 
   const list = path.rungs.slice(0, milestone.afterRung + 1).map((r, rj) => {
     const s = rungState(ctx.records, r);
@@ -173,7 +178,14 @@ export function stageDetail(
     chip: '',
     chipState: state === 'done' ? 'done' : 'open',
     title: 'Manager sign-off',
-    end: state === 'done' ? 'Signed off' : 'Pending',
+    end:
+      state === 'done'
+        ? 'Signed off'
+        : asked === 'pending'
+          ? 'Requested'
+          : asked === 'declined'
+            ? 'Declined'
+            : 'Pending',
   });
 
   return {
@@ -190,14 +202,43 @@ export function stageDetail(
     list,
     peopleTitle: 'Already reached it',
     people: peopleFrom(path, milestone.afterRung + 1),
-    action:
-      state === 'done'
-        ? { label: 'Stage reached', toast: 'You already hold this stage' }
-        : state === 'progress'
-          ? { label: 'Request sign-off', toast: 'Sign-off request sent to your manager' }
-          : {
-              label: 'View requirements',
-              toast: 'Finish every course up to this stage, then ask your manager to sign off',
-            },
+    action: stageAction(state, asked, milestoneId, earlierToAsk(milestones, index, ctx)),
+    declinedNote:
+      asked === 'declined' ? request!.decision?.note || 'No reason was given.' : undefined,
+  };
+}
+
+/** The first earlier stage neither held nor waiting: it must be asked for first. */
+function earlierToAsk(milestones: Milestone[], index: number, ctx: TreeContext): Milestone | null {
+  const waiting = (id: string) =>
+    ctx.stageRequests?.some((r) => r.stageId === id && r.status === 'pending') ?? false;
+  return (
+    milestones.slice(0, index).find((m) => !ctx.signedOff.includes(m.id) && !waiting(m.id)) ?? null
+  );
+}
+
+function stageAction(
+  state: ProgressState,
+  asked: StageRequest['status'] | undefined,
+  stageId: string,
+  earlier: Milestone | null
+): DrawerAction {
+  if (state === 'done') return { label: 'Stage reached', toast: 'You already hold this stage' };
+  if (asked === 'pending') return { label: 'Sign-off requested', stage: 'pending', stageId };
+  // Stages are signed off in ladder order, as the API insists.
+  if (state === 'progress' && earlier) {
+    return {
+      label: `Ask for ${earlier.title} first`,
+      toast: `Career stages are signed off in ladder order: ask for ${earlier.title} first.`,
+    };
+  }
+  // A request can wait while the ladder changes under it, so it shows before readiness.
+  if (state === 'progress') {
+    const label = asked === 'declined' ? 'Request sign-off again' : 'Request sign-off';
+    return { label, stage: 'request', stageId };
+  }
+  return {
+    label: 'View requirements',
+    toast: 'Finish every course up to this stage, then ask your manager to sign off',
   };
 }
