@@ -1,0 +1,31 @@
+:host {
+  display: block;
+  // The grid follows the space beside the sidebar, not the window.
+  container-type: inline-size;
+}
+
+.page {
+  gap: var(--sp-8);
+}
+
+.balance {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+}
+
+.items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-4);
+}
+
+@container (min-width: 720px) {
+  .items {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

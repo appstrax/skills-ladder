@@ -1,0 +1,77 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.item {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  background: var(--muted);
+  // Thicker in retro, which sets --px-border.
+  border-bottom: var(--px-border, 1px) solid var(--border);
+
+  // Store sprites keep the cabinet palette in every theme, like the character sprites.
+  --pixel-K: var(--sprite-ink);
+  --pixel-W: var(--sprite-dust);
+  --pixel-R: var(--sprite-red);
+  --pixel-D: var(--sprite-denim);
+  --pixel-A: var(--sprite-steel);
+  --pixel-H: var(--sprite-wood);
+  --pixel-G: var(--sprite-gold);
+  --pixel-Y: var(--sprite-pacman);
+  --pixel-B: var(--sprite-beard);
+  --pixel-C: var(--sprite-charcoal);
+}
+
+.category {
+  position: absolute;
+  top: var(--sp-3);
+  left: var(--sp-3);
+}
+
+.sprite {
+  width: 44%;
+  max-width: 112px;
+  aspect-ratio: 1;
+}
+
+.body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+}
+
+.name {
+  font-size: var(--text-md);
+  line-height: 1.3;
+}
+
+.price {
+  margin-top: auto;
+  padding-top: var(--sp-1);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+  color: var(--muted-foreground);
+
+  strong {
+    font-size: var(--text-md);
+    font-weight: var(--fw-heavy);
+    color: var(--foreground);
+  }
+}
+
+.coin {
+  color: var(--cc-yellow-deep);
+}

@@ -1,0 +1,24 @@
+<div class="page stack">
+  <app-page-header
+    title="Store"
+    lead="Appstrax swag and perks to spend your coins on. Buying opens soon.">
+    <div class="balance">
+      <span class="label-caps">Your balance</span>
+      <span class="pill pill--brand">
+        <app-icon
+          name="coins"
+          [size]="14" /><span class="tabular">{{ balance() }}</span> coins
+      </span>
+    </div>
+  </app-page-header>
+
+  <ul
+    class="items"
+    aria-label="Store items">
+    @for (item of items; track item.id) {
+    <li>
+      <app-store-item-card [item]="item" />
+    </li>
+    }
+  </ul>
+</div>

@@ -1,0 +1,25 @@
+<article class="card card--flush item">
+  <div class="art">
+    <span
+      class="pill category"
+      [class.pill--brand]="item().category === 'perk'"
+      [class.pill--card]="item().category === 'swag'"
+      >{{ categoryLabel() }}</span
+    >
+    <app-pixel-sprite
+      class="sprite"
+      [rows]="item().sprite" />
+  </div>
+
+  <div class="body">
+    <h3 class="name">{{ item().name }}</h3>
+    <p class="caption">{{ item().description }}</p>
+    <p class="price">
+      <app-icon
+        class="coin"
+        name="coins"
+        [size]="16" />
+      <strong class="tabular">{{ price() }}</strong> coins
+    </p>
+  </div>
+</article>

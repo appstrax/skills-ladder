@@ -44,6 +44,7 @@ export class Navbar {
     { label: 'My path', link: '/my-path', icon: 'ladder' },
     { label: 'Mentors', link: '/mentors', icon: 'people' },
     { label: 'Community', link: '/community', icon: 'message' },
+    { label: 'Store', link: '/store', icon: 'bag' },
   ];
   /** Admin accounts also get the admin pages, whichever view they're using. */
   readonly nav = computed<NavItem[]>(() =>
