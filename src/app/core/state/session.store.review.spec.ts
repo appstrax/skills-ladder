@@ -27,6 +27,7 @@ function fakeApi() {
       choosePath: vi.fn(answer),
       startCourse: vi.fn(answer),
       requestEnrolment: vi.fn(answer),
+      requestSignoff: vi.fn(answer),
       cancelEnrolment: vi.fn(answer),
       submitCompletion: vi.fn(answer),
       scenePlayed: vi.fn(answer),
@@ -171,6 +172,29 @@ describe('SessionStore', () => {
         reason: 'For a client',
         start: 'Soon',
       });
+    });
+
+    it('asks for a stage’s sign-off and shows the request the API stored', async () => {
+      const asked = {
+        id: 7,
+        pathId: DEFAULT_PATH_ID,
+        stageId: `${DEFAULT_PATH_ID}.stage-0`,
+        requestedAt: '2026-12-09T10:00:00.000Z',
+        status: 'pending' as const,
+        decision: null,
+        history: [],
+      };
+      fake.set(snapshotOf(store, { stageRequests: [asked] }));
+      expect(await store.requestSignoff(asked.stageId)).toBeNull();
+      expect(fake.api.requestSignoff).toHaveBeenCalledWith(asked.stageId);
+      expect(store.stageRequests()).toEqual([asked]);
+
+      fake.api.requestSignoff.mockRejectedValueOnce(
+        new ApiError('Finish every course up to this stage first.', 409)
+      );
+      expect(await store.requestSignoff(asked.stageId)).toBe(
+        'Finish every course up to this stage first.'
+      );
     });
 
     it('passes on the API’s reason when it refuses', async () => {

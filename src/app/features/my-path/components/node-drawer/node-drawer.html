@@ -117,7 +117,7 @@
   }
 
   <!-- No footer when there's nothing to do, e.g. onboarding finished before proof was asked for. -->
-  @if (detail().action || detail().enrolment) {
+  @if (detail().action || detail().enrolment || detail().declinedNote) {
     <div class="stack foot">
       @if (enrolling() && detail().enrolment; as e) {
         <app-enrol-form
@@ -135,8 +135,32 @@
             <p>{{ note }}</p>
           </div>
         }
+        @if (detail().declinedNote; as note) {
+          <div
+            class="stack denied"
+            role="status">
+            <span class="card-title">Sign-off declined</span>
+            <p>{{ note }}</p>
+          </div>
+        }
         @if (detail().action; as act) {
-          @if (act.course === 'pending') {
+          @if (act.stage === 'pending') {
+            <button
+              type="button"
+              class="btn-page w-full"
+              disabled>
+              {{ act.label }}
+            </button>
+            <p class="caption muted">Waiting for your manager to sign it off.</p>
+          } @else if (act.stage === 'request') {
+            <button
+              type="button"
+              class="btn-page w-full"
+              [disabled]="busy()"
+              (click)="action.emit(act)">
+              {{ act.label }}
+            </button>
+          } @else if (act.course === 'pending') {
             <button
               type="button"
               class="btn-page w-full"

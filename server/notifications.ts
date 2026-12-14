@@ -9,7 +9,8 @@ export type NotificationKind =
   | 'mentor_joined'
   | 'enrolment_decision'
   | 'completion_decision'
-  | 'onboarding_decision';
+  | 'onboarding_decision'
+  | 'stage_decision';
 
 export interface Notification {
   id: number;

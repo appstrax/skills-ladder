@@ -18,14 +18,23 @@ import type {
   RequestReview,
   ReviewQueue,
   ScenePlayed,
+  StageRequest,
+  StageReview,
   StepProof,
   SubmittedStep,
 } from '@shared/learner-api';
 
-import { activeOnboardingIds, findCourse, findOnboarding, findPath } from './catalogue';
+import {
+  activeOnboardingIds,
+  findCourse,
+  findOnboarding,
+  findPath,
+  readCatalogue,
+} from './catalogue';
 import { query, transaction, type Tx } from './db';
 import type { CheckedStepProof } from './learner-rules';
 import { tell, type NewNotification } from './notifications';
+import { stageStatus } from './stage-rules';
 
 // Learner progress: what each learner has done, and the requests and completions admins review.
 // Request and completion rows are never overwritten by a new submission; the latest row per
@@ -51,14 +60,18 @@ function decisionOf(row: {
     : null;
 }
 
-/** Groups rows by course in id order: the last is current, decided earlier ones are history. */
-function latestWithHistory<R extends { course_id: string; user_id: number }>(
+/**
+ * Groups rows by learner and `item` (a course or a stage) in id order: the last is current,
+ * decided earlier ones are history.
+ */
+function latestWithHistory<R extends { user_id: number }>(
   rows: R[],
-  past: (row: R) => PastDecision | null
+  past: (row: R) => PastDecision | null,
+  item: (row: R) => string
 ): { current: R; history: PastDecision[] }[] {
   const groups = new Map<string, R[]>();
   for (const row of rows) {
-    const key = `${row.user_id}:${row.course_id}`;
+    const key = `${row.user_id}:${item(row)}`;
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
   return [...groups.values()].map((group) => ({
@@ -66,6 +79,8 @@ function latestWithHistory<R extends { course_id: string; user_id: number }>(
     history: group.slice(0, -1).flatMap((r) => past(r) ?? []),
   }));
 }
+
+const byCourse = (row: { course_id: string }): string => row.course_id;
 
 /** The saved look, whether the driver parsed the JSON column or left it as text; null if unusable. */
 export function readLook(raw: CharacterLook | string | null | undefined): CharacterLook | null {
@@ -235,7 +250,7 @@ function stepProofOf(p: ProofRow): StepProof {
 async function onboardingClaims(
   rows: SubmissionRow[]
 ): Promise<{ row: SubmissionRow; claim: OnboardingClaim }[]> {
-  const latest = latestWithHistory(rows, pastSubmission);
+  const latest = latestWithHistory(rows, pastSubmission, byCourse);
   const ids = latest.map(({ current }) => Number(current.id));
   const proofs = ids.length
     ? await query<ProofRow>(
@@ -263,6 +278,47 @@ async function onboardingClaims(
   }));
 }
 
+interface StageRequestRow {
+  id: number;
+  user_id: number;
+  path_id: string;
+  stage_id: string;
+  stage_title: string;
+  requested_at: Date;
+  status: StageRequest['status'];
+  decided_at: Date | null;
+  note: string;
+  admin_name: string | null;
+  learner_name: string;
+}
+
+const STAGE_SELECT = `
+  SELECT s.id, s.user_id, s.path_id, s.stage_id, s.stage_title, s.requested_at,
+         s.status, s.decided_at, s.decision_note AS note, ${ADMIN_NAME} AS admin_name,
+         TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS learner_name
+    FROM stage_signoff_requests s
+    JOIN users u ON u.id = s.user_id
+    LEFT JOIN users a ON a.id = s.decided_by`;
+
+const pastStage = (s: StageRequestRow): PastDecision | null => {
+  const d = decisionOf(s);
+  return d && s.status !== 'pending' ? { ...d, outcome: s.status } : null;
+};
+
+const byStage = (s: StageRequestRow): string => s.stage_id;
+
+function toStageRequest(current: StageRequestRow, history: PastDecision[]): StageRequest {
+  return {
+    id: Number(current.id),
+    pathId: current.path_id,
+    stageId: current.stage_id,
+    requestedAt: iso(current.requested_at),
+    status: current.status,
+    decision: decisionOf(current),
+    history,
+  };
+}
+
 function toClaim(current: CompletionRow, history: PastDecision[]): CompletionClaim {
   return {
     id: Number(current.id),
@@ -276,39 +332,50 @@ function toClaim(current: CompletionRow, history: PastDecision[]): CompletionCla
 
 /** Everything stored about one learner; an empty climb when they have no profile yet. */
 export async function snapshot(userId: number): Promise<LearnerSnapshot> {
-  const [profiles, company, signoffs, records, requests, completions, submissions, scenes, folds] =
-    await Promise.all([
-      query<ProfileRow>('SELECT * FROM learner_profiles WHERE user_id = ?', [userId]),
-      query<{ course_id: string }>(
-        'SELECT course_id FROM learner_company_courses WHERE user_id = ? ORDER BY done_at, course_id',
-        [userId]
-      ),
-      query<{ milestone_id: string }>(
-        'SELECT milestone_id FROM learner_signoffs WHERE user_id = ? ORDER BY signed_at, milestone_id',
-        [userId]
-      ),
-      query<RecordRow>(
-        'SELECT course_id, title, xp, progress, finished_on FROM course_records WHERE user_id = ?',
-        [userId]
-      ),
-      query<RequestRow>(`${REQUEST_SELECT} WHERE r.user_id = ? ORDER BY r.id`, [userId]),
-      query<CompletionRow>(`${COMPLETION_SELECT} WHERE c.user_id = ? ORDER BY c.id`, [userId]),
-      query<SubmissionRow>(`${SUBMISSION_SELECT} WHERE s.user_id = ? ORDER BY s.id`, [userId]),
-      query<{ kind: 'course' | 'rung'; item_key: string }>(
-        'SELECT kind, item_key FROM learner_celebrations WHERE user_id = ? ORDER BY created_at, item_key',
-        [userId]
-      ),
-      query<{ path_id: string; rungs: number[] | string }>(
-        'SELECT path_id, rungs FROM learner_folded_rungs WHERE user_id = ? ORDER BY path_id',
-        [userId]
-      ),
-    ]);
+  const [
+    profiles,
+    company,
+    signoffs,
+    records,
+    requests,
+    completions,
+    submissions,
+    scenes,
+    folds,
+    stageRequests,
+  ] = await Promise.all([
+    query<ProfileRow>('SELECT * FROM learner_profiles WHERE user_id = ?', [userId]),
+    query<{ course_id: string }>(
+      'SELECT course_id FROM learner_company_courses WHERE user_id = ? ORDER BY done_at, course_id',
+      [userId]
+    ),
+    query<{ milestone_id: string }>(
+      'SELECT milestone_id FROM learner_signoffs WHERE user_id = ? ORDER BY signed_at, milestone_id',
+      [userId]
+    ),
+    query<RecordRow>(
+      'SELECT course_id, title, xp, progress, finished_on FROM course_records WHERE user_id = ?',
+      [userId]
+    ),
+    query<RequestRow>(`${REQUEST_SELECT} WHERE r.user_id = ? ORDER BY r.id`, [userId]),
+    query<CompletionRow>(`${COMPLETION_SELECT} WHERE c.user_id = ? ORDER BY c.id`, [userId]),
+    query<SubmissionRow>(`${SUBMISSION_SELECT} WHERE s.user_id = ? ORDER BY s.id`, [userId]),
+    query<{ kind: 'course' | 'rung'; item_key: string }>(
+      'SELECT kind, item_key FROM learner_celebrations WHERE user_id = ? ORDER BY created_at, item_key',
+      [userId]
+    ),
+    query<{ path_id: string; rungs: number[] | string }>(
+      'SELECT path_id, rungs FROM learner_folded_rungs WHERE user_id = ? ORDER BY path_id',
+      [userId]
+    ),
+    query<StageRequestRow>(`${STAGE_SELECT} WHERE s.user_id = ? ORDER BY s.id`, [userId]),
+  ]);
   const p = profiles[0];
   const onboarding = Object.fromEntries(
     (await onboardingClaims(submissions)).map(({ row, claim }) => [row.course_id, claim])
   );
   const claims = new Map(
-    latestWithHistory(completions, pastCompletion).map(({ current, history }) => [
+    latestWithHistory(completions, pastCompletion, byCourse).map(({ current, history }) => [
       current.course_id,
       toClaim(current, history),
     ])
@@ -339,10 +406,13 @@ export async function snapshot(userId: number): Promise<LearnerSnapshot> {
     onboarding,
     companyOnboarded: !!p?.company_onboarded,
     courseRecords,
-    enrolmentRequests: latestWithHistory(requests, pastRequest).map(({ current, history }) =>
-      toRequest(current, history)
+    enrolmentRequests: latestWithHistory(requests, pastRequest, byCourse).map(
+      ({ current, history }) => toRequest(current, history)
     ),
     signedOff: signoffs.map((s) => s.milestone_id),
+    stageRequests: latestWithHistory(stageRequests, pastStage, byStage).map(
+      ({ current, history }) => toStageRequest(current, history)
+    ),
     celebrations: {
       courses: scenes.filter((c) => c.kind === 'course').map((c) => c.item_key),
       rungs: scenes.filter((c) => c.kind === 'rung').map((c) => c.item_key),
@@ -700,6 +770,90 @@ export async function onboardingScreenshot(
   return row ? { name: row.file_name, type: row.file_type, data: row.data } : null;
 }
 
+/** The catalogue's courses by id, as `stageStatus` reads them. */
+async function stageCatalogue() {
+  const catalogue = await readCatalogue();
+  return {
+    paths: catalogue.paths,
+    courses: new Map(
+      catalogue.courses.map((c) => [c.id, { title: c.title, archived: c.archived }])
+    ),
+  };
+}
+
+/** Courses finished and stages held by each of these learners, read inside `tx` when given. */
+async function stageProgressOf(userIds: readonly number[], tx?: Tx) {
+  const ids = [...new Set(userIds)];
+  const progress = new Map(
+    ids.map((id) => [id, { finished: new Set<string>(), signedOff: [] as string[] }])
+  );
+  if (!ids.length) return progress;
+  const marks = ids.map(() => '?').join(', ');
+  const read = async <T>(sql: string): Promise<T[]> =>
+    tx ? ((await tx.execute(sql, ids)) as unknown as [T[]])[0] : query<T>(sql, ids);
+  const [finished, signed] = await Promise.all([
+    read<{ user_id: number; course_id: string }>(
+      `SELECT user_id, course_id FROM course_records
+        WHERE user_id IN (${marks}) AND progress >= 100`
+    ),
+    read<{ user_id: number; milestone_id: string }>(
+      `SELECT user_id, milestone_id FROM learner_signoffs WHERE user_id IN (${marks})
+        ORDER BY signed_at, milestone_id`
+    ),
+  ]);
+  for (const r of finished) progress.get(Number(r.user_id))!.finished.add(r.course_id);
+  for (const r of signed) progress.get(Number(r.user_id))!.signedOff.push(r.milestone_id);
+  return progress;
+}
+
+/**
+ * Asks for a career stage to be signed off. False when no path has that stage. Refused while one
+ * is waiting, once the stage is held, and until every course up to it is finished.
+ */
+export async function requestSignoff(userId: number, stageId: string): Promise<boolean> {
+  const { paths, courses } = await stageCatalogue();
+  const path = paths.find((p) => p.milestones.some((m) => m.id === stageId));
+  if (!path) return false;
+  await ensureProfile(userId);
+  await transaction(async (tx) => {
+    // The profile row is this learner's lock, so two requests at once can't both pass the checks.
+    await tx.execute('SELECT user_id FROM learner_profiles WHERE user_id = ? FOR UPDATE', [userId]);
+    const progress = (await stageProgressOf([userId], tx)).get(userId)!;
+    if (progress.signedOff.includes(stageId)) {
+      throw new LearnerRuleError('You already hold this stage.');
+    }
+    const [latest] = (await tx.execute(
+      `SELECT status FROM stage_signoff_requests WHERE user_id = ? AND stage_id = ?
+        ORDER BY id DESC LIMIT 1`,
+      [userId, stageId]
+    )) as unknown as [{ status: string }[]];
+    if (latest[0]?.status === 'pending') {
+      throw new LearnerRuleError('You already asked for this stage to be signed off.');
+    }
+    const status = stageStatus(path, stageId, { courses, ...progress })!;
+    if (!status.ready) {
+      throw new LearnerRuleError('Finish every course up to this stage first.');
+    }
+    // Stages are signed off in ladder order, so each earlier one must be held or waiting.
+    const [pending] = (await tx.execute(
+      `SELECT stage_id FROM stage_signoff_requests WHERE user_id = ? AND status = 'pending'`,
+      [userId]
+    )) as unknown as [{ stage_id: string }[]];
+    const unasked = path.milestones
+      .filter((m) => m.afterRung < status.stage.afterRung)
+      .filter((m) => !progress.signedOff.includes(m.id))
+      .filter((m) => !pending.some((p) => p.stage_id === m.id))
+      .sort((a, b) => a.afterRung - b.afterRung)[0];
+    if (unasked) throw new LearnerRuleError(`Ask for ${unasked.title} first.`);
+    await tx.execute(
+      `INSERT INTO stage_signoff_requests (user_id, path_id, stage_id, stage_title)
+       VALUES (?, ?, ?, ?)`,
+      [userId, path.id, stageId, status.stage.title]
+    );
+  });
+  return true;
+}
+
 /** The onboarding course a learner sends proof for: active ones only. */
 export async function activeOnboardingCourse(courseId: string) {
   const course = await findOnboarding(courseId);
@@ -729,12 +883,42 @@ function toCompletionReview(c: CompletionRow, history: PastDecision[]): Completi
 /** How many recent decisions the review pages list. */
 const RECENT = 50;
 
+/** Sign-off requests with where each learner stands with the stage, as the ladder is now. */
+async function stageReviews(rows: StageRequestRow[]): Promise<StageReview[]> {
+  const latest = latestWithHistory(rows, pastStage, byStage);
+  const [{ paths, courses }, progress] = await Promise.all([
+    stageCatalogue(),
+    stageProgressOf(latest.map(({ current }) => Number(current.user_id))),
+  ]);
+  return latest.map(({ current, history }) => {
+    const path = paths.find((p) => p.id === current.path_id);
+    const status = path
+      ? stageStatus(path, current.stage_id, {
+          courses,
+          ...progress.get(Number(current.user_id))!,
+        })
+      : null;
+    return {
+      ...toStageRequest(current, history),
+      learner: { id: Number(current.user_id), name: current.learner_name },
+      pathName: path?.name ?? current.path_id,
+      stageTitle: status?.stage.title ?? current.stage_title,
+      xp: status?.stage.xp ?? 0,
+      ready: status?.ready ?? false,
+      waitingOn: status?.waitingOn ?? null,
+      courses: status?.courses ?? [],
+    };
+  });
+}
+
 export async function reviewQueue(): Promise<ReviewQueue> {
-  const [requests, completions, submissions] = await Promise.all([
+  const [requests, completions, submissions, stageRows] = await Promise.all([
     query<RequestRow>(`${REQUEST_SELECT} ORDER BY r.id`),
     query<CompletionRow>(`${COMPLETION_SELECT} ORDER BY c.id`),
     query<SubmissionRow>(`${SUBMISSION_SELECT} ORDER BY s.id`),
+    query<StageRequestRow>(`${STAGE_SELECT} ORDER BY s.id`),
   ]);
+  const stages = await stageReviews(stageRows);
   const onboarding = (await onboardingClaims(submissions)).map(
     ({ row, claim }): OnboardingReview => ({
       ...claim,
@@ -743,11 +927,11 @@ export async function reviewQueue(): Promise<ReviewQueue> {
       courseTitle: row.course_title ?? row.course_id,
     })
   );
-  const reqs = latestWithHistory(requests, pastRequest).map(({ current, history }) =>
+  const reqs = latestWithHistory(requests, pastRequest, byCourse).map(({ current, history }) =>
     toRequestReview(current, history)
   );
-  const comps = latestWithHistory(completions, pastCompletion).map(({ current, history }) =>
-    toCompletionReview(current, history)
+  const comps = latestWithHistory(completions, pastCompletion, byCourse).map(
+    ({ current, history }) => toCompletionReview(current, history)
   );
   const newestDecision = <
     T extends { decision?: AdminDecision | null; review?: AdminDecision | null },
@@ -759,6 +943,7 @@ export async function reviewQueue(): Promise<ReviewQueue> {
     requests: reqs.filter((r) => r.status === 'pending'),
     completions: comps.filter((c) => c.status === 'pending'),
     onboarding: onboarding.filter((o) => o.status === 'pending'),
+    stages: stages.filter((s) => s.status === 'pending'),
     decidedRequests: reqs
       .filter((r) => r.decision)
       .sort(newestDecision)
@@ -771,11 +956,18 @@ export async function reviewQueue(): Promise<ReviewQueue> {
       .filter((o) => o.review)
       .sort(newestDecision)
       .slice(0, RECENT),
+    decidedStages: stages
+      .filter((s) => s.decision)
+      .sort(newestDecision)
+      .slice(0, RECENT),
   };
 }
 
-/** How a decision went: made, nothing pending with that id, or the admin's own item. */
-export type DecisionResult = 'decided' | 'missing' | 'own';
+/**
+ * How a decision went: made, nothing pending with that id, the admin's own item, or refused by a
+ * rule, with a message fit to show.
+ */
+export type DecisionResult = 'decided' | 'missing' | 'own' | { refused: string };
 
 /**
  * Approves or denies a pending request. Approving starts the course for the learner. Admins
@@ -946,5 +1138,81 @@ export async function decideOnboarding(
         : { title: 'Onboarding proof sent back', detail: `${title}: ${note}` }),
     });
   }
+  return result;
+}
+
+/**
+ * Approves or declines a pending sign-off request. Approving signs the stage off and adds its XP,
+ * once; it needs every course up to the stage finished, as the ladder is now, and every earlier
+ * stage on the path signed off. Admins can't decide their own requests.
+ */
+export async function decideStage(
+  requestId: number,
+  adminId: number,
+  outcome: 'approved' | 'declined',
+  note: string
+): Promise<DecisionResult> {
+  const { paths, courses } = await stageCatalogue();
+  let notice = null as NewNotification | null;
+  const result = await transaction(async (tx): Promise<DecisionResult> => {
+    const [rows] = (await tx.execute(
+      `SELECT user_id, path_id, stage_id, stage_title FROM stage_signoff_requests
+        WHERE id = ? AND status = 'pending' FOR UPDATE`,
+      [requestId]
+    )) as unknown as [
+      { user_id: number; path_id: string; stage_id: string; stage_title: string }[],
+    ];
+    const request = rows[0];
+    if (!request) return 'missing';
+    const userId = Number(request.user_id);
+    if (userId === adminId) return 'own';
+    let xp = 0;
+    const path = paths.find((p) => p.id === request.path_id);
+    // Named as it is now, as the queue names it; the title asked for if it has been removed.
+    const title =
+      path?.milestones.find((m) => m.id === request.stage_id)?.title ?? request.stage_title;
+    if (outcome === 'approved') {
+      const progress = (await stageProgressOf([userId], tx)).get(userId)!;
+      const status = path ? stageStatus(path, request.stage_id, { courses, ...progress }) : null;
+      if (!status) {
+        return { refused: 'That stage is no longer on the path. Decline it instead.' };
+      }
+      if (!status.ready) {
+        return {
+          refused: `The learner hasn’t finished every course up to ${status.stage.title}.`,
+        };
+      }
+      if (status.waitingOn) return { refused: `Sign off ${status.waitingOn} first.` };
+      // The stage's primary key makes this once: XP only follows a row actually added.
+      const [added] = (await tx.execute(
+        'INSERT IGNORE INTO learner_signoffs (user_id, milestone_id) VALUES (?, ?)',
+        [userId, request.stage_id]
+      )) as unknown as [{ affectedRows: number }];
+      if (added.affectedRows) {
+        xp = status.stage.xp;
+        await ensureProfile(userId, tx);
+        await tx.execute('UPDATE learner_profiles SET bonus_xp = bonus_xp + ? WHERE user_id = ?', [
+          xp,
+          userId,
+        ]);
+      }
+    }
+    await tx.execute(
+      `UPDATE stage_signoff_requests
+          SET status = ?, decided_by = ?, decided_at = NOW(3), decision_note = ?
+        WHERE id = ?`,
+      [outcome, adminId, note, requestId]
+    );
+    notice = {
+      userId,
+      kind: 'stage_decision',
+      link: `/my-path/${request.path_id}?stage=${request.stage_id}`,
+      ...(outcome === 'approved'
+        ? { title: 'Career stage reached', detail: `${title} is signed off · +${xp} XP` }
+        : { title: 'Career stage not signed off', detail: `${title}: ${note}` }),
+    };
+    return 'decided';
+  });
+  if (notice) await tell(notice);
   return result;
 }

@@ -37,6 +37,7 @@ describe('database and migrations', () => {
     assert.match(config.db.name, /_test$/);
     await pool.query('SET FOREIGN_KEY_CHECKS = 0');
     const tables = [
+      'stage_signoff_requests',
       'blog_comment_likes',
       'blog_comments',
       'blog_likes',
@@ -105,6 +106,7 @@ describe('database and migrations', () => {
       '0018_add_character_look.sql',
       '0019_create_blogs.sql',
       '0020_create_blog_engagement.sql',
+      '0021_create_stage_signoff_requests.sql',
       'default catalogue',
       'default onboarding courses',
     ]);

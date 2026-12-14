@@ -19,6 +19,7 @@ import {
   type OnboardingClaim,
   type PersonalityResult,
   type ProfileChange,
+  type StageRequest,
 } from '@shared/learner-api';
 
 import { DEFAULT_PATH_ID } from '../data/career-paths.data';
@@ -83,6 +84,8 @@ interface SessionState {
   courseRecords: Record<string, CourseRecord>;
   /** Ids of milestones a manager has signed off. */
   signedOff: string[];
+  /** The latest sign-off request per career stage. */
+  stageRequests: StageRequest[];
   /** Verified courses waiting for their path tree animation, on whichever device opens next. */
   pendingCelebrations: string[];
   /** Rungs (`<pathId>:<rungIndex>`) finished by a celebrated course, waiting for their scene. */
@@ -125,6 +128,7 @@ const EMPTY_PROGRESS = {
   companyOnboarded: false,
   courseRecords: {},
   signedOff: [],
+  stageRequests: [],
   enrolmentRequests: [],
   onboarded: false,
   personality: null,
@@ -259,6 +263,7 @@ export const SessionStore = signalStore(
           companyOnboarded: snapshot.companyOnboarded,
           courseRecords: snapshot.courseRecords,
           signedOff: snapshot.signedOff,
+          stageRequests: snapshot.stageRequests,
           enrolmentRequests: snapshot.enrolmentRequests,
           onboarded: snapshot.onboarded,
           personality: snapshot.personality,
@@ -461,6 +466,13 @@ export const SessionStore = signalStore(
           start: string;
         }): Promise<string | null> {
           return ask(() => api.requestEnrolment(request));
+        },
+        /**
+         * Asks for a career stage to be signed off, once every course up to it is finished.
+         * Resolves to an error message, or null when it was sent.
+         */
+        requestSignoff(stageId: string): Promise<string | null> {
+          return ask(() => api.requestSignoff(stageId));
         },
         /** Withdraws a pending request; earlier decisions stay on record. */
         cancelEnrolment(courseId: string): Promise<string | null> {

@@ -88,6 +88,7 @@ export class PathTree {
   readonly context = computed<TreeContext>(() => ({
     records: this.session.courseRecords(),
     signedOff: this.session.signedOff(),
+    stageRequests: this.session.stageRequests(),
     mine: this.isMine(),
   }));
   readonly pct = computed(() =>
@@ -228,6 +229,9 @@ export class PathTree {
     if (action.course === 'pending' && action.courseId) {
       return void this.cancelEnrolment(action.courseId);
     }
+    if (action.stage === 'request' && action.stageId) {
+      return void this.requestSignoff(action.stageId);
+    }
     if (action.toast) this.toast.show(action.toast, 'info');
     this.close();
   }
@@ -241,14 +245,23 @@ export class PathTree {
     this.toast.show(`Started ${course.title}`);
   }
 
-  /** Waiting for the API to withdraw a request. */
-  readonly cancelling = signal(false);
+  /** Waiting for the API to withdraw a request, or to take a sign-off request. */
+  readonly sending = signal(false);
+
+  /** Asks for a stage's sign-off; the drawer stays open on Sign-off requested. */
+  private async requestSignoff(stageId: string): Promise<void> {
+    if (this.sending()) return;
+    this.sending.set(true);
+    const failed = await this.session.requestSignoff(stageId);
+    this.sending.set(false);
+    this.toast.show(failed ?? 'Sign-off requested', failed ? 'info' : 'success');
+  }
 
   private async cancelEnrolment(courseId: string): Promise<void> {
-    if (this.cancelling()) return;
-    this.cancelling.set(true);
+    if (this.sending()) return;
+    this.sending.set(true);
     const failed = await this.session.cancelEnrolment(courseId);
-    this.cancelling.set(false);
+    this.sending.set(false);
     this.toast.show(failed ?? 'Enrolment request cancelled', 'info');
   }
 

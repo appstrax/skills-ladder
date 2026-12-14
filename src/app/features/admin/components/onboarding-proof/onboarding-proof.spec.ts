@@ -37,6 +37,7 @@ describe('OnboardingProof', () => {
     courseRecords: {},
     enrolmentRequests: [],
     signedOff: [],
+    stageRequests: [],
     celebrations: { courses: [], rungs: [] },
     foldedRungs: {},
     ...over,

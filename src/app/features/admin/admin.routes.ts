@@ -37,6 +37,11 @@ export const adminRoutes: Routes = [
           import('./pages/admin-completions/admin-completions').then((m) => m.AdminCompletions),
       },
       {
+        path: 'stages',
+        title: 'Career stages · Admin · Skill Ladder',
+        loadComponent: () => import('./pages/admin-stages/admin-stages').then((m) => m.AdminStages),
+      },
+      {
         path: 'learners',
         title: 'Learners · Admin · Skill Ladder',
         loadComponent: () =>

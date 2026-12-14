@@ -23,6 +23,7 @@ import {
   decideCompletion,
   decideOnboarding,
   decideRequest,
+  decideStage,
   onboardingScreenshot,
   reviewQueue,
   snapshot,
@@ -35,6 +36,8 @@ import { countLearners, findLearner, listLearners } from '../users';
 import { sendCertificate } from './learner';
 
 const SEARCH_MAX = 100;
+/** What a rejected completion or onboarding proof needs said. */
+const WHAT_IS_WRONG = 'Say what’s wrong, so the learner knows what to send instead.';
 
 /** Admin-only endpoints. Every route here sits behind `requireAdmin`. */
 export function adminRouter(): Router {
@@ -65,7 +68,7 @@ export function adminRouter(): Router {
   const decide =
     (
       act: (id: number, adminId: number, note: string) => Promise<DecisionResult>,
-      noteRequired: boolean
+      noteRequired: string | false
     ): express.RequestHandler =>
     async (req, res) => {
       const note = checkNote(req.body, noteRequired);
@@ -84,6 +87,9 @@ export function adminRouter(): Router {
         return void res.status(404).json({
           errors: { form: 'That is no longer waiting for a decision. Refresh the page.' },
         });
+      }
+      if (typeof result === 'object') {
+        return void res.status(409).json({ errors: { form: result.refused } });
       }
       res.json(await reviewQueue());
     };
@@ -106,7 +112,7 @@ export function adminRouter(): Router {
   router.post(
     '/completions/:id/reject',
     requireCsrf,
-    decide((id, admin, note) => decideCompletion(id, admin, 'rejected', note), true)
+    decide((id, admin, note) => decideCompletion(id, admin, 'rejected', note), WHAT_IS_WRONG)
   );
   router.post(
     '/onboarding/:id/verify',
@@ -116,7 +122,20 @@ export function adminRouter(): Router {
   router.post(
     '/onboarding/:id/reject',
     requireCsrf,
-    decide((id, admin, note) => decideOnboarding(id, admin, 'rejected', note), true)
+    decide((id, admin, note) => decideOnboarding(id, admin, 'rejected', note), WHAT_IS_WRONG)
+  );
+  router.post(
+    '/stages/:id/approve',
+    requireCsrf,
+    decide((id, admin, note) => decideStage(id, admin, 'approved', note), false)
+  );
+  router.post(
+    '/stages/:id/decline',
+    requireCsrf,
+    decide(
+      (id, admin, note) => decideStage(id, admin, 'declined', note),
+      'Say what’s missing, so the learner knows what to do before asking again.'
+    )
   );
 
   router.get('/onboarding/:id/steps/:stepId/screenshot', async (req, res) => {

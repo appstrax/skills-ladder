@@ -60,6 +60,9 @@
                   [class.is-mine]="col.mine"
                   >{{ col.mine ? 'Your path · ' + col.pct + '%' : 'Explore this path' }}</span
                 >
+                @if (col.stage; as stage) {
+                  <span class="path-sub path-stage">Reached {{ stage }}</span>
+                }
               </a>
               @for (r of col.rungs; track r.num) {
                 <span

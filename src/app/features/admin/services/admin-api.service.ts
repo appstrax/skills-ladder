@@ -13,10 +13,11 @@ export interface LearnerList {
   total: number;
 }
 
-/** What an admin can decide on a request, a completion or onboarding proof. */
+/** What an admin can decide on a request, a completion, onboarding proof or a career stage. */
 export type ReviewAction =
   | { kind: 'requests'; action: 'approve' | 'deny' }
-  | { kind: 'completions' | 'onboarding'; action: 'verify' | 'reject' };
+  | { kind: 'completions' | 'onboarding'; action: 'verify' | 'reject' }
+  | { kind: 'stages'; action: 'approve' | 'decline' };
 
 /** Admin-only endpoints. The server checks the role on every call. */
 @Injectable({ providedIn: 'root' })
